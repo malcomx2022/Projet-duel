@@ -1,0 +1,21 @@
+# Documentation
+
+| Fichier | Contenu | Usage |
+| --- | --- | --- |
+| `contexte-projet.md` | Décisions, règles, modèle de données, API, lots | Référence de travail pour coder |
+| `01-dossier-fonctionnel-technique-commercial.pdf` | Synthèse, benchmark, fonctionnel, technique, commercial, parcours, diaspora, rentabilité, risques, planning (29 pages) | Lecture complète, partage |
+| `02-specification-backend-api.pdf` | Rôles, 27 modules, 25 tables, conventions et catalogue d'API, lots (13 pages) | Lecture complète, partage |
+| `plans/lot-1.md` | Plan du lot 1 : tâches, schéma, contrats d'API, calendrier | À valider avant de coder |
+| `prompts.md` | Prompts prêts à copier, classés par étape de travail | Au quotidien, dans Claude Code et Claude Desktop |
+| `outils-claude.md` | Agents, skills, plugins et connecteurs du projet | Mise en place de Claude Code et Claude Desktop |
+
+## Documents vivants
+
+Les PDF sont une copie du 18 novembre 2026. Les versions modifiables sont en ligne :
+
+- Dossier fonctionnel, technique et commercial : https://claude.ai/artifact/Bc67E4n6H1zehM8qpUQEmr
+- Spécification du backend et des API : https://claude.ai/artifact/SbXnaS36QVFsFmDcbR3wBp
+- Démo du jeu : https://claude.ai/artifact/8FKggFYPGTxQxi21HGmuQg
+- Démo de l'administration : https://claude.ai/artifact/5Vmo9tu8kuTT8RvFjyEcGW
+
+Quand une décision change, mettre à jour le document vivant puis `contexte-projet.md`.

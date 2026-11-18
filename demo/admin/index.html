@@ -1,0 +1,526 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Duel Bénin Administration</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Bowlby+One&family=Schibsted+Grotesk:wght@400;500;600;700&display=swap" rel="stylesheet">
+<script src="https://cdn.tailwindcss.com/3.4.17"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js"></script>
+<script>
+tailwind.config={theme:{extend:{colors:{nuit:'#12112B',indigo:'#23215C',kaolin:'#F5EFE0',toile:'#FFFBF1',mais:'#F4B81C',rouge:'#D7352B',feuille:'#1E9154',lagune:'#3B7BE0'},fontFamily:{titre:['"Bowlby One"','Impact','sans-serif']}}}}
+</script>
+<style>
+/* Plan : même tenture que le jeu. Colonne de navigation en tissu indigo nuit, plan de travail en toile claire pour lire les tableaux, états codés par pastilles de couleur franche. */
+:root{
+  --nuit:#12112B; --indigo:#23215C; --kaolin:#F5EFE0; --toile:#FFFBF1; --mais:#F4B81C; --rouge:#D7352B; --feuille:#1E9154; --lagune:#3B7BE0;
+  --titre:"Bowlby One",Impact,sans-serif; --texte:"Schibsted Grotesk",system-ui,sans-serif;
+  color-scheme:light;
+}
+html,body{height:100%}
+body{margin:0;background:var(--kaolin);color:var(--nuit);font-family:var(--texte)}
+h1,h2,h3{text-wrap:balance}
+.num{font-variant-numeric:tabular-nums}
+:focus-visible{outline:3px solid var(--lagune);outline-offset:2px}
+.tissu{background-color:var(--nuit);background-image:repeating-linear-gradient(0deg,rgba(245,239,224,.035) 0 1px,transparent 1px 4px),repeating-linear-gradient(90deg,rgba(245,239,224,.03) 0 1px,transparent 1px 4px)}
+.bande-a{height:14px;background:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='56' height='14'%3E%3Crect width='56' height='14' fill='%2312112B'/%3E%3Cpath d='M0 14L7 0l7 14z' fill='%23F4B81C'/%3E%3Cpath d='M14 0l7 14 7-14z' fill='%23D7352B'/%3E%3Cpath d='M28 14l7-14 7 14z' fill='%231E9154'/%3E%3Cpath d='M42 0l7 14 7-14z' fill='%23F5EFE0'/%3E%3C/svg%3E") repeat-x}
+.cousu{position:relative}
+.cousu::before{content:"";position:absolute;inset:5px;border:2px dashed currentColor;opacity:.35;border-radius:9px;pointer-events:none}
+.pastille{display:inline-block;padding:2px 9px;border-radius:999px;font-size:12px;font-weight:700;white-space:nowrap}
+table{border-collapse:collapse;width:100%}
+th{font-size:11px;text-transform:uppercase;letter-spacing:.08em;text-align:left;padding:10px 12px;color:rgba(18,17,43,.6);border-bottom:2px solid var(--nuit);white-space:nowrap}
+td{padding:10px 12px;border-bottom:1px solid rgba(18,17,43,.1);vertical-align:middle;font-size:14px}
+tr:hover td{background:rgba(244,184,28,.08)}
+.champ{width:100%;border:2px solid rgba(18,17,43,.25);border-radius:9px;padding:8px 10px;background:#fff;font:inherit}
+.b1{background:var(--nuit);color:var(--kaolin);font-weight:700;border-radius:9px;padding:8px 14px}
+.b2{border:2px solid rgba(18,17,43,.3);font-weight:700;border-radius:9px;padding:6px 12px;font-size:13px;white-space:nowrap}
+.b2:hover{border-color:var(--nuit)}
+@media (prefers-reduced-motion:no-preference){.pose{animation:pose .2s ease-out}@keyframes pose{from{transform:translateY(6px);opacity:.6}to{transform:none;opacity:1}}}
+</style>
+</head>
+<body>
+<svg width="0" height="0" style="position:absolute" aria-hidden="true"><defs>
+<symbol id="i-damier" viewBox="0 0 48 48"><path d="M13 3l10 10-10 10L3 13zM35 3l10 10-10 10-10-10zM13 25l10 10-10 10L3 35zM35 25l10 10-10 10-10-10z" fill="currentColor"/></symbol>
+<symbol id="i-cauri" viewBox="0 0 48 48"><ellipse cx="24" cy="24" rx="13" ry="19" fill="currentColor"/><path d="M24 8v32" stroke="#12112B" stroke-width="3" stroke-dasharray="4 3"/></symbol>
+<symbol id="i-recade" viewBox="0 0 48 48"><path d="M8 42L34 10M40 42L14 10" stroke="currentColor" stroke-width="5" stroke-linecap="round"/><path d="M30 6l12 2-6 10zM18 6L6 8l6 10z" fill="currentColor"/></symbol>
+<symbol id="i-case" viewBox="0 0 48 48"><path d="M4 24L24 5l20 19z" fill="currentColor"/><path d="M10 26h28v17H28V32h-8v11H10z" fill="currentColor"/></symbol>
+<symbol id="i-trone" viewBox="0 0 48 48"><path d="M5 12c8 8 30 8 38 0v7c-8 8-30 8-38 0z" fill="currentColor"/><path d="M17 22h14l4 14H13z" fill="currentColor"/><rect x="7" y="36" width="34" height="6" rx="2" fill="currentColor"/></symbol>
+<symbol id="i-chemin" viewBox="0 0 48 48"><path d="M10 42c0-12 26-8 26-20 0-6-6-8-10-8" stroke="currentColor" stroke-width="4" stroke-dasharray="5 5" fill="none" stroke-linecap="round"/><ellipse cx="14" cy="12" rx="7" ry="9" fill="currentColor"/></symbol>
+<symbol id="i-carnet" viewBox="0 0 48 48"><rect x="8" y="5" width="32" height="38" rx="4" fill="currentColor"/><path d="M24 14l9 10-9 10-9-10z" fill="#12112B"/></symbol>
+<symbol id="i-porte" viewBox="0 0 48 48"><rect x="4" y="6" width="40" height="8" rx="2" fill="currentColor"/><path d="M8 16h10v26H8zM30 16h10v26H30z" fill="currentColor"/><path d="M2 43h44" stroke="currentColor" stroke-width="3"/></symbol>
+<symbol id="i-raphia" viewBox="0 0 48 48"><path d="M24 4L43 44H5z" fill="currentColor"/><path d="M17 20l3 4 4-4 4 4 3-4M12 31l4 4 4-4 4 4 4-4 4 4 4-4" stroke="#12112B" stroke-width="2.2" fill="none"/></symbol>
+<symbol id="i-tata" viewBox="0 0 48 48"><path d="M6 20h14v23H6zM28 20h14v23H28z" fill="currentColor"/><path d="M4 20l9-14 9 14zM26 20l9-14 9 14z" fill="currentColor"/><rect x="20" y="28" width="8" height="15" fill="currentColor"/></symbol>
+<symbol id="i-tambour" viewBox="0 0 48 48"><ellipse cx="22" cy="12" rx="15" ry="5" fill="currentColor"/><path d="M7 14l5 28h20l5-28c-8 4-22 4-30 0z" fill="currentColor"/><path d="M38 4l7 9" stroke="currentColor" stroke-width="3" stroke-linecap="round"/></symbol>
+<symbol id="i-masque" viewBox="0 0 48 48"><path d="M10 14c0-8 28-8 28 0v14c0 10-8 16-14 16S10 38 10 28z" fill="currentColor"/><path d="M15 22h7M26 22h7" stroke="#12112B" stroke-width="3.5" stroke-linecap="round"/><path d="M19 37h10" stroke="#12112B" stroke-width="2.5" stroke-linecap="round"/></symbol>
+<symbol id="i-calebasse" viewBox="0 0 48 48"><path d="M5 22h38c0 12-8 21-19 21S5 34 5 22z" fill="currentColor"/><path d="M9 17c6-6 24-6 30 0z" fill="currentColor"/></symbol>
+<symbol id="i-bouclier" viewBox="0 0 48 48"><path d="M10 8h22v18c0 9-6 14-11 17-5-3-11-8-11-17z" fill="currentColor"/><path d="M40 4v40M36 10l4-7 4 7z" stroke="currentColor" stroke-width="3" fill="currentColor"/></symbol>
+<symbol id="i-soleil" viewBox="0 0 48 48"><circle cx="24" cy="24" r="10" fill="currentColor"/><path d="M24 2l3 9h-6zM24 46l-3-9h6zM2 24l9-3v6zM46 24l-9 3v-6zM8 8l9 4-5 5zM40 40l-9-4 5-5zM40 8l-4 9-5-5zM8 40l4-9 5 5z" fill="currentColor"/></symbol>
+<symbol id="i-cle" viewBox="0 0 48 48"><path d="M14 4l11 11-11 11L3 15z" fill="currentColor"/><circle cx="14" cy="15" r="3.5" fill="#12112B"/><path d="M20 21l22 22M34 35l5-5M28 29l4-4" stroke="currentColor" stroke-width="5" stroke-linecap="round"/></symbol>
+<symbol id="i-prise" viewBox="0 0 48 48"><path d="M4 16h20v16H4z" fill="currentColor"/><path d="M24 20h8v8h-8z" fill="currentColor"/><path d="M30 8h14v32H30z" fill="currentColor"/><path d="M34 16v16" stroke="#12112B" stroke-width="2.5" stroke-dasharray="3 3"/></symbol>
+<symbol id="i-noeud" viewBox="0 0 48 48"><path d="M12 36L24 12l12 24z" stroke="currentColor" stroke-width="4" fill="none"/><circle cx="24" cy="11" r="7" fill="currentColor"/><circle cx="11" cy="37" r="7" fill="currentColor"/><circle cx="37" cy="37" r="7" fill="currentColor"/></symbol>
+<symbol id="i-pouls" viewBox="0 0 48 48"><rect x="3" y="6" width="42" height="36" rx="6" fill="currentColor"/><path d="M7 26h8l4-12 6 22 5-14 3 4h8" stroke="#12112B" stroke-width="3" fill="none" stroke-linejoin="round"/></symbol>
+<symbol id="i-corne" viewBox="0 0 48 48"><path d="M4 20l30-14v36L4 28z" fill="currentColor"/><path d="M38 16c4 4 4 12 0 16M42 10c7 8 7 20 0 28" stroke="currentColor" stroke-width="3" fill="none" stroke-linecap="round"/><path d="M10 30l3 12h7l-3-10z" fill="currentColor"/></symbol>
+<symbol id="i-ticket" viewBox="0 0 48 48"><path d="M4 10h40v10a4 4 0 000 8v10H4V28a4 4 0 000-8z" fill="currentColor"/><path d="M30 12v24" stroke="#12112B" stroke-width="2.5" stroke-dasharray="3 3"/></symbol>
+<symbol id="i-couronne" viewBox="0 0 48 48"><path d="M4 14l9 10 11-16 11 16 9-10-4 22H8z" fill="currentColor"/><rect x="8" y="38" width="32" height="5" rx="2" fill="currentColor"/></symbol>
+<symbol id="i-langue" viewBox="0 0 48 48"><path d="M16 4l13 13-13 13L3 17z" fill="currentColor"/><path d="M32 18l13 13-13 13-13-13z" fill="currentColor" opacity=".75"/><path d="M10 17h12M26 31h12" stroke="#12112B" stroke-width="2.5" stroke-dasharray="3 2"/></symbol>
+<symbol id="i-panier" viewBox="0 0 48 48"><path d="M4 18h40l-5 24H9z" fill="currentColor"/><path d="M14 18L24 5l10 13" stroke="currentColor" stroke-width="4" fill="none"/><path d="M12 26l4 4 4-4 4 4 4-4 4 4 4-4" stroke="#12112B" stroke-width="2.2" fill="none"/></symbol>
+<symbol id="i-rouleau" viewBox="0 0 48 48"><rect x="9" y="6" width="30" height="36" rx="3" fill="currentColor"/><path d="M15 16h18M15 24h18M15 32h11" stroke="#12112B" stroke-width="3" stroke-linecap="round"/><rect x="5" y="4" width="38" height="6" rx="3" fill="currentColor"/></symbol>
+</defs></svg>
+
+<div class="h-full flex flex-col lg:flex-row">
+  <aside class="tissu text-kaolin lg:w-[250px] flex-none flex flex-col">
+    <div class="px-4 pt-4 pb-3 flex items-center gap-2">
+      <svg class="w-8 h-8 text-mais"><use href="#i-recade"/></svg>
+      <div><div class="font-titre text-[17px] leading-none">DUEL BÉNIN</div><div class="text-[11px] uppercase tracking-widest text-kaolin/60 mt-1">Administration</div></div>
+    </div>
+    <div class="bande-a"></div>
+    <nav id="nav" class="flex lg:flex-col gap-1 p-2 overflow-x-auto lg:overflow-y-auto lg:flex-1" aria-label="Modules"></nav>
+    <div class="hidden lg:block p-4 text-[11px] text-kaolin/55 leading-relaxed">Démo : données d'exemple enregistrées dans ce navigateur. Aucun serveur, aucun paiement réel.
+      <button data-act="reset" class="block underline mt-2 hover:text-mais">Remettre les données d'exemple</button></div>
+  </aside>
+  <div class="flex-1 min-w-0 flex flex-col">
+    <header class="flex flex-wrap items-center justify-between gap-3 px-4 lg:px-8 py-3 border-b-2 border-nuit/10 bg-toile">
+      <span class="pastille bg-rouge text-kaolin uppercase tracking-widest">Démo</span>
+      <div class="flex items-center gap-2 text-sm">
+        <label for="role" class="text-nuit/60">Connecté en tant que</label>
+        <select id="role" class="champ !w-auto !py-1 font-bold"><option value="admin">Administrateur</option><option value="valideur">Valideur culturel</option><option value="commercial">Commercial</option></select>
+      </div>
+    </header>
+    <main id="main" class="flex-1 overflow-y-auto px-4 lg:px-8 py-6"></main>
+  </div>
+</div>
+<div id="modal" class="hidden fixed inset-0 bg-nuit/60 z-10 items-start justify-center p-4 overflow-y-auto"></div>
+<div id="toast" class="hidden fixed right-4 bottom-4 bg-nuit text-kaolin rounded-xl px-4 py-3 text-sm font-semibold shadow-lg z-20" role="status"></div>
+
+<script>
+const $=s=>document.querySelector(s);
+const fmt=n=>Number(n).toLocaleString('fr-FR');
+const ic=(n,c='w-5 h-5')=>`<svg class="${c} flex-none" aria-hidden="true"><use href="#i-${n}"/></svg>`;
+const esc=s=>String(s??'').replace(/[&<>"]/g,m=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[m]));
+const PILL={ok:'bg-feuille text-kaolin',warn:'bg-mais text-nuit',bad:'bg-rouge text-kaolin',idle:'bg-nuit/10 text-nuit',info:'bg-lagune text-kaolin'};
+const ST={'Publiée':'ok','À valider':'warn','Brouillon':'idle','Retirée':'bad','Programmée':'info','Active':'ok','Terminée':'idle','Actif':'ok','Suspendu':'bad','Terminé':'idle','Suspect':'bad','Annulé':'idle','À attribuer':'warn','Attribué':'info','Remis':'ok','Prospect':'idle','Signé':'info','Payé':'ok','En attente':'warn','Publié':'ok','Réussi':'ok','Échoué':'bad','Remboursé':'idle','Ouvert':'warn','Traité':'ok','Invité':'warn','Révoquée':'bad','Activé':'ok','Désactivé':'idle','Connecté':'ok','Erreur':'bad','Non configuré':'idle','Test':'warn','Production':'ok','Programmé':'info','En cours':'ok','Envoyée':'ok','Expiré':'idle','Opérationnel':'ok','Dégradé':'warn','200':'ok','201':'ok','401':'bad','429':'warn','500':'bad','503':'idle'};
+const pill=v=>`<span class="pastille ${PILL[ST[v]||'idle']}">${esc(v)}</span>`;
+const THEMES=['Patrimoine','Histoire','Rites publics','Langues','Gastronomie','Musique et arts','Géographie'];
+const EVENTS=['Permanent','Vodun Days','Festival des Masques','Gaani','Fête nationale','Nonvitcha'];
+
+/* ---------- Données d'exemple ---------- */
+const SEED={
+questions:[
+ {id:'q1',fr:'Quelle est la capitale officielle du Bénin ?',a:'Cotonou; Porto-Novo; Abomey; Parakou',c:'2',e:'Porto-Novo est la capitale officielle ; Cotonou est la capitale économique.',theme:'Géographie',event:'Permanent',diff:'1',rate:97,en:true,enq:'What is the official capital of Benin?',src:'Constitution du Bénin',status:'Publiée'},
+ {id:'q2',fr:'Dans quelle ville se tiennent les Vodun Days ?',a:'Abomey; Grand-Popo; Ouidah; Nikki',c:'3',e:'Les Vodun Days ont lieu à Ouidah en janvier.',theme:'Rites publics',event:'Vodun Days',diff:'1',rate:88,en:true,enq:'Which city hosts the Vodun Days?',src:'gouv.bj',status:'Publiée'},
+ {id:'q3',fr:'Quel monument de Ouidah, face à l\'océan, rappelle la déportation des esclaves ?',a:'La Porte du Non-Retour; La Place de l\'Étoile Rouge; Le Palais Honmè; Le Fort de Nikki',c:'1',e:'La Porte du Non-Retour marque la fin de la Route des Esclaves.',theme:'Patrimoine',event:'Vodun Days',diff:'1',rate:81,en:true,enq:'Which monument in Ouidah recalls the deportation of enslaved people?',src:'UNESCO, Route de l\'esclave',status:'Publiée'},
+ {id:'q4',fr:'Les palais royaux d\'Abomey étaient le siège de quel royaume ?',a:'Nikki; Danxomè; Kétou; Allada',c:'2',e:'Inscrits au patrimoine mondial de l\'UNESCO depuis 1985.',theme:'Histoire',event:'Permanent',diff:'2',rate:64,en:true,enq:'The Royal Palaces of Abomey were the seat of which kingdom?',src:'UNESCO, liste du patrimoine mondial',status:'Publiée'},
+ {id:'q5',fr:'Quel roi d\'Abomey a pour emblème le requin ?',a:'Béhanzin; Glèlè; Guézo; Houégbadja',c:'1',e:'Le requin est l\'emblème de Béhanzin ; le lion est celui de Glèlè.',theme:'Histoire',event:'Permanent',diff:'2',rate:52,en:false,enq:'',src:'Musée historique d\'Abomey',status:'Publiée'},
+ {id:'q6',fr:'Comment appelle-t-on, en fon, les femmes guerrières du Danxomè ?',a:'Agojié; Kpanlingan; Tassinon; Vodunsi',c:'1',e:'Les Agojié formaient un corps d\'élite de l\'armée royale.',theme:'Histoire',event:'Permanent',diff:'3',rate:8,en:false,enq:'',src:'À compléter',status:'Publiée'},
+ {id:'q7',fr:'Quel masque, appelé « gardien de la nuit », apparaît sous une meule de raphia ?',a:'Le Zangbéto; L\'Egungun; Le Guèlèdè; Le Kaléta',c:'1',e:'Le Zangbéto sort couvert d\'une haute meule de raphia.',theme:'Rites publics',event:'Festival des Masques',diff:'1',rate:null,en:false,enq:'',src:'Dossier de presse Festival des Masques 2026',status:'À valider'},
+ {id:'q8',fr:'Le Guèlèdè est pratiqué par quelle communauté ?',a:'Yoruba-Nago; Baatonu; Bètammaribè; Peul',c:'1',e:'Pratiqué par la communauté yoruba-nago au Bénin, au Nigeria et au Togo.',theme:'Rites publics',event:'Festival des Masques',diff:'2',rate:null,en:false,enq:'',src:'UNESCO, patrimoine immatériel',status:'À valider'},
+ {id:'q9',fr:'Quelle fête du peuple baatonu est célébrée chaque année à Nikki ?',a:'Le Nonvitcha; L\'Epé-Ekpé; La Gaani; Le Kaléta',c:'3',e:'La Gaani rassemble le peuple baatonu à Nikki.',theme:'Rites publics',event:'Gaani',diff:'1',rate:null,en:false,enq:'',src:'Cour impériale de Nikki',status:'Brouillon'},
+ {id:'q10',fr:'Quel plat désigne la pâte de maïs rouge à la tomate ?',a:'Amiwo; Akassa; Ablo; Télibo',c:'1',e:'L\'amiwo est une pâte de maïs cuite dans une sauce tomate.',theme:'Gastronomie',event:'Permanent',diff:'2',rate:null,en:false,enq:'',src:'À compléter',status:'Brouillon'}],
+saisons:[
+ {id:'s1',nom:'Vodun',debut:'2026-12-28',fin:'2027-01-17',event:'Vodun Days, Ouidah',sponsor:'Sponsor exemple A',status:'Programmée'},
+ {id:'s2',nom:'Royaumes',debut:'2027-02-01',fin:'2027-03-28',event:'Saison de contenu',sponsor:'',status:'Brouillon'},
+ {id:'s3',nom:'Langues et proverbes',debut:'2027-04-05',fin:'2027-05-02',event:'Saison de contenu',sponsor:'',status:'Brouillon'},
+ {id:'s4',nom:'Littoral',debut:'2027-05-03',fin:'2027-05-30',event:'Nonvitcha, Grand-Popo (date à confirmer)',sponsor:'',status:'Brouillon'},
+ {id:'s5',nom:'Masques',debut:'2027-07-12',fin:'2027-08-08',event:'Festival des Masques (date à confirmer)',sponsor:'',status:'Brouillon'},
+ {id:'s6',nom:'Nord et Gaani',debut:'2027-08-09',fin:'2027-09-05',event:'Gaani, Nikki (date à confirmer)',sponsor:'',status:'Brouillon'}],
+joueurs:[
+ {id:'j1',pseudo:'Koffi_229',ville:'Ouidah',elo:1482,duels:214,tel:true,inscrit:'2026-12-28',status:'Actif'},
+ {id:'j2',pseudo:'Adjoa.B',ville:'Porto-Novo',elo:1455,duels:187,tel:true,inscrit:'2026-12-28',status:'Actif'},
+ {id:'j3',pseudo:'Sèna_Calavi',ville:'Abomey-Calavi',elo:1391,duels:160,tel:false,inscrit:'2026-12-29',status:'Actif'},
+ {id:'j4',pseudo:'Yaovi75',ville:'Paris',elo:1340,duels:92,tel:true,inscrit:'2026-12-30',status:'Actif'},
+ {id:'j5',pseudo:'Bola_Lag',ville:'Lagos',elo:1322,duels:118,tel:false,inscrit:'2026-12-30',status:'Actif'},
+ {id:'j6',pseudo:'Turbo_Quiz',ville:'Cotonou',elo:1610,duels:402,tel:false,inscrit:'2026-12-29',status:'Actif'},
+ {id:'j7',pseudo:'Turbo_Quiz2',ville:'Cotonou',elo:1012,duels:398,tel:false,inscrit:'2026-12-29',status:'Suspendu'},
+ {id:'j8',pseudo:'Mahugnon',ville:'Abomey',elo:1275,duels:64,tel:true,inscrit:'2027-01-02',status:'Actif'}],
+duels:[
+ {id:'d1',date:'2027-01-03 19:42',a:'Koffi_229',b:'Adjoa.B',mode:'Direct',score:'812 – 740',signal:'',status:'Terminé'},
+ {id:'d2',date:'2027-01-03 19:40',a:'Turbo_Quiz',b:'Turbo_Quiz2',mode:'Direct',score:'1050 – 0',signal:'37 duels entre les deux mêmes comptes en une heure',status:'Suspect'},
+ {id:'d3',date:'2027-01-03 19:31',a:'Yaovi75',b:'Mahugnon',mode:'Différé',score:'655 – 690',signal:'',status:'Terminé'},
+ {id:'d4',date:'2027-01-03 19:12',a:'Turbo_Quiz',b:'Sèna_Calavi',mode:'Direct',score:'1048 – 610',signal:'5 réponses en moins de 400 ms',status:'Suspect'},
+ {id:'d5',date:'2027-01-03 18:55',a:'Bola_Lag',b:'Koffi_229',mode:'Différé',score:'540 – 760',signal:'',status:'Terminé'}],
+lots:[
+ {id:'l1',lot:'Nuit d\'hôtel à Ouidah pour deux',saison:'Vodun',sponsor:'Sponsor exemple B',rang:'1er',gagnant:'',status:'À attribuer'},
+ {id:'l2',lot:'Crédit téléphonique 10 000 FCFA',saison:'Vodun',sponsor:'Sponsor exemple A',rang:'2e au 5e',gagnant:'',status:'À attribuer'},
+ {id:'l3',lot:'Parcours Ouidah offert',saison:'Vodun',sponsor:'Duel Bénin',rang:'Tournoi du samedi',gagnant:'Adjoa.B',status:'Attribué'},
+ {id:'l4',lot:'Repas pour deux',saison:'Vodun',sponsor:'Commerce exemple 1',rang:'Défi du jour',gagnant:'Mahugnon',status:'Remis'}],
+sponsors:[
+ {id:'p1',nom:'Sponsor exemple A',secteur:'Télécoms',formule:'Or',montant:750000,saison:'Vodun',contact:'contact-a@example.com',status:'Signé'},
+ {id:'p2',nom:'Sponsor exemple B',secteur:'Hôtellerie',formule:'Argent',montant:300000,saison:'Vodun',contact:'contact-b@example.com',status:'Payé'},
+ {id:'p3',nom:'Sponsor exemple C',secteur:'Banque',formule:'Argent',montant:300000,saison:'Vodun',contact:'contact-c@example.com',status:'Prospect'},
+ {id:'p4',nom:'Sponsor exemple D',secteur:'Boissons',formule:'Bronze',montant:100000,saison:'Vodun',contact:'contact-d@example.com',status:'Payé'},
+ {id:'p5',nom:'Sponsor exemple E',secteur:'Transfert d\'argent',formule:'Bronze',montant:100000,saison:'Royaumes',contact:'contact-e@example.com',status:'Prospect'}],
+commerces:[
+ {id:'c1',nom:'Commerce exemple 1',ville:'Ouidah',formule:'QR vedette',prix:40000,code:'OUI-001',scans:412,coupons:57,status:'Actif'},
+ {id:'c2',nom:'Commerce exemple 2',ville:'Ouidah',formule:'QR partenaire',prix:15000,code:'OUI-002',scans:188,coupons:21,status:'Actif'},
+ {id:'c3',nom:'Commerce exemple 3',ville:'Cotonou',formule:'QR partenaire',prix:15000,code:'COT-001',scans:96,coupons:9,status:'Actif'},
+ {id:'c4',nom:'Commerce exemple 4',ville:'Grand-Popo',formule:'QR partenaire',prix:15000,code:'GPO-001',scans:0,coupons:0,status:'En attente'}],
+parcours:[
+ {id:'t1',nom:'Ouidah, la Route des Esclaves',type:'Sur place autoguidé',fcfa:2000,eur:10,ventes:143,createur:'Guide exemple',part:30,status:'Publié'},
+ {id:'t2',nom:'Retour à Ouidah',type:'À distance',fcfa:3300,eur:5,ventes:61,createur:'Historien exemple',part:30,status:'Publié'},
+ {id:'t3',nom:'Racines',type:'À distance, 8 à 14 ans',fcfa:3300,eur:5,ventes:0,createur:'Enseignante exemple',part:30,status:'Brouillon'}],
+paiements:[
+ {id:'m1',date:'2027-01-03 19:20',payeur:'Yaovi75',objet:'Parcours Retour à Ouidah',cat:'Parcours',montant:3300,moyen:'Carte',ref:'TX-7F21',status:'Réussi'},
+ {id:'m2',date:'2027-01-03 18:47',payeur:'Koffi_229',objet:'Pass saison',cat:'Jeu',montant:500,moyen:'MTN MoMo',ref:'TX-7E90',status:'Réussi'},
+ {id:'m3',date:'2027-01-03 18:31',payeur:'Sèna_Calavi',objet:'Parcours Ouidah',cat:'Parcours',montant:2000,moyen:'Moov Money',ref:'TX-7E55',status:'En attente'},
+ {id:'m4',date:'2027-01-03 17:58',payeur:'Mahugnon',objet:'Lot de vies',cat:'Jeu',montant:200,moyen:'Celtiis Cash',ref:'TX-7D12',status:'Échoué'},
+ {id:'m5',date:'2027-01-03 16:02',payeur:'Commerce exemple 2',objet:'QR partenaire',cat:'Commerçant',montant:15000,moyen:'MTN MoMo',ref:'TX-7B40',status:'Réussi'}],
+moderation:[
+ {id:'g1',date:'2027-01-03',qid:'q6',question:'Comment appelle-t-on, en fon, les femmes guerrières du Danxomè ?',motif:'Orthographe contestée, trop difficile',par:'3 joueurs',status:'Ouvert'},
+ {id:'g2',date:'2027-01-02',qid:'q5',question:'Quel roi d\'Abomey a pour emblème le requin ?',motif:'Demande d\'ajouter la source',par:'1 joueur',status:'Ouvert'},
+ {id:'g3',date:'2026-12-30',qid:'q1',question:'Quelle est la capitale officielle du Bénin ?',motif:'Question jugée trop facile',par:'2 joueurs',status:'Traité'}],
+equipe:[
+ {id:'e1',nom:'Gislain',role:'Administrateur',email:'admin@example.com',status:'Actif'},
+ {id:'e2',nom:'Valideur exemple',role:'Valideur culturel',email:'valideur@example.com',status:'Actif'},
+ {id:'e3',nom:'Commercial exemple',role:'Commercial',email:'commercial@example.com',status:'Invité'}],
+apicles:[
+ {id:'k1',nom:'Application du jeu',client:'Application du jeu',portee:'Lecture et écriture',quota:600,prefixe:'db_live_a41f',dernier:'Il y a 1 min',status:'Active'},
+ {id:'k2',nom:'Écran classement Ouidah',client:'Partenaire',portee:'Lecture seule',quota:60,prefixe:'db_live_7c2e',dernier:'Il y a 4 min',status:'Active'},
+ {id:'k3',nom:'Rapports sponsor exemple A',client:'Sponsor',portee:'Lecture seule',quota:30,prefixe:'db_live_e903',dernier:'Hier',status:'Active'},
+ {id:'k4',nom:'Essai marque blanche',client:'Partenaire',portee:'Lecture seule',quota:60,prefixe:'db_test_19bd',dernier:'Il y a 96 jours',status:'Révoquée'}],
+endpoints:[
+ {id:'a1',methode:'POST',chemin:'/api/v1/players',desc:'Créer un joueur invité',auth:'Aucune',limite:20,status:'Activé'},
+ {id:'a2',methode:'POST',chemin:'/api/v1/players/verify-phone',desc:'Code de vérification du téléphone',auth:'Jeton joueur',limite:5,status:'Activé'},
+ {id:'a3',methode:'POST',chemin:'/api/v1/duels',desc:'Demander un duel',auth:'Jeton joueur',limite:30,status:'Activé'},
+ {id:'a4',methode:'POST',chemin:'/api/v1/duels/{id}/answers',desc:'Envoyer une réponse',auth:'Jeton joueur',limite:120,status:'Activé'},
+ {id:'a5',methode:'GET',chemin:'/api/v1/daily-challenge',desc:'Défi du jour',auth:'Jeton joueur',limite:30,status:'Activé'},
+ {id:'a6',methode:'GET',chemin:'/api/v1/leaderboards/cities',desc:'Classement des villes',auth:'Jeton joueur',limite:60,status:'Activé'},
+ {id:'a7',methode:'GET',chemin:'/api/v1/trails',desc:'Catalogue des parcours',auth:'Jeton joueur',limite:60,status:'Activé'},
+ {id:'a8',methode:'POST',chemin:'/api/v1/trails/{id}/purchases',desc:'Acheter ou offrir un parcours',auth:'Jeton joueur',limite:10,status:'Activé'},
+ {id:'a9',methode:'POST',chemin:'/api/v1/payments',desc:'Initier un paiement',auth:'Jeton joueur',limite:10,status:'Activé'},
+ {id:'a10',methode:'POST',chemin:'/api/v1/webhooks/payments/{provider}',desc:'Confirmation de l\'agrégateur',auth:'Signature',limite:300,status:'Activé'},
+ {id:'a11',methode:'GET',chemin:'/api/v1/partner/leaderboards/cities',desc:'Classement pour un partenaire',auth:'Clé d\'API',limite:60,status:'Activé'},
+ {id:'a12',methode:'GET',chemin:'/api/v1/partner/reports/sponsors/{id}',desc:'Bilan d\'audience d\'un sponsor',auth:'Clé d\'API',limite:30,status:'Activé'},
+ {id:'a13',methode:'GET',chemin:'/api/v1/partner/questions',desc:'Questions d\'un pack en marque blanche',auth:'Clé d\'API',limite:30,status:'Désactivé'},
+ {id:'a14',methode:'POST',chemin:'/api/v1/coupons/{code}/redeem',desc:'Utiliser un coupon',auth:'Jeton joueur',limite:10,status:'Désactivé'}],
+webhooks:[
+ {id:'w1',url:'https://partenaire.example/duelbenin/evenements',events:'payment.succeeded, trail.purchased',dernier:'Il y a 12 min',succes:'99 %',status:'Activé'},
+ {id:'w2',url:'https://sponsor-a.example/hooks/saison',events:'season.closed, reward.assigned',dernier:'Jamais',succes:'',status:'Activé'},
+ {id:'w3',url:'https://ancien.example/hook',events:'duel.completed',dernier:'Il y a 9 jours',succes:'0 %',status:'Désactivé'}],
+integrations:[
+ {id:'i1',nom:'Agrégateur de paiement',usage:'Mobile money et carte',mode:'Test',test:'Aujourd\'hui 08:10',status:'Connecté'},
+ {id:'i2',nom:'Fournisseur de SMS',usage:'Code de vérification',mode:'Production',test:'Aujourd\'hui 08:10',status:'Connecté'},
+ {id:'i3',nom:'Mesure d\'audience',usage:'Rétention et partages',mode:'Production',test:'Aujourd\'hui 08:10',status:'Connecté'},
+ {id:'i4',nom:'Stockage de médias',usage:'Images et sons',mode:'Test',test:'Hier 22:40',status:'Erreur'},
+ {id:'i5',nom:'WhatsApp Business',usage:'Robot de défi, notifications',mode:'Test',test:'Jamais',status:'Non configuré'},
+ {id:'i6',nom:'Courriel transactionnel',usage:'Invitations, bilans sponsors',mode:'Production',test:'Aujourd\'hui 08:10',status:'Connecté'}],
+apilog:[
+ {id:'r1',date:'19:44:02',cle:'db_live_a41f',methode:'POST',chemin:'/api/v1/duels/8841/answers',code:'200',duree:'41 ms'},
+ {id:'r2',date:'19:44:01',cle:'db_live_7c2e',methode:'GET',chemin:'/api/v1/partner/leaderboards/cities',code:'200',duree:'18 ms'},
+ {id:'r3',date:'19:43:58',cle:'db_test_19bd',methode:'GET',chemin:'/api/v1/partner/questions',code:'401',duree:'3 ms'},
+ {id:'r4',date:'19:43:51',cle:'db_live_7c2e',methode:'GET',chemin:'/api/v1/partner/leaderboards/cities',code:'429',duree:'2 ms'},
+ {id:'r5',date:'19:43:40',cle:'db_live_a41f',methode:'POST',chemin:'/api/v1/payments',code:'201',duree:'612 ms'},
+ {id:'r6',date:'19:43:12',cle:'db_live_e903',methode:'GET',chemin:'/api/v1/partner/reports/sponsors/p1',code:'200',duree:'96 ms'},
+ {id:'r7',date:'19:42:30',cle:'db_live_a41f',methode:'POST',chemin:'/api/v1/trails/t1/purchases',code:'500',duree:'1 204 ms'}],
+tournois:[
+ {id:'o1',nom:'Tournoi du samedi · Vodun',date:'2027-01-02',sponsor:'Sponsor exemple A',inscrits:412,lot:'Parcours Ouidah offert',status:'Terminé'},
+ {id:'o2',nom:'Grande finale des villes',date:'2027-01-09',sponsor:'Sponsor exemple B',inscrits:128,lot:'Nuit d\'hôtel à Ouidah pour deux',status:'Programmé'},
+ {id:'o3',nom:'Soirée diaspora',date:'2027-01-16',sponsor:'',inscrits:0,lot:'',status:'Programmé'}],
+notifications:[
+ {id:'n1',titre:'La saison Vodun commence',message:'Défie tes amis dès ce soir et fais gagner ta ville.',cible:'Tous les joueurs',canal:'Notification push',date:'2026-12-28',envoyes:6240,status:'Envoyée'},
+ {id:'n2',titre:'Ouidah est passée devant Cotonou',message:'Il manque 900 points à ta ville. Un duel ?',cible:'Ville : Cotonou',canal:'Notification push',date:'2027-01-04',envoyes:0,status:'Programmée'},
+ {id:'n3',titre:'Offrez un parcours à un proche',message:'Le parcours Ouidah se joue au pays, payé depuis l\'étranger.',cible:'Diaspora',canal:'WhatsApp',date:'2027-01-05',envoyes:0,status:'Brouillon'}],
+coupons:[
+ {id:'u1',code:'VODUN-REPAS',commerce:'Commerce exemple 1',remise:'10 % sur l\'addition',utilises:57,limite:200,expire:'2027-01-17',status:'Actif'},
+ {id:'u2',code:'OUIDAH-BOISSON',commerce:'Commerce exemple 2',remise:'Une boisson offerte',utilises:21,limite:100,expire:'2027-01-17',status:'Actif'},
+ {id:'u3',code:'NOEL-ARTISAN',commerce:'Commerce exemple 3',remise:'1 000 FCFA de remise',utilises:9,limite:50,expire:'2026-12-31',status:'Expiré'}],
+sante:{backup:'03/01/2027 03:00',services:[['API Laravel','Opérationnel','Réponse médiane 82 ms'],['Temps réel Reverb','Opérationnel','214 connexions ouvertes'],['PostgreSQL','Opérationnel','38 % du disque utilisé'],['Redis et files d\'attente','Dégradé','1 240 tâches en attente'],['Agrégateur de paiement','Opérationnel','Dernier webhook reçu il y a 3 min']]},
+reglages:{nq:7,sec:8,pts:100,bonus:50,minms:400,notif:1,haut:95,bas:10,fr:true,en:true,maint:false,fparcours:true,fachats:true,ftournois:false,fwa:false},
+journal:[{d:'03/01/2027 19:45',u:'Système',a:'Duel d2 marqué suspect : comptes en boucle'},{d:'03/01/2027 09:00',u:'Administrateur',a:'Saison Vodun programmée'}]
+};
+const VILLES=[['Cotonou',48200,0],['Ouidah',41750,0],['Porto-Novo',39900,0],['Abomey-Calavi',35600,0],['Abomey',27300,0],['Parakou',22100,0],['Lagos',18400,1],['Abidjan',12900,1],['Paris',11300,1],['Montréal',4200,1]];
+
+/* ---------- Modules ---------- */
+const tr=(l,s)=>({l,s});
+const M={
+tableau:{l:'Tableau de bord',i:'damier'},
+questions:{l:'Questions',i:'carnet',d:'Rédaction, validation culturelle, publication et retrait. Une question réussie à plus de 95 % ou à moins de 10 % est signalée pour retrait.',st:'status',add:'Nouvelle question',
+ cols:[{k:'fr',l:'Énoncé',big:1},{k:'theme',l:'Thème'},{k:'event',l:'Événement'},{k:'diff',l:'Diff.'},{k:'rate',l:'Réussite',t:'pct'},{k:'en',l:'Anglais',t:'bool'},{k:'status',l:'Statut',t:'status'}],
+ fields:[{k:'fr',l:'Énoncé (français)',t:'area'},{k:'a',l:'Les 4 réponses, séparées par un point-virgule'},{k:'c',l:'Numéro de la bonne réponse',t:'sel',o:['1','2','3','4']},{k:'e',l:'Explication affichée après la réponse',t:'area'},{k:'theme',l:'Thème',t:'sel',o:THEMES},{k:'event',l:'Événement',t:'sel',o:EVENTS},{k:'diff',l:'Difficulté (1 facile, 3 difficile)',t:'sel',o:['1','2','3']},{k:'src',l:'Source (lien ou référence)'},{k:'enq',l:'Énoncé en anglais (facultatif)',t:'area'}],
+ def:{status:'Brouillon',rate:null},fix:r=>{r.en=!!(r.enq&&r.enq.trim())},
+ acts:r=>({'Brouillon':[tr('Soumettre','À valider')],'À valider':[tr('Valider','Publiée'),tr('Rejeter','Brouillon')],'Publiée':[tr('Retirer','Retirée')],'Retirée':[tr('Resoumettre','À valider')]}[r.status])},
+saisons:{l:'Saisons',i:'raphia',d:'Calendrier des saisons, événement d\'appui et sponsor principal.',st:'status',add:'Nouvelle saison',
+ cols:[{k:'nom',l:'Saison',big:1},{k:'debut',l:'Début',t:'date'},{k:'fin',l:'Fin',t:'date'},{k:'event',l:'Événement'},{k:'sponsor',l:'Sponsor principal'},{k:'status',l:'Statut',t:'status'}],
+ fields:[{k:'nom',l:'Nom de la saison'},{k:'debut',l:'Début',t:'date'},{k:'fin',l:'Fin',t:'date'},{k:'event',l:'Événement d\'appui'},{k:'sponsor',l:'Sponsor principal'}],def:{status:'Brouillon'},
+ acts:r=>({'Brouillon':[tr('Programmer','Programmée')],'Programmée':[tr('Activer','Active')],'Active':[tr('Clore','Terminée')]}[r.status])},
+joueurs:{l:'Joueurs',i:'masque',d:'Comptes, niveau, vérification du téléphone et suspensions.',st:'status',
+ cols:[{k:'pseudo',l:'Pseudo',big:1},{k:'ville',l:'Ville'},{k:'elo',l:'Niveau',t:'num'},{k:'duels',l:'Duels',t:'num'},{k:'tel',l:'Tél. vérifié',t:'bool'},{k:'inscrit',l:'Inscrit le',t:'date'},{k:'status',l:'Statut',t:'status'}],
+ fields:[{k:'pseudo',l:'Pseudo'},{k:'ville',l:'Ville',t:'sel',o:VILLES.map(v=>v[0])},{k:'elo',l:'Niveau',t:'num'}],
+ acts:r=>({'Actif':[tr('Suspendre','Suspendu')],'Suspendu':[tr('Réactiver','Actif')]}[r.status])},
+duels:{l:'Duels et anti-triche',i:'recade',d:'Derniers duels et alertes automatiques : comptes en boucle, réponses trop rapides.',st:'status',ro:1,
+ cols:[{k:'date',l:'Date'},{k:'a',l:'Joueur A'},{k:'b',l:'Joueur B'},{k:'mode',l:'Mode'},{k:'score',l:'Score'},{k:'signal',l:'Alerte',big:1},{k:'status',l:'Statut',t:'status'}],
+ acts:r=>r.status==='Suspect'?[tr('Annuler le duel','Annulé'),tr('Classer normal','Terminé')]:[]},
+ligues:{l:'Ligues',i:'trone'},
+lots:{l:'Lots',i:'calebasse',d:'Lots offerts par les sponsors, attribution aux gagnants et remise.',st:'status',add:'Nouveau lot',
+ cols:[{k:'lot',l:'Lot',big:1},{k:'saison',l:'Saison'},{k:'sponsor',l:'Offert par'},{k:'rang',l:'Condition'},{k:'gagnant',l:'Gagnant'},{k:'status',l:'Statut',t:'status'}],
+ fields:[{k:'lot',l:'Lot'},{k:'saison',l:'Saison'},{k:'sponsor',l:'Offert par'},{k:'rang',l:'Condition (rang, tournoi, défi)'}],def:{status:'À attribuer',gagnant:''},
+ acts:r=>({'À attribuer':[{l:'Attribuer au 1er',f:'attribuer'}],'Attribué':[tr('Marquer remis','Remis')]}[r.status])},
+sponsors:{l:'Sponsors',i:'soleil',d:'Prospection, contrats par saison et encaissements. Les sponsors règlent par virement.',st:'status',add:'Nouveau sponsor',
+ cols:[{k:'nom',l:'Sponsor',big:1},{k:'secteur',l:'Secteur'},{k:'formule',l:'Formule'},{k:'montant',l:'Montant',t:'fcfa'},{k:'saison',l:'Saison'},{k:'status',l:'Statut',t:'status'}],
+ fields:[{k:'nom',l:'Nom'},{k:'secteur',l:'Secteur'},{k:'formule',l:'Formule',t:'sel',o:['Bronze','Argent','Or']},{k:'montant',l:'Montant en FCFA',t:'num'},{k:'saison',l:'Saison'},{k:'contact',l:'Contact'}],def:{status:'Prospect'},
+ acts:r=>({'Prospect':[tr('Marquer signé','Signé')],'Signé':[tr('Marquer payé','Payé')]}[r.status])},
+commerces:{l:'Commerçants et QR',i:'case',d:'Commerces partenaires, QR codes à afficher, scans et coupons utilisés.',st:'status',add:'Nouveau commerce',
+ cols:[{k:'nom',l:'Commerce',big:1},{k:'ville',l:'Ville'},{k:'formule',l:'Formule'},{k:'code',l:'Code'},{k:'scans',l:'Scans',t:'num'},{k:'coupons',l:'Coupons',t:'num'},{k:'status',l:'Statut',t:'status'}],
+ fields:[{k:'nom',l:'Nom du commerce'},{k:'ville',l:'Ville'},{k:'formule',l:'Formule',t:'sel',o:['QR partenaire','QR vedette']},{k:'code',l:'Code du QR (ex. OUI-003)'}],def:{status:'En attente',scans:0,coupons:0},fix:r=>{r.prix=r.formule==='QR vedette'?40000:15000},
+ acts:r=>[{l:'QR code',f:'qr'}].concat(r.status==='En attente'?[tr('Activer','Actif')]:[])},
+parcours:{l:'Parcours',i:'chemin',d:'Catalogue des parcours, prix, ventes et part reversée aux créateurs locaux.',st:'status',add:'Nouveau parcours',
+ cols:[{k:'nom',l:'Parcours',big:1},{k:'type',l:'Type'},{k:'fcfa',l:'Prix',t:'fcfa'},{k:'eur',l:'Prix €',t:'num'},{k:'ventes',l:'Ventes',t:'num'},{k:'createur',l:'Créateur'},{k:'part',l:'Part %',t:'num'},{k:'status',l:'Statut',t:'status'}],
+ fields:[{k:'nom',l:'Nom du parcours'},{k:'type',l:'Type',t:'sel',o:['Sur place autoguidé','Sur place guidé','À distance','À distance, 8 à 14 ans','Groupe']},{k:'fcfa',l:'Prix en FCFA',t:'num'},{k:'eur',l:'Prix en euros',t:'num'},{k:'createur',l:'Créateur de contenu'},{k:'part',l:'Part du créateur en %',t:'num'}],def:{status:'Brouillon',ventes:0},
+ acts:r=>({'Brouillon':[tr('Publier','Publié')],'Publié':[tr('Dépublier','Brouillon')]}[r.status])},
+paiements:{l:'Paiements',i:'cauri',d:'Transactions mobile money et carte, vérification et remboursements.',st:'status',ro:1,
+ cols:[{k:'date',l:'Date'},{k:'payeur',l:'Payeur'},{k:'objet',l:'Objet',big:1},{k:'montant',l:'Montant',t:'fcfa'},{k:'moyen',l:'Moyen'},{k:'ref',l:'Référence'},{k:'status',l:'Statut',t:'status'}],
+ acts:r=>({'Réussi':[tr('Rembourser','Remboursé')],'En attente':[{l:'Vérifier',f:'verifier'}]}[r.status])},
+moderation:{l:'Signalements',i:'bouclier',d:'Questions signalées par les joueurs. Trois signalements suspendent la question jusqu\'à relecture.',st:'status',ro:1,
+ cols:[{k:'date',l:'Date',t:'date'},{k:'question',l:'Question',big:1},{k:'motif',l:'Motif'},{k:'par',l:'Signalé par'},{k:'status',l:'Statut',t:'status'}],
+ acts:r=>r.status==='Ouvert'?[{l:'Retirer la question',f:'retirerq'},tr('Classer sans suite','Traité')]:[]},
+equipe:{l:'Équipe et rôles',i:'tata',d:'Comptes de l\'équipe. Le rôle décide des modules visibles : essayez le sélecteur en haut à droite.',st:'status',add:'Inviter un membre',
+ cols:[{k:'nom',l:'Nom',big:1},{k:'role',l:'Rôle'},{k:'email',l:'Adresse'},{k:'status',l:'Statut',t:'status'}],
+ fields:[{k:'nom',l:'Nom'},{k:'role',l:'Rôle',t:'sel',o:['Administrateur','Valideur culturel','Commercial','Support']},{k:'email',l:'Adresse électronique'}],def:{status:'Invité'},
+ acts:r=>({'Invité':[tr('Activer','Actif')],'Actif':[tr('Suspendre','Suspendu')],'Suspendu':[tr('Réactiver','Actif')]}[r.status])},
+tournois:{l:'Tournois',i:'couronne',d:'Tournois en direct à heure fixe, avec sponsor et lot. Les inscrits viennent du jeu.',st:'status',add:'Nouveau tournoi',
+ cols:[{k:'nom',l:'Tournoi',big:1},{k:'date',l:'Date',t:'date'},{k:'sponsor',l:'Sponsor'},{k:'inscrits',l:'Inscrits',t:'num'},{k:'lot',l:'Lot'},{k:'status',l:'Statut',t:'status'}],
+ fields:[{k:'nom',l:'Nom du tournoi'},{k:'date',l:'Date',t:'date'},{k:'sponsor',l:'Sponsor'},{k:'lot',l:'Lot'}],def:{status:'Programmé',inscrits:0},
+ acts:r=>({'Programmé':[tr('Lancer','En cours')],'En cours':[tr('Clore','Terminé')]}[r.status])},
+notifications:{l:'Notifications',i:'corne',d:'Campagnes par cible et par canal. Le jeu n\'envoie jamais plus de notifications par joueur et par jour que la limite des réglages.',st:'status',add:'Nouvelle campagne',
+ cols:[{k:'titre',l:'Campagne',big:1},{k:'cible',l:'Cible'},{k:'canal',l:'Canal'},{k:'date',l:'Date',t:'date'},{k:'envoyes',l:'Envoyés',t:'num'},{k:'status',l:'Statut',t:'status'}],
+ fields:[{k:'titre',l:'Titre'},{k:'message',l:'Message',t:'area'},{k:'cible',l:'Cible',t:'sel',o:['Tous les joueurs','Joueurs inactifs depuis 7 jours','Ville : Cotonou','Ville : Ouidah','Diaspora','Acheteurs de parcours']},{k:'canal',l:'Canal',t:'sel',o:['Notification push','WhatsApp','SMS']},{k:'date',l:'Date d\'envoi',t:'date'}],def:{status:'Brouillon',envoyes:0},
+ acts:r=>({'Brouillon':[tr('Programmer','Programmée')],'Programmée':[{l:'Envoyer maintenant',f:'envoyer'}]}[r.status])},
+coupons:{l:'Coupons',i:'ticket',d:'Codes de réduction chez les commerçants partenaires, avec plafond d\'utilisation et date d\'expiration.',st:'status',add:'Nouveau coupon',
+ cols:[{k:'code',l:'Code',big:1},{k:'commerce',l:'Commerce'},{k:'remise',l:'Remise'},{k:'utilises',l:'Utilisés',t:'num'},{k:'limite',l:'Plafond',t:'num'},{k:'expire',l:'Expire le',t:'date'},{k:'status',l:'Statut',t:'status'}],
+ fields:[{k:'code',l:'Code'},{k:'commerce',l:'Commerce'},{k:'remise',l:'Remise'},{k:'limite',l:'Plafond d\'utilisation',t:'num'},{k:'expire',l:'Date d\'expiration',t:'date'}],def:{status:'Actif',utilises:0},
+ acts:r=>({'Actif':[tr('Suspendre','Suspendu')],'Suspendu':[tr('Réactiver','Actif')]}[r.status])},
+import:{l:'Import en lot',i:'panier'},
+traductions:{l:'Traductions',i:'langue'},
+rapports:{l:'Rapports sponsors',i:'rouleau'},
+apicles:{l:'Clés d\'API',i:'cle',d:'Clés des applications et des partenaires. La clé complète ne s\'affiche qu\'une fois ; seul son préfixe reste visible.',st:'status',add:'Nouvelle clé',
+ cols:[{k:'nom',l:'Nom',big:1},{k:'client',l:'Client'},{k:'portee',l:'Portée'},{k:'quota',l:'Quota par min',t:'num'},{k:'prefixe',l:'Préfixe'},{k:'dernier',l:'Dernier usage'},{k:'status',l:'Statut',t:'status'}],
+ fields:[{k:'nom',l:'Nom de la clé'},{k:'client',l:'Client',t:'sel',o:['Application du jeu','Partenaire','Sponsor','Outil interne']},{k:'portee',l:'Portée',t:'sel',o:['Lecture seule','Lecture et écriture']},{k:'quota',l:'Quota d\'appels par minute',t:'num'}],def:{status:'Active',dernier:'Jamais'},
+ fix:r=>{if(!r.prefixe){r.prefixe='db_live_'+Math.random().toString(16).slice(2,6);FN.montrer(r)}},
+ acts:r=>r.status==='Active'?[{l:'Régénérer',f:'regen'},tr('Révoquer','Révoquée')]:[]},
+endpoints:{l:'Points d\'accès',i:'porte',d:'Catalogue des API. Un point d\'accès désactivé répond 503 ; sa limite se règle par minute et par appelant.',st:'status',nodel:1,
+ cols:[{k:'methode',l:'Méthode'},{k:'chemin',l:'Chemin',big:1},{k:'desc',l:'Rôle'},{k:'auth',l:'Authentification'},{k:'limite',l:'Limite par min',t:'num'},{k:'status',l:'État',t:'status'}],
+ fields:[{k:'desc',l:'Rôle du point d\'accès'},{k:'limite',l:'Limite d\'appels par minute',t:'num'}],
+ acts:r=>r.status==='Activé'?[tr('Désactiver','Désactivé')]:[tr('Activer','Activé')]},
+webhooks:{l:'Webhooks',i:'noeud',d:'Envois automatiques vers les partenaires, signés. Cinq tentatives sur 24 heures avant abandon.',st:'status',add:'Nouveau webhook',
+ cols:[{k:'url',l:'Adresse',big:1},{k:'events',l:'Événements'},{k:'dernier',l:'Dernier envoi'},{k:'succes',l:'Réussite'},{k:'status',l:'État',t:'status'}],
+ fields:[{k:'url',l:'Adresse de réception (https)'},{k:'events',l:'Événements, séparés par une virgule'}],def:{status:'Activé',dernier:'Jamais',succes:''},
+ acts:r=>[{l:'Tester',f:'testhook'},r.status==='Activé'?tr('Désactiver','Désactivé'):tr('Activer','Activé')]},
+integrations:{l:'Intégrations',i:'prise',d:'Services tiers. Les clés secrètes restent sur le serveur : cet écran montre l\'état, le mode et le dernier test.',st:'status',
+ cols:[{k:'nom',l:'Service',big:1},{k:'usage',l:'Usage'},{k:'mode',l:'Mode',t:'status'},{k:'test',l:'Dernier test'},{k:'status',l:'État',t:'status'}],
+ fields:[{k:'nom',l:'Service'},{k:'usage',l:'Usage'}],nodel:1,
+ acts:r=>[{l:'Tester la connexion',f:'testint'},{l:r.mode==='Test'?'Passer en production':'Repasser en test',f:'bascule'}]},
+apilog:{l:'Journal des appels',i:'rouleau',d:'Derniers appels d\'API par clé, avec le code de réponse et la durée. Filtrez par code pour isoler les erreurs.',st:'code',ro:1,
+ cols:[{k:'date',l:'Heure'},{k:'cle',l:'Clé'},{k:'methode',l:'Méthode'},{k:'chemin',l:'Chemin',big:1},{k:'duree',l:'Durée'},{k:'code',l:'Code',t:'status'}]},
+sante:{l:'État du système',i:'pouls'},
+reglages:{l:'Réglages',i:'tambour'},
+journal:{l:'Journal',i:'porte'}
+};
+const ORDER=Object.keys(M);
+const GROUPS=[['Pilotage',['tableau','rapports','journal']],['Contenu',['questions','import','traductions','saisons','tournois','moderation']],['Communauté',['joueurs','duels','ligues','notifications']],['Revenus',['sponsors','commerces','coupons','lots','parcours','paiements']],['Technique',['apicles','endpoints','webhooks','integrations','apilog','sante','equipe','reglages']]];
+const ROLES={admin:ORDER,valideur:['tableau','questions','import','traductions','moderation'],commercial:['tableau','rapports','saisons','tournois','notifications','sponsors','commerces','coupons','lots','parcours','paiements']};
+const RLABEL={admin:'Administrateur',valideur:'Valideur culturel',commercial:'Commercial'};
+
+/* ---------- État ---------- */
+let D,role='admin',filt='',search='';
+const clone=o=>JSON.parse(JSON.stringify(o));
+function save(){try{localStorage.setItem('duelbenin-admin',JSON.stringify(D))}catch(e){}}
+function log(a){D.journal.unshift({d:new Date().toLocaleString('fr-FR',{dateStyle:'short',timeStyle:'short'}),u:RLABEL[role],a});save()}
+function toast(m){const el=$('#toast');el.textContent=m;el.classList.remove('hidden');clearTimeout(toast.h);toast.h=setTimeout(()=>el.classList.add('hidden'),2800)}
+const route=()=>{const h=location.hash.slice(1);return ORDER.includes(h)?h:'tableau'};
+const dateFr=s=>{const p=String(s).split('-');return p.length===3?`${p[2]}/${p[1]}/${p[0]}`:s};
+
+/* ---------- Rendu générique ---------- */
+function cell(c,r){const v=r[c.k];
+  if(c.t==='status')return pill(v);
+  if(c.t==='bool')return v?`<span class="text-feuille font-bold">Oui</span>`:`<span class="text-nuit/40">Non</span>`;
+  if(c.t==='num')return `<span class="num">${v===''||v==null?'':fmt(v)}</span>`;
+  if(c.t==='fcfa')return `<span class="num font-semibold">${fmt(v||0)} FCFA</span>`;
+  if(c.t==='date')return `<span class="num whitespace-nowrap">${dateFr(v)}</span>`;
+  if(c.t==='pct'){if(v==null)return '<span class="text-nuit/40">Pas encore jouée</span>';const al=v>D.reglages.haut||v<D.reglages.bas;
+    return `<div class="flex items-center gap-2 min-w-[120px]"><div class="h-2 flex-1 bg-nuit/10 rounded-full overflow-hidden"><div class="h-full ${al?'bg-rouge':'bg-feuille'}" style="width:${v}%"></div></div><span class="num text-xs font-bold">${v} %</span>${al?'<span class="pastille bg-rouge text-kaolin">À retirer</span>':''}</div>`}
+  return `<span class="${c.big?'font-semibold':''}">${esc(v)}</span>`}
+function rowsHtml(id){const m=M[id],q=search.toLowerCase();
+  const rows=D[id].filter(r=>(!filt||r[m.st]===filt)&&(!q||JSON.stringify(r).toLowerCase().includes(q)));
+  if(!rows.length)return `<tr><td colspan="${m.cols.length+1}" class="text-center text-nuit/50 py-8">Aucune ligne ne correspond.</td></tr>`;
+  return rows.map(r=>{const acts=(m.acts?m.acts(r):[])||[];
+    return `<tr>${m.cols.map(c=>`<td class="${c.big?'min-w-[220px]':''}">${cell(c,r)}</td>`).join('')}<td><div class="flex gap-2 justify-end flex-wrap">
+      ${acts.map(a=>`<button class="b2" data-act="${a.f?'fn':'tr'}" data-id="${r.id}" data-v="${esc(a.f||a.s)}">${a.l}</button>`).join('')}
+      ${m.ro?'':`<button class="b2" data-act="edit" data-id="${r.id}">Modifier</button>${m.nodel?'':`<button class="b2 !border-rouge/40 text-rouge" data-act="del" data-id="${r.id}">Supprimer</button>`}`}</div></td></tr>`}).join('')}
+function vTable(id){const m=M[id],counts={};D[id].forEach(r=>counts[r[m.st]]=(counts[r[m.st]]||0)+1);
+  return head(m,m.add?`<button class="b1" data-act="add">${m.add}</button>`:'')+`
+  <div class="flex flex-wrap items-center gap-2 mt-5">
+    <button class="pastille ${!filt?'bg-nuit text-kaolin':'bg-nuit/10'}" data-act="filt" data-v="">Tout · ${D[id].length}</button>
+    ${Object.keys(counts).map(s=>`<button class="pastille ${filt===s?'ring-2 ring-nuit ':''}${PILL[ST[s]||'idle']}" data-act="filt" data-v="${esc(s)}">${esc(s)} · ${counts[s]}</button>`).join('')}
+    <input id="search" class="champ !w-auto ml-auto min-w-[200px]" placeholder="Rechercher" value="${esc(search)}" aria-label="Rechercher">
+  </div>
+  <div class="bg-toile rounded-xl border-2 border-nuit/10 mt-4 overflow-x-auto"><table><thead><tr>${m.cols.map(c=>`<th>${c.l}</th>`).join('')}<th class="text-right">Actions</th></tr></thead><tbody id="tb">${rowsHtml(id)}</tbody></table></div>`}
+function head(m,right=''){return `<div class="flex flex-wrap items-end justify-between gap-3"><div><h1 class="font-titre text-3xl flex items-center gap-3">${ic(m.i,'w-8 h-8 text-rouge')}${m.l}</h1>${m.d?`<p class="text-sm text-nuit/65 mt-1 max-w-[70ch]">${m.d}</p>`:''}</div>${right}</div><div class="bande-a rounded mt-4"></div>`}
+
+/* ---------- Vues spécifiques ---------- */
+function revenus(){
+  const sp=D.sponsors.filter(s=>s.status==='Payé').reduce((a,s)=>a+ +s.montant,0);
+  const co=D.commerces.filter(c=>c.status==='Actif').reduce((a,c)=>a+ +(c.prix||15000),0);
+  const pa=D.parcours.reduce((a,p)=>a+p.ventes*p.fcfa,0);
+  const je=D.paiements.filter(p=>p.status==='Réussi'&&p.cat==='Jeu').reduce((a,p)=>a+ +p.montant,0);
+  return [['Sponsors encaissés',sp,'bg-mais'],['Parcours vendus',pa,'bg-rouge'],['Commerçants actifs',co,'bg-feuille'],['Achats dans le jeu',je,'bg-lagune']]}
+function vTableau(){
+  const rev=revenus(),tot=rev.reduce((a,r)=>a+r[1],0),mx=Math.max(...rev.map(r=>r[1]),1);
+  const todo=[['questions','À valider','question(s) à valider',D.questions.filter(q=>q.status==='À valider').length],
+    ['moderation','Ouvert','signalement(s) ouvert(s)',D.moderation.filter(g=>g.status==='Ouvert').length],
+    ['duels','Suspect','duel(s) suspect(s)',D.duels.filter(d=>d.status==='Suspect').length],
+    ['lots','À attribuer','lot(s) à attribuer',D.lots.filter(l=>l.status==='À attribuer').length],
+    ['paiements','En attente','paiement(s) en attente',D.paiements.filter(p=>p.status==='En attente').length],
+    ['sponsors','Signé','sponsor(s) signé(s) non payé(s)',D.sponsors.filter(s=>s.status==='Signé').length],
+    ['integrations','Erreur','intégration(s) en erreur',D.integrations.filter(i=>i.status==='Erreur').length],
+    ['traductions','À valider','question(s) à traduire en anglais',D.questions.filter(q=>(q.status==='Publiée'||q.status==='À valider')&&!q.en).length]].filter(x=>ROLES[role].includes(x[0]));
+  const jours=[310,420,560,610,980,1240,1410,1380,1520,1730,1690,1810,2040,1960],jm=Math.max(...jours);
+  return head(M.tableau)+`
+  <p class="text-xs text-nuit/55 mt-3">Chiffres d'exemple pour une première semaine de saison. Les revenus et la liste « À traiter » se recalculent quand vous modifiez les modules.</p>
+  <section class="grid grid-cols-2 xl:grid-cols-4 gap-3 mt-4">
+    ${[['Joueurs actifs sur 7 jours','8 420','text-nuit'],['Duels hier','1 960','text-nuit'],['Retour à J+7','31 %','text-feuille'],['Défis envoyés par WhatsApp','5 130','text-nuit']].map(k=>`<div class="cousu bg-toile rounded-xl p-4"><div class="text-[11px] uppercase tracking-wider text-nuit/60">${k[0]}</div><div class="font-titre text-3xl num mt-1 ${k[2]}">${k[1]}</div></div>`).join('')}
+  </section>
+  <div class="grid xl:grid-cols-3 gap-4 mt-4">
+    <section class="bg-toile rounded-xl border-2 border-nuit/10 p-4">
+      <h2 class="font-titre text-lg">À traiter</h2>
+      <ul class="mt-3 space-y-2">${todo.map(x=>`<li><a href="#${x[0]}" class="flex items-center gap-3 rounded-lg px-3 py-2 hover:bg-mais/15"><span class="pastille ${x[3]?PILL[ST[x[1]]]:'bg-nuit/10 text-nuit/50'} num">${x[3]}</span><span class="${x[3]?'font-semibold':'text-nuit/50'}">${x[2]}</span></a></li>`).join('')}</ul>
+    </section>
+    <section class="bg-toile rounded-xl border-2 border-nuit/10 p-4">
+      <h2 class="font-titre text-lg">Revenus de la saison</h2>
+      <div class="font-titre text-2xl num mt-1">${fmt(tot)} FCFA</div>
+      <ul class="mt-3 space-y-3">${rev.map(r=>`<li><div class="flex justify-between text-sm"><span>${r[0]}</span><span class="num font-bold">${fmt(r[1])}</span></div><div class="h-2 bg-nuit/10 rounded-full overflow-hidden mt-1"><div class="h-full ${r[2]}" style="width:${Math.round(r[1]/mx*100)}%"></div></div></li>`).join('')}</ul>
+    </section>
+    <section class="bg-toile rounded-xl border-2 border-nuit/10 p-4">
+      <h2 class="font-titre text-lg">Duels par jour</h2>
+      <p class="text-xs text-nuit/55">14 derniers jours · maximum ${fmt(jm)}</p>
+      <div class="flex items-end gap-1 h-[130px] mt-3" role="img" aria-label="Duels par jour, de 310 à 2 040">${jours.map((v,k)=>`<div class="flex-1 rounded-t ${k===jours.length-1?'bg-rouge':'bg-nuit'}" style="height:${Math.round(v/jm*100)}%" title="${fmt(v)} duels"></div>`).join('')}</div>
+      <div class="flex justify-between text-[11px] text-nuit/55 mt-1 num"><span>J-13</span><span>Hier : ${fmt(jours[13])}</span></div>
+    </section>
+  </div>`}
+function vLigues(){
+  const rows=VILLES.map(v=>({n:v[0],p:v[1],d:v[2],j:D.joueurs.filter(x=>x.ville===v[0]&&x.status==='Actif').length})).sort((a,b)=>b.p-a.p),mx=rows[0].p;
+  return head({...M.ligues,d:'Classement des villes et de la diaspora pour la saison en cours. Les points viennent des duels ; ce tableau est en lecture seule.'},`<button class="b1" data-act="fn0" data-v="razligue">Clore la saison et remettre à zéro</button>`)+`
+  <div class="bg-toile rounded-xl border-2 border-nuit/10 mt-5 overflow-x-auto"><table><thead><tr><th>Rang</th><th>Ville</th><th>Ligue</th><th>Joueurs d'exemple</th><th>Points</th><th class="w-[40%]">Part du premier</th></tr></thead><tbody>
+  ${rows.map((r,k)=>`<tr><td class="num font-titre">${k+1}</td><td class="font-semibold">${r.n}</td><td>${r.d?pill('Diaspora').replace(PILL.idle,PILL.info):'Bénin'}</td><td class="num">${r.j}</td><td class="num font-bold">${fmt(r.p)}</td><td><div class="h-2 bg-nuit/10 rounded-full overflow-hidden"><div class="h-full ${k===0?'bg-mais':'bg-feuille'}" style="width:${Math.round(r.p/mx*100)}%"></div></div></td></tr>`).join('')}</tbody></table></div>`}
+function vReglages(){const g=D.reglages,n=(k,l,u)=>`<div><label for="g-${k}" class="text-sm font-semibold">${l}</label><div class="flex items-center gap-2 mt-1"><input id="g-${k}" type="number" class="champ num" value="${g[k]}"><span class="text-sm text-nuit/60 whitespace-nowrap">${u}</span></div></div>`,
+  c=(k,l)=>`<label class="flex items-center gap-3 font-semibold"><input id="g-${k}" type="checkbox" class="w-5 h-5 accent-[#12112B]" ${g[k]?'checked':''}>${l}</label>`;
+  return head({...M.reglages,d:'Règles du duel, seuils de qualité, langues et maintenance. Ces valeurs pilotent le jeu sans redéploiement.'})+`
+  <form id="fset" class="grid md:grid-cols-2 gap-4 mt-5 max-w-[860px]">
+    <fieldset class="bg-toile rounded-xl border-2 border-nuit/10 p-4 space-y-3"><legend class="font-titre px-2">Duel</legend>${n('nq','Questions par duel','questions')}${n('sec','Temps par question','secondes')}${n('pts','Points par bonne réponse','points')}${n('bonus','Bonus de rapidité maximal','points')}</fieldset>
+    <fieldset class="bg-toile rounded-xl border-2 border-nuit/10 p-4 space-y-3"><legend class="font-titre px-2">Qualité et anti-triche</legend>${n('haut','Retrait si réussite supérieure à','%')}${n('bas','Retrait si réussite inférieure à','%')}${n('minms','Réponse ignorée pour le bonus sous','millisecondes')}${n('notif','Notifications par joueur','par jour')}</fieldset>
+    <fieldset class="bg-toile rounded-xl border-2 border-nuit/10 p-4 space-y-3"><legend class="font-titre px-2">Langues</legend>${c('fr','Français')}${c('en','Anglais')}<p class="text-xs text-nuit/55">Les questions sans traduction restent masquées dans la langue concernée.</p></fieldset>
+    <fieldset class="bg-toile rounded-xl border-2 border-nuit/10 p-4 space-y-3"><legend class="font-titre px-2">Fonctionnalités</legend>${c('fparcours','Parcours payants')}${c('fachats','Achats dans le jeu')}${c('ftournois','Tournois en direct')}${c('fwa','Robot de défi WhatsApp')}<p class="text-xs text-nuit/55">Une fonctionnalité désactivée disparaît du jeu sans redéploiement.</p></fieldset>
+    <fieldset class="bg-toile rounded-xl border-2 border-nuit/10 p-4 space-y-3"><legend class="font-titre px-2">Exploitation</legend>${c('maint','Mode maintenance : le jeu affiche un message d\'attente')}</fieldset>
+    <div class="md:col-span-2"><button class="b1" type="submit">Enregistrer les réglages</button></div>
+  </form>`}
+function vJournal(){return head({...M.journal,d:'Trace de toutes les actions faites dans l\'administration, de la plus récente à la plus ancienne.'})+`
+  <div class="bg-toile rounded-xl border-2 border-nuit/10 mt-5 overflow-x-auto"><table><thead><tr><th>Date</th><th>Auteur</th><th>Action</th></tr></thead><tbody>${D.journal.map(j=>`<tr><td class="num whitespace-nowrap">${esc(j.d)}</td><td class="font-semibold">${esc(j.u)}</td><td>${esc(j.a)}</td></tr>`).join('')}</tbody></table></div>`}
+
+function vImport(){return head({...M.import,d:'Collez une question par ligne. Les lignes valides entrent en brouillon ; les autres sont listées avec leur numéro et la raison du rejet.'})+`
+  <form id="fimp" class="mt-5 max-w-[900px] space-y-3">
+    <div class="bg-toile rounded-xl border-2 border-nuit/10 p-4 text-sm"><span class="font-bold">Format attendu :</span> énoncé | réponse 1; réponse 2; réponse 3; réponse 4 | numéro de la bonne réponse | explication | source</div>
+    <label for="imp" class="text-sm font-semibold">Questions à importer</label>
+    <textarea id="imp" rows="7" class="champ font-mono text-[13px]">Quelle ville abrite le Temple des Pythons ? | Ouidah; Abomey; Kétou; Savalou | 1 | Le Temple des Pythons se trouve à Ouidah, face à la basilique. | Office de tourisme de Ouidah
+Quel lac borde le village de Ganvié ? | Lac Ahémé; Lac Nokoué; Lac Toho | 2 | Ganvié est bâti sur le lac Nokoué. | À compléter
+Sur quel fleuve se trouve le parc de la Pendjari ? | Ouémé; Mono; Pendjari; Niger | 7 | La rivière Pendjari donne son nom au parc. | À compléter</textarea>
+    <div class="grid sm:grid-cols-2 gap-3"><div><label for="impt" class="text-sm font-semibold">Thème</label><select id="impt" class="champ mt-1">${THEMES.map(o=>`<option>${o}</option>`).join('')}</select></div>
+    <div><label for="impe" class="text-sm font-semibold">Événement</label><select id="impe" class="champ mt-1">${EVENTS.map(o=>`<option>${o}</option>`).join('')}</select></div></div>
+    <button class="b1" type="submit">Contrôler et importer en brouillon</button>
+    <div id="imprep"></div>
+  </form>`}
+function vTraductions(){const act=D.questions.filter(q=>q.status==='Publiée'||q.status==='À valider'),ok=act.filter(q=>q.en),miss=act.filter(q=>!q.en),pc=act.length?Math.round(ok.length/act.length*100):0;
+  return head({...M.traductions,d:'Couverture des questions publiées ou en validation, par langue. Une question non traduite n\'est pas servie dans la langue concernée.'})+`
+  <div class="grid sm:grid-cols-2 gap-3 mt-5 max-w-[700px]">
+    <div class="cousu bg-toile rounded-xl p-4"><div class="text-[11px] uppercase tracking-wider text-nuit/60">Français</div><div class="font-titre text-3xl num mt-1">100 %</div><div class="text-sm text-nuit/60">${act.length} questions</div></div>
+    <div class="cousu bg-toile rounded-xl p-4"><div class="text-[11px] uppercase tracking-wider text-nuit/60">Anglais</div><div class="font-titre text-3xl num mt-1 ${pc<80?'text-rouge':'text-feuille'}">${pc} %</div><div class="text-sm text-nuit/60">${ok.length} traduites, ${miss.length} à traduire</div></div>
+  </div>
+  <div class="bg-toile rounded-xl border-2 border-nuit/10 mt-4 overflow-x-auto"><table><thead><tr><th>Question à traduire en anglais</th><th>Thème</th><th>Statut</th><th class="text-right">Action</th></tr></thead><tbody>
+  ${miss.length?miss.map(q=>`<tr><td class="font-semibold min-w-[240px]">${esc(q.fr)}</td><td>${esc(q.theme)}</td><td>${pill(q.status)}</td><td class="text-right"><button class="b2" data-act="edittr" data-id="${q.id}">Ajouter la traduction</button></td></tr>`).join(''):'<tr><td colspan="4" class="text-center text-nuit/50 py-8">Toutes les questions actives sont traduites.</td></tr>'}</tbody></table></div>`}
+let rapSp=null;
+function bilan(s){const lots=D.lots.filter(l=>l.sponsor===s.nom),tn=D.tournois.filter(t=>t.sponsor===s.nom);
+  return [`Bilan d'audience · ${s.nom}`,`Saison ${s.saison} · formule ${s.formule} · ${fmt(s.montant)} FCFA · ${s.status.toLowerCase()}`,'',
+   'Audience (chiffres d\'exemple)','Joueurs exposés à la marque : 8 420','Parties jouées sur le thème sponsorisé : 3 250','Affichages du logo sur le classement : 41 600','Défis partagés portant la marque : 1 180','',
+   `Lots offerts : ${lots.length?lots.map(l=>l.lot+' ('+l.status.toLowerCase()+')').join(' ; '):'aucun'}`,`Tournois associés : ${tn.length?tn.map(t=>t.nom+', '+fmt(t.inscrits)+' inscrits').join(' ; '):'aucun'}`].join('\n')}
+function vRapports(){const sp=D.sponsors.filter(s=>s.status!=='Prospect');if(!rapSp||!sp.find(s=>s.id===rapSp))rapSp=sp[0]?sp[0].id:null;const s=sp.find(x=>x.id===rapSp);
+  return head({...M.rapports,d:'Bilan d\'audience à remettre au sponsor en fin de saison. Les lots et les tournois viennent des modules ; les chiffres d\'audience sont des exemples.'})+(s?`
+  <div class="mt-5 max-w-[760px]"><label for="rsp" class="text-sm font-semibold">Sponsor</label><select id="rsp" class="champ mt-1">${sp.map(x=>`<option value="${x.id}" ${x.id===rapSp?'selected':''}>${esc(x.nom)} · ${esc(x.formule)}</option>`).join('')}</select>
+  <pre id="rtxt" class="cousu bg-toile rounded-xl p-6 mt-4 whitespace-pre-wrap text-sm leading-relaxed" style="font-family:var(--texte)">${esc(bilan(s))}</pre>
+  <button class="b1 mt-3" data-act="copier">Copier le bilan</button></div>`:'<p class="mt-6 text-nuit/60">Aucun sponsor signé pour le moment.</p>')}
+function vSante(){const h=D.sante;return head({...M.sante,d:'État des services, des files d\'attente et des sauvegardes. Valeurs d\'exemple.'},`<button class="b1" data-act="fn0" data-v="sauvegarde">Lancer une sauvegarde</button>`)+`
+  <div class="bg-toile rounded-xl border-2 border-nuit/10 mt-5 overflow-x-auto"><table><thead><tr><th>Service</th><th>État</th><th>Mesure</th></tr></thead><tbody>
+  ${h.services.map(s=>`<tr><td class="font-semibold">${esc(s[0])}</td><td>${pill(s[1])}</td><td>${esc(s[2])}</td></tr>`).join('')}
+  <tr><td class="font-semibold">Sauvegarde de la base</td><td>${pill('Opérationnel')}</td><td>Dernière sauvegarde : <span class="num">${esc(h.backup)}</span> · conservée 30 jours</td></tr></tbody></table></div>`}
+const CUSTOM={tableau:vTableau,ligues:vLigues,reglages:vReglages,journal:vJournal,import:vImport,traductions:vTraductions,rapports:vRapports,sante:vSante};
+function render(){
+  const r=route(),ok=ROLES[role].includes(r);
+  $('#nav').innerHTML=GROUPS.map(g=>{const xs=g[1].filter(x=>ROLES[role].includes(x));if(!xs.length)return '';
+    return `<div class="hidden lg:block text-[10px] uppercase tracking-[.18em] text-kaolin/45 px-3 pt-3 pb-1">${g[0]}</div>`+xs.map(x=>`<a href="#${x}" class="flex items-center gap-3 px-3 py-[7px] rounded-lg whitespace-nowrap text-sm font-semibold ${x===r?'bg-mais text-nuit':'text-kaolin/80 hover:bg-kaolin/10'}" ${x===r?'aria-current="page"':''}>${ic(M[x].i)}${M[x].l}</a>`).join('')}).join('');
+  $('#main').innerHTML=`<div class="pose">${!ok?`<div class="max-w-[480px] mx-auto text-center pt-16"><div class="text-rouge inline-block">${ic('bouclier','w-16 h-16')}</div><h1 class="font-titre text-2xl mt-4">Module réservé</h1><p class="mt-2 text-nuit/70">Le rôle ${RLABEL[role]} n'a pas accès à « ${M[r].l} ».</p><a href="#tableau" class="b1 inline-block mt-5">Revenir au tableau de bord</a></div>`
+    :CUSTOM[r]?CUSTOM[r]():vTable(r)}</div>`;
+}
+
+/* ---------- Fenêtres ---------- */
+function openModal(html){const m=$('#modal');m.innerHTML=`<div class="bg-toile rounded-2xl w-full max-w-[560px] my-8 overflow-hidden pose" role="dialog" aria-modal="true">${html}</div>`;m.classList.remove('hidden');m.classList.add('flex');const f=m.querySelector('input,textarea,select,button');if(f)f.focus()}
+function closeModal(){const m=$('#modal');m.classList.add('hidden');m.classList.remove('flex');m.innerHTML=''}
+function formModal(id,row){const m=M[id];
+  openModal(`<div class="bg-nuit text-kaolin px-5 py-4 font-titre text-lg">${row?'Modifier':m.add} · ${m.l}</div><div class="bande-a"></div>
+  <form id="frm" data-mod="${id}" data-id="${row?row.id:''}" class="p-5 space-y-3">${m.fields.map(f=>{const v=row?row[f.k]??'':'',i=`f-${f.k}`;
+    return `<div><label for="${i}" class="text-sm font-semibold">${f.l}</label>${f.t==='area'?`<textarea id="${i}" rows="2" class="champ mt-1">${esc(v)}</textarea>`:f.t==='sel'?`<select id="${i}" class="champ mt-1">${f.o.map(o=>`<option ${String(v)===o?'selected':''}>${esc(o)}</option>`).join('')}</select>`:`<input id="${i}" type="${f.t==='num'?'number':f.t==='date'?'date':'text'}" class="champ mt-1" value="${esc(v)}">`}</div>`}).join('')}
+  <div class="flex justify-end gap-2 pt-2"><button type="button" class="b2" data-act="close">Annuler</button><button class="b1" type="submit">Enregistrer</button></div></form>`)}
+function ask(msg,yes){openModal(`<div class="p-6"><p class="font-semibold">${msg}</p><div class="flex justify-end gap-2 mt-5"><button class="b2" data-act="close">Annuler</button><button class="b1 !bg-rouge" id="yes">Confirmer</button></div></div>`);$('#yes').onclick=()=>{closeModal();yes()}}
+const FN={
+ montrer(r){const k=r.prefixe+Array.from({length:28},()=>'abcdef0123456789'[Math.floor(Math.random()*16)]).join('');setTimeout(()=>openModal(`<div class="bg-nuit text-kaolin px-5 py-4 font-titre text-lg">Clé d'API · ${esc(r.nom)}</div><div class="bande-a"></div><div class="p-6"><p class="text-sm font-semibold">Copiez cette clé maintenant : elle ne sera plus affichée.</p><div class="champ num mt-3 break-all font-mono text-[13px]">${k}</div><p class="text-xs text-nuit/60 mt-2">Clé factice générée pour la démo.</p><div class="text-right mt-4"><button class="b1" data-act="close">J'ai copié la clé</button></div></div>`),0)},
+ regen(r){r.prefixe='db_live_'+Math.random().toString(16).slice(2,6);r.dernier='Jamais';log(`Clé « ${r.nom} » régénérée`);FN.montrer(r)},
+ testhook(r){const ok=r.url.startsWith('https://')&&r.status==='Activé';r.dernier='À l\'instant';r.succes=ok?'100 %':'0 %';log(`Webhook testé : ${r.url} (${ok?'200':'échec'})`);toast(ok?'Événement de test envoyé : réponse 200 (simulation).':'Échec du test : webhook désactivé ou adresse non sécurisée.')},
+ testint(r){if(r.status==='Non configuré'){toast('Service non configuré : ajoutez ses clés sur le serveur.');return}r.status='Connecté';r.test='À l\'instant';log(`Intégration testée : ${r.nom}`);toast('Connexion réussie (simulation).')},
+ bascule(r){if(r.status!=='Connecté'){toast('Testez la connexion avec succès avant de changer de mode.');return}r.mode=r.mode==='Test'?'Production':'Test';log(`${r.nom} passe en mode ${r.mode.toLowerCase()}`);toast(`${r.nom} : mode ${r.mode.toLowerCase()}.`)},
+ envoyer(r){const base={'Tous les joueurs':8420,'Diaspora':1310,'Joueurs inactifs depuis 7 jours':2150,'Acheteurs de parcours':204};r.envoyes=base[r.cible]||1870;r.status='Envoyée';log(`Campagne envoyée : ${r.titre} (${fmt(r.envoyes)} destinataires)`);toast(`Campagne envoyée à ${fmt(r.envoyes)} joueurs (simulation).`)},
+ attribuer(r){const top=D.joueurs.filter(j=>j.status==='Actif'&&j.tel).sort((a,b)=>b.elo-a.elo)[0];if(!top){toast('Aucun joueur actif au téléphone vérifié.');return}r.gagnant=top.pseudo;r.status='Attribué';log(`Lot « ${r.lot} » attribué à ${top.pseudo}`);toast(`Lot attribué à ${top.pseudo}, premier joueur au téléphone vérifié.`)},
+ verifier(r){r.status='Réussi';log(`Paiement ${r.ref} vérifié auprès de l'agrégateur (simulation)`);toast('Paiement confirmé (simulation).')},
+ retirerq(r){const q=D.questions.find(x=>x.id===r.qid);if(q)q.status='Retirée';r.status='Traité';log(`Question retirée après signalement : ${r.question}`);toast('Question retirée du jeu et signalement traité.')},
+ qr(r){openModal(`<div class="bg-nuit text-kaolin px-5 py-4 font-titre text-lg">QR code · ${esc(r.nom)}</div><div class="bande-a"></div><div class="p-6 text-center"><div id="qrbox" class="inline-block bg-white p-3 rounded-xl border-2 border-nuit/15"></div><p class="num font-bold mt-3">${esc(r.code)}</p><p class="text-xs text-nuit/60 mt-1">Adresse d'exemple : duelbenin.example/qr/${esc(r.code)}</p><button class="b2 mt-4" data-act="close">Fermer</button></div>`);
+   try{new QRCode($('#qrbox'),{text:'https://duelbenin.example/qr/'+r.code,width:180,height:180,colorDark:'#12112B',colorLight:'#ffffff'})}catch(e){$('#qrbox').textContent='Aperçu du QR code indisponible.'}}
+};
+
+/* ---------- Événements ---------- */
+document.addEventListener('click',e=>{
+  if(e.target.id==='modal'){closeModal();return}
+  const b=e.target.closest('[data-act]');if(!b)return;const a=b.dataset.act,id=route(),m=M[id],row=m&&D[id]&&Array.isArray(D[id])?D[id].find(r=>r.id===b.dataset.id):null;
+  if(a==='close')closeModal();
+  else if(a==='filt'){filt=b.dataset.v;render()}
+  else if(a==='add')formModal(id);
+  else if(a==='edit')formModal(id,row);
+  else if(a==='del')ask('Supprimer définitivement cette ligne ?',()=>{D[id]=D[id].filter(r=>r!==row);log(`${m.l} : ligne supprimée`);render();toast('Ligne supprimée.')});
+  else if(a==='tr'){row[m.st]=b.dataset.v;log(`${m.l} : « ${row[m.cols[0].k]} » passe à ${b.dataset.v}`);render();toast(`Statut : ${b.dataset.v}`)}
+  else if(a==='fn'){FN[b.dataset.v](row);save();if(b.dataset.v!=='qr')render()}
+  else if(a==='edittr')formModal('questions',D.questions.find(q=>q.id===b.dataset.id));
+  else if(a==='copier'){const tx=$('#rtxt').textContent;(navigator.clipboard?navigator.clipboard.writeText(tx):Promise.reject()).then(()=>toast('Bilan copié.')).catch(()=>toast('Copie impossible ici : sélectionnez le texte à la main.'))}
+  else if(a==='fn0'&&b.dataset.v==='sauvegarde'){D.sante.backup=new Date().toLocaleString('fr-FR',{dateStyle:'short',timeStyle:'short'});log('Sauvegarde manuelle de la base lancée');render();toast('Sauvegarde terminée (simulation).')}
+  else if(a==='fn0')ask('Clore la saison ? Les points des villes repartent de zéro.',()=>{VILLES.forEach(v=>v[1]=0);log('Ligues remises à zéro en fin de saison');render();toast('Points des ligues remis à zéro.')});
+  else if(a==='reset')ask('Remettre toutes les données d\'exemple ?',()=>{D=clone(SEED);save();render();toast('Données d\'exemple restaurées.')});
+});
+document.addEventListener('input',e=>{if(e.target.id==='search'){search=e.target.value;$('#tb').innerHTML=rowsHtml(route())}});
+document.addEventListener('change',e=>{if(e.target.id==='role'){role=e.target.value;render()}if(e.target.id==='rsp'){rapSp=e.target.value;render()}});
+document.addEventListener('submit',e=>{e.preventDefault();
+  if(e.target.id==='frm'){const id=e.target.dataset.mod,m=M[id],rid=e.target.dataset.id;let row=rid?D[id].find(r=>r.id===rid):Object.assign({id:'n'+Date.now().toString(36)},clone(m.def||{}));
+    m.fields.forEach(f=>{const v=$('#f-'+f.k).value;row[f.k]=f.t==='num'?+v:v});
+    if(!String(row[m.fields[0].k]).trim()){toast(`Renseignez le champ « ${m.fields[0].l} ».`);return}
+    if(m.fix)m.fix(row);if(!rid)D[id].unshift(row);log(`${m.l} : « ${row[m.fields[0].k]} » ${rid?'modifié':'ajouté'}`);closeModal();render();toast('Enregistré.')}
+  if(e.target.id==='fimp'){const lines=$('#imp').value.split('\n').map(l=>l.trim()).filter(Boolean),bad=[];let ok=0;
+    lines.forEach((l,k)=>{const p=l.split('|').map(x=>x.trim()),a=(p[1]||'').split(';').map(x=>x.trim()).filter(Boolean),c=+p[2];
+      const why=p.length<5?'il faut 5 parties séparées par « | »':!p[0]?'énoncé vide':a.length!==4?`${a.length} réponse(s) au lieu de 4`:!(c>=1&&c<=4)?'le numéro de la bonne réponse doit aller de 1 à 4':!p[3]?'explication vide':'';
+      if(why){bad.push(`Ligne ${k+1} : ${why}.`);return}
+      D.questions.unshift({id:'n'+Date.now().toString(36)+k,fr:p[0],a:a.join('; '),c:String(c),e:p[3],theme:$('#impt').value,event:$('#impe').value,diff:'2',rate:null,en:false,enq:'',src:p[4]||'À compléter',status:'Brouillon'});ok++});
+    log(`Import en lot : ${ok} question(s) créée(s), ${bad.length} rejetée(s)`);
+    $('#imprep').innerHTML=`<div class="bg-toile rounded-xl border-2 border-nuit/10 p-4 mt-2"><p class="font-bold">${ok} question(s) importée(s) en brouillon, ${bad.length} rejetée(s).</p>${bad.length?`<ul class="mt-2 text-sm text-rouge space-y-1">${bad.map(b=>`<li>${esc(b)}</li>`).join('')}</ul>`:''}${ok?'<a href="#questions" class="b2 inline-block mt-3">Voir les brouillons</a>':''}</div>`;toast('Import terminé.')}
+  if(e.target.id==='fset'){const g=D.reglages;Object.keys(g).forEach(k=>{const el=$('#g-'+k);if(el)g[k]=el.type==='checkbox'?el.checked:+el.value});log('Réglages modifiés');toast('Réglages enregistrés.')}
+});
+document.addEventListener('keydown',e=>{if(e.key==='Escape')closeModal()});
+window.addEventListener('hashchange',()=>{filt='';search='';$('#main').scrollTop=0;render()});
+function start(d){let s=null;if(d&&d.questions)s=d;else{try{s=JSON.parse(localStorage.getItem('duelbenin-admin'))}catch(e){}}
+  D=Object.assign(clone(SEED),s||{});D.reglages=Object.assign({},SEED.reglages,D.reglages);render()}
+window.claude?.hot?.snapshot?.(()=>D);
+window.claude?.hot?.ready?window.claude.hot.ready(start):start(window.claude?.hot?.data??{});
+</script>
+</body>
+</html>

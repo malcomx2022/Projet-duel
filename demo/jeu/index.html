@@ -1,0 +1,404 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Duel Bénin Démo</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Bowlby+One&family=Schibsted+Grotesk:wght@400;500;600;700&display=swap" rel="stylesheet">
+<script src="https://cdn.tailwindcss.com/3.4.17"></script>
+<script>
+tailwind.config={theme:{extend:{colors:{nuit:'#12112B',indigo:'#23215C',kaolin:'#F5EFE0',mais:'#F4B81C',rouge:'#D7352B',feuille:'#1E9154',lagune:'#3B7BE0'},fontFamily:{titre:['"Bowlby One"','Impact','sans-serif'],texte:['"Schibsted Grotesk"','system-ui','sans-serif']}}}}
+</script>
+<style>
+/* Plan : tenture appliquée d'Abomey. Fond tissu indigo nuit, aplats de couleurs franches cousus (bord piqué en pointillés, bas découpé en dents), bandes de motifs entre les zones. */
+:root{
+  --nuit:#12112B; --indigo:#23215C; --kaolin:#F5EFE0; --mais:#F4B81C; --rouge:#D7352B; --feuille:#1E9154; --lagune:#3B7BE0;
+  --titre:"Bowlby One",Impact,sans-serif; --texte:"Schibsted Grotesk",system-ui,sans-serif;
+  color-scheme:dark;
+}
+html,body{height:100%}
+body{margin:0;background:var(--nuit);color:var(--kaolin);font-family:var(--texte)}
+h1,h2,h3{text-wrap:balance}
+.num{font-variant-numeric:tabular-nums}
+:focus-visible{outline:3px solid var(--mais);outline-offset:2px}
+/* Tissu : trame légère sur le fond */
+.tissu{background-color:var(--nuit);background-image:repeating-linear-gradient(0deg,rgba(245,239,224,.035) 0 1px,transparent 1px 4px),repeating-linear-gradient(90deg,rgba(245,239,224,.03) 0 1px,transparent 1px 4px)}
+/* Bandes de motifs */
+.bande-a{height:14px;background:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='56' height='14'%3E%3Crect width='56' height='14' fill='%2312112B'/%3E%3Cpath d='M0 14L7 0l7 14z' fill='%23F4B81C'/%3E%3Cpath d='M14 0l7 14 7-14z' fill='%23D7352B'/%3E%3Cpath d='M28 14l7-14 7 14z' fill='%231E9154'/%3E%3Cpath d='M42 0l7 14 7-14z' fill='%23F5EFE0'/%3E%3C/svg%3E") repeat-x}
+.bande-b{height:16px;background:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='44' height='16'%3E%3Crect width='44' height='16' fill='%2323215C'/%3E%3Cpath d='M9 2l6 6-6 6-6-6z' fill='%23F4B81C'/%3E%3Ccircle cx='9' cy='8' r='1.6' fill='%2312112B'/%3E%3Cellipse cx='31' cy='8' rx='7' ry='4.6' fill='%23F5EFE0'/%3E%3Cpath d='M25.5 8h11' stroke='%2312112B' stroke-width='1.6' stroke-dasharray='2 1.4'/%3E%3C/svg%3E") repeat-x}
+/* Pièce cousue : piqûre en pointillés */
+.cousu{position:relative}
+.cousu::before{content:"";position:absolute;inset:6px;border:2px dashed currentColor;opacity:.4;border-radius:10px;pointer-events:none}
+/* Bas découpé en dents (ciseaux cranteurs) */
+.dents{padding-bottom:22px;-webkit-mask:conic-gradient(from -45deg at bottom,#0000,#000 1deg 89deg,#0000 90deg) 50%/16px 100%;mask:conic-gradient(from -45deg at bottom,#0000,#000 1deg 89deg,#0000 90deg) 50%/16px 100%}
+.dents.cousu::before{bottom:16px}
+.btn{font-family:var(--titre);letter-spacing:.02em;border-radius:14px;transition:transform .12s}
+.btn:active{transform:translateY(2px)}
+.losange{width:30px;height:30px;transform:rotate(45deg);border-radius:6px;display:grid;place-items:center;flex:none}
+.losange>span{transform:rotate(-45deg);font-family:var(--titre);font-size:14px}
+.rayures{background-image:repeating-linear-gradient(115deg,var(--mais) 0 10px,#e09e06 10px 20px)}
+@keyframes tourne{to{transform:rotate(360deg)}}
+.tourne{animation:tourne 2.4s linear infinite;transform-origin:50% 50%}
+@keyframes pose{from{transform:translateY(8px) rotate(-2deg)}to{transform:none}}
+.pose{animation:pose .28s ease-out}
+@media (prefers-reduced-motion:reduce){.tourne,.pose{animation:none}.btn{transition:none}}
+#scr{scrollbar-width:thin;scrollbar-color:var(--indigo) transparent}
+</style>
+</head>
+<body class="tissu">
+<!-- Icônes dessinées pour le projet : aplats façon tenture appliquée -->
+<svg width="0" height="0" style="position:absolute" aria-hidden="true">
+<defs>
+<symbol id="i-cauri" viewBox="0 0 48 48"><ellipse cx="24" cy="24" rx="13" ry="19" fill="currentColor"/><path d="M24 8v32" stroke="#12112B" stroke-width="3" stroke-dasharray="4 3"/></symbol>
+<symbol id="i-recade" viewBox="0 0 48 48"><path d="M8 42L34 10M40 42L14 10" stroke="currentColor" stroke-width="5" stroke-linecap="round"/><path d="M30 6l12 2-6 10zM18 6L6 8l6 10z" fill="currentColor"/></symbol>
+<symbol id="i-case" viewBox="0 0 48 48"><path d="M4 24L24 5l20 19z" fill="currentColor"/><path d="M10 26h28v17H28V32h-8v11H10z" fill="currentColor"/><path d="M10 21l14-12 14 12" stroke="#12112B" stroke-width="2" stroke-dasharray="3 3" fill="none"/></symbol>
+<symbol id="i-trone" viewBox="0 0 48 48"><path d="M5 12c8 8 30 8 38 0v7c-8 8-30 8-38 0z" fill="currentColor"/><path d="M17 22h14l4 14H13z" fill="currentColor"/><rect x="7" y="36" width="34" height="6" rx="2" fill="currentColor"/></symbol>
+<symbol id="i-chemin" viewBox="0 0 48 48"><path d="M10 42c0-12 26-8 26-20 0-6-6-8-10-8" stroke="currentColor" stroke-width="4" stroke-dasharray="5 5" fill="none" stroke-linecap="round"/><ellipse cx="14" cy="12" rx="7" ry="9" fill="currentColor"/><path d="M14 5v14" stroke="#12112B" stroke-width="2" stroke-dasharray="3 2"/></symbol>
+<symbol id="i-carnet" viewBox="0 0 48 48"><rect x="8" y="5" width="32" height="38" rx="4" fill="currentColor"/><path d="M24 14l9 10-9 10-9-10z" fill="#12112B"/><path d="M14 5v38" stroke="#12112B" stroke-width="2" stroke-dasharray="3 3"/></symbol>
+<symbol id="i-porte" viewBox="0 0 48 48"><rect x="4" y="6" width="40" height="8" rx="2" fill="currentColor"/><path d="M8 16h10v26H8zM30 16h10v26H30z" fill="currentColor"/><path d="M18 16h12v6c0 0-6 2-12 0z" fill="currentColor"/><path d="M2 43h44" stroke="currentColor" stroke-width="3"/></symbol>
+<symbol id="i-raphia" viewBox="0 0 48 48"><path d="M24 4L43 44H5z" fill="currentColor"/><path d="M17 20l3 4 4-4 4 4 3-4M12 31l4 4 4-4 4 4 4-4 4 4 4-4" stroke="#12112B" stroke-width="2.2" fill="none"/></symbol>
+<symbol id="i-pirogue" viewBox="0 0 48 48"><path d="M3 24c8 12 34 12 42 0-10 4-32 4-42 0z" fill="currentColor"/><path d="M30 6L20 26" stroke="currentColor" stroke-width="3" stroke-linecap="round"/><path d="M4 41l5-4 5 4 5-4 5 4 5-4 5 4 5-4 5 4" stroke="currentColor" stroke-width="2.5" fill="none"/></symbol>
+<symbol id="i-requin" viewBox="0 0 48 48"><path d="M3 26c10-12 28-12 38-2l5-7-2 12 2 9-6-5c-12 6-27 4-37-7z" fill="currentColor"/><path d="M22 16l6-10 3 11z" fill="currentColor"/><circle cx="13" cy="24" r="1.8" fill="#12112B"/></symbol>
+<symbol id="i-tata" viewBox="0 0 48 48"><path d="M6 20h14v23H6zM28 20h14v23H28z" fill="currentColor"/><path d="M4 20l9-14 9 14zM26 20l9-14 9 14z" fill="currentColor"/><rect x="20" y="28" width="8" height="15" fill="currentColor"/><path d="M11 43v-8h4v8" fill="#12112B"/></symbol>
+<symbol id="i-tambour" viewBox="0 0 48 48"><ellipse cx="22" cy="12" rx="15" ry="5" fill="currentColor"/><path d="M7 14l5 28h20l5-28c-8 4-22 4-30 0z" fill="currentColor"/><path d="M12 20l6 16 5-16 5 16 6-16" stroke="#12112B" stroke-width="2" fill="none"/><path d="M38 4l7 9" stroke="currentColor" stroke-width="3" stroke-linecap="round"/></symbol>
+<symbol id="i-masque" viewBox="0 0 48 48"><path d="M10 14c0-8 28-8 28 0v14c0 10-8 16-14 16S10 38 10 28z" fill="currentColor"/><path d="M14 8l4-5 6 4 6-4 4 5" stroke="currentColor" stroke-width="3" fill="none"/><path d="M15 22h7M26 22h7" stroke="#12112B" stroke-width="3.5" stroke-linecap="round"/><path d="M24 25v7M19 37h10" stroke="#12112B" stroke-width="2.5" stroke-linecap="round"/></symbol>
+<symbol id="i-calebasse" viewBox="0 0 48 48"><path d="M5 22h38c0 12-8 21-19 21S5 34 5 22z" fill="currentColor"/><path d="M9 17c6-6 24-6 30 0z" fill="currentColor"/><path d="M12 28l4 4 4-4 4 4 4-4 4 4 4-4" stroke="#12112B" stroke-width="2.2" fill="none"/></symbol>
+<symbol id="i-bouclier" viewBox="0 0 48 48"><path d="M10 8h22v18c0 9-6 14-11 17-5-3-11-8-11-17z" fill="currentColor"/><path d="M21 14l6 9-6 9-6-9z" fill="#12112B"/><path d="M40 4v40M36 10l4-7 4 7z" stroke="currentColor" stroke-width="3" fill="currentColor"/></symbol>
+<symbol id="i-arbre" viewBox="0 0 48 48"><circle cx="24" cy="16" r="11" fill="currentColor"/><circle cx="13" cy="22" r="8" fill="currentColor"/><circle cx="35" cy="22" r="8" fill="currentColor"/><path d="M20 26h8l2 18H18z" fill="currentColor"/></symbol>
+<symbol id="i-ananas" viewBox="0 0 48 48"><ellipse cx="24" cy="30" rx="12" ry="15" fill="currentColor"/><path d="M24 15l-8-11 6 4 2-6 2 6 6-4z" fill="currentColor"/><path d="M15 22l18 16M33 22L15 38M14 30l10 14M34 30L24 44" stroke="#12112B" stroke-width="1.6"/></symbol>
+<symbol id="i-soleil" viewBox="0 0 48 48"><circle cx="24" cy="24" r="10" fill="currentColor"/><path d="M24 2l3 9h-6zM24 46l-3-9h6zM2 24l9-3v6zM46 24l-9 3v-6zM8 8l9 4-5 5zM40 40l-9-4 5-5zM40 8l-4 9-5-5zM8 40l4-9 5 5z" fill="currentColor"/></symbol>
+<symbol id="i-ok" viewBox="0 0 48 48"><path d="M24 3l21 21-21 21L3 24z" fill="currentColor"/><path d="M15 24l6 6 12-12" stroke="#12112B" stroke-width="4" fill="none" stroke-linecap="round"/></symbol>
+<symbol id="i-ko" viewBox="0 0 48 48"><path d="M24 3l21 21-21 21L3 24z" fill="currentColor"/><path d="M17 17l14 14M31 17L17 31" stroke="#12112B" stroke-width="4" stroke-linecap="round"/></symbol>
+</defs>
+</svg>
+
+<div class="h-full w-full flex items-stretch justify-center lg:gap-10 lg:p-6">
+
+  <!-- Panneau de présentation (grand écran) -->
+  <aside class="hidden lg:flex flex-col justify-between max-w-[520px] flex-1 py-4">
+    <div>
+      <div class="flex items-center gap-3 text-mais">
+        <svg class="w-10 h-10"><use href="#i-recade"/></svg>
+        <span class="font-titre text-xl tracking-wide text-kaolin">DUEL BÉNIN</span>
+      </div>
+      <h1 class="font-titre text-[64px] leading-[0.95] mt-8">
+        <span class="text-mais">Défie.</span><br><span class="text-kaolin">Apprends.</span><br><span class="text-rouge">Explore.</span>
+      </h1>
+      <p class="mt-6 text-lg text-kaolin/85 max-w-[42ch]" data-t="pitch"></p>
+    </div>
+    <svg viewBox="0 0 360 150" class="w-full max-w-[420px] my-4" role="img" aria-label="Composition appliquée : soleil, serpent en cercle, récades croisées">
+      <circle cx="70" cy="75" r="46" fill="#F4B81C"/>
+      <circle cx="70" cy="75" r="30" fill="none" stroke="#12112B" stroke-width="2" stroke-dasharray="5 5"/>
+      <circle cx="190" cy="75" r="46" fill="none" stroke="#1E9154" stroke-width="18"/>
+      <circle cx="190" cy="75" r="46" fill="none" stroke="#F5EFE0" stroke-width="3" stroke-dasharray="3 9"/>
+      <path d="M222 36l14 2-8 11z" fill="#D7352B"/>
+      <path d="M270 125L330 30M340 125L280 30" stroke="#F5EFE0" stroke-width="9" stroke-linecap="round"/>
+      <path d="M322 22l22 4-11 18zM288 22l-22 4 11 18z" fill="#D7352B"/>
+    </svg>
+    <div>
+      <div class="bande-a rounded"></div>
+      <ul class="mt-5 grid grid-cols-2 gap-x-6 gap-y-3 text-sm text-kaolin/90">
+        <li class="flex gap-2 items-center"><svg class="w-5 h-5 text-mais flex-none"><use href="#i-recade"/></svg><span data-t="f1"></span></li>
+        <li class="flex gap-2 items-center"><svg class="w-5 h-5 text-rouge flex-none"><use href="#i-trone"/></svg><span data-t="f2"></span></li>
+        <li class="flex gap-2 items-center"><svg class="w-5 h-5 text-lagune flex-none"><use href="#i-chemin"/></svg><span data-t="f3"></span></li>
+        <li class="flex gap-2 items-center"><svg class="w-5 h-5 text-feuille flex-none"><use href="#i-carnet"/></svg><span data-t="f4"></span></li>
+      </ul>
+      <p class="mt-5 text-xs text-kaolin/60 max-w-[60ch]" data-t="note"></p>
+      <button data-act="reset" class="mt-3 text-xs underline text-kaolin/70 hover:text-mais" data-t="reset"></button>
+    </div>
+  </aside>
+
+  <!-- Application -->
+  <div class="w-full max-w-[430px] h-full lg:h-[min(880px,100%)] lg:self-center flex flex-col bg-nuit lg:rounded-[30px] lg:border-[3px] lg:border-kaolin/25 overflow-hidden relative">
+    <header class="flex items-center justify-between px-4 pt-3 pb-2">
+      <a href="#accueil" class="flex items-center gap-2 text-mais">
+        <svg class="w-7 h-7"><use href="#i-recade"/></svg>
+        <span class="font-titre text-kaolin text-[17px]">DUEL BÉNIN</span>
+      </a>
+      <div class="flex items-center gap-2">
+        <span class="text-[11px] uppercase tracking-widest bg-rouge text-kaolin px-2 py-1 rounded" data-t="demo"></span>
+        <button data-act="lang" id="langbtn" class="text-xs font-bold border-2 border-kaolin/40 rounded-lg px-2 py-1 hover:border-mais" aria-label="Changer de langue"></button>
+      </div>
+    </header>
+    <div class="bande-a"></div>
+    <main id="scr" class="flex-1 overflow-y-auto px-4 py-4"></main>
+    <div id="toast" class="hidden absolute left-4 right-4 bottom-24 bg-kaolin text-nuit rounded-xl px-4 py-3 text-sm font-semibold shadow-lg" role="status"></div>
+    <div class="bande-b"></div>
+    <nav id="nav" class="grid grid-cols-5 bg-indigo" aria-label="Navigation"></nav>
+  </div>
+</div>
+
+<script>
+/* ---------- Textes (français, anglais) ---------- */
+const T={fr:{
+ demo:'Démo',pitch:'Le jeu de duels sur la culture et le tourisme du Bénin. Joue en 60 secondes, fais gagner ta ville, puis vis les lieux en parcours.',
+ f1:'Duels de 7 questions',f2:'Ligues des villes et de la diaspora',f3:'Parcours sur place et à distance',f4:'Carnet de cartes à collectionner',
+ note:'Démo interactive : adversaire simulé, classements d\'exemple, paiements simulés. Aucune donnée n\'est envoyée.',reset:'Remettre la démo à zéro',
+ nav:['Accueil','Duel','Ligues','Parcours','Carnet'],guest:'Invité',season:'Saison Vodun',seasonD:'28 déc. – 17 janv. · Vodun Days, Ouidah',
+ elo:'Niveau',streak:'Série',days:'jours',cards:'Cartes',play:'Lancer un duel',playS:'7 questions · 8 secondes chacune',daily:'Défi du jour',dailyS:'5 questions, les mêmes pour tous',dailyDone:'Défi du jour terminé. Reviens demain.',
+ city:'Ma ville',sponsor:'Emplacement sponsor (exemple)',sponsorS:'Ici, le logo et le lot offert par le sponsor de la saison.',
+ lobby:'Prêt pour un duel ?',rules:['100 points par bonne réponse','Jusqu\'à 50 points de bonus de rapidité','Le vainqueur fait gagner sa ville'],search:'Recherche d\'un adversaire…',sim:'adversaire simulé',you:'Toi',
+ next:'Question suivante',see:'Voir le résultat',time:'Temps écoulé',good:'Bonne réponse',bad:'Mauvaise réponse',
+ win:'Victoire',lose:'Défaite',tie:'Égalité',solo:'Défi terminé',pts:'points',forCity:'pour',newCard:'Nouvelle carte',rematch:'Revanche',share:'Défier un ami sur WhatsApp',shareT:'Je viens de marquer {p} points sur Duel Bénin. Bats-moi ! (lien de démo)',
+ upT:'Tu connais Ouidah à {m} %',upS:'Le reste se gagne sur place. Le parcours débloque des cartes exclusives.',upB:'Voir le parcours',
+ lgCity:'Villes',lgDia:'Diaspora',lgEx:'Classement d\'exemple. Tes points de duel s\'ajoutent à ta ville.',
+ pcT:'Parcours',pcS:'Le duel donne envie, le parcours fait vivre le lieu.',buy:'Acheter',bought:'Acheté',paySim:'Paiement simulé : aucune transaction.',steps:'Étapes',step1:'Jouer l\'étape 1',stepDone:'Étape 1 validée. Carte exclusive ajoutée au carnet.',locked:'Verrouillée',gift:'Offrir à un proche',giftT:'Dans le jeu réel, le parcours payé ici se joue au Bénin par un proche.',
+ cnT:'Carnet',cnS:'Gagne des duels pour découvrir les cartes. Certaines ne s\'obtiennent qu\'en parcours.',excl:'Parcours',q:'Question'
+},en:{
+ demo:'Demo',pitch:'The duel game about Benin\'s culture and tourism. Play in 60 seconds, score for your city, then live the places through trails.',
+ f1:'7-question duels',f2:'City and diaspora leagues',f3:'On-site and remote trails',f4:'Collectible card book',
+ note:'Interactive demo: simulated opponent, sample leaderboards, simulated payments. No data is sent anywhere.',reset:'Reset the demo',
+ nav:['Home','Duel','Leagues','Trails','Cards'],guest:'Guest',season:'Vodun Season',seasonD:'Dec 28 – Jan 17 · Vodun Days, Ouidah',
+ elo:'Rating',streak:'Streak',days:'days',cards:'Cards',play:'Start a duel',playS:'7 questions · 8 seconds each',daily:'Daily challenge',dailyS:'5 questions, the same for everyone',dailyDone:'Daily challenge done. Come back tomorrow.',
+ city:'My city',sponsor:'Sponsor slot (example)',sponsorS:'The season sponsor\'s logo and prize appear here.',
+ lobby:'Ready for a duel?',rules:['100 points per correct answer','Up to 50 speed bonus points','The winner scores for their city'],search:'Looking for an opponent…',sim:'simulated opponent',you:'You',
+ next:'Next question',see:'See the result',time:'Time is up',good:'Correct',bad:'Wrong answer',
+ win:'Victory',lose:'Defeat',tie:'Draw',solo:'Challenge complete',pts:'points',forCity:'for',newCard:'New card',rematch:'Rematch',share:'Challenge a friend on WhatsApp',shareT:'I just scored {p} points on Duel Bénin. Beat me! (demo link)',
+ upT:'You know Ouidah at {m}%',upS:'The rest is earned on site. The trail unlocks exclusive cards.',upB:'See the trail',
+ lgCity:'Cities',lgDia:'Diaspora',lgEx:'Sample leaderboard. Your duel points are added to your city.',
+ pcT:'Trails',pcS:'The duel sparks the wish, the trail lets you live the place.',buy:'Buy',bought:'Purchased',paySim:'Simulated payment: no transaction.',steps:'Steps',step1:'Play step 1',stepDone:'Step 1 complete. Exclusive card added to your book.',locked:'Locked',gift:'Gift to a relative',giftT:'In the real game, a trail paid here is played in Benin by a relative.',
+ cnT:'Card book',cnS:'Win duels to reveal cards. Some can only be earned on a trail.',excl:'Trail',q:'Question'
+}};
+/* ---------- Questions (faits vérifiables, à faire valider avant production) ---------- */
+const Q=[
+{c:1,fr:{q:'Quelle est la capitale officielle du Bénin ?',a:['Cotonou','Porto-Novo','Abomey','Parakou'],e:'Porto-Novo est la capitale officielle ; Cotonou est la capitale économique.'},en:{q:'What is the official capital of Benin?',a:['Cotonou','Porto-Novo','Abomey','Parakou'],e:'Porto-Novo is the official capital; Cotonou is the economic capital.'}},
+{c:2,th:'ouidah',fr:{q:'Dans quelle ville se tiennent les Vodun Days ?',a:['Abomey','Grand-Popo','Ouidah','Nikki'],e:'Les Vodun Days ont lieu à Ouidah en janvier ; l\'édition 2027 se tient du 2 au 9 janvier.'},en:{q:'Which city hosts the Vodun Days?',a:['Abomey','Grand-Popo','Ouidah','Nikki'],e:'The Vodun Days take place in Ouidah in January; the 2027 edition runs from January 2 to 9.'}},
+{c:0,th:'ouidah',fr:{q:'Quel monument de Ouidah, face à l\'océan, rappelle la déportation des esclaves ?',a:['La Porte du Non-Retour','La Place de l\'Étoile Rouge','Le Palais Honmè','Le Fort de Nikki'],e:'Dressée sur la plage, la Porte du Non-Retour marque la fin de la Route des Esclaves.'},en:{q:'Which monument in Ouidah, facing the ocean, recalls the deportation of enslaved people?',a:['The Door of No Return','Red Star Square','Honmè Palace','The Fort of Nikki'],e:'Standing on the beach, the Door of No Return marks the end of the Slave Route.'}},
+{c:3,fr:{q:'Quel village sur pilotis du lac Nokoué est surnommé la « Venise de l\'Afrique » ?',a:['Sô-Ava','Aguégués','Possotomé','Ganvié'],e:'Ganvié est bâti sur pilotis sur le lac Nokoué, au nord de Cotonou.'},en:{q:'Which stilt village on Lake Nokoué is nicknamed the "Venice of Africa"?',a:['Sô-Ava','Aguégués','Possotomé','Ganvié'],e:'Ganvié is built on stilts on Lake Nokoué, north of Cotonou.'}},
+{c:1,fr:{q:'Les palais royaux d\'Abomey étaient le siège de quel royaume ?',a:['Royaume de Nikki','Royaume du Danxomè','Royaume de Kétou','Royaume d\'Allada'],e:'Les palais royaux d\'Abomey sont inscrits au patrimoine mondial de l\'UNESCO depuis 1985.'},en:{q:'The Royal Palaces of Abomey were the seat of which kingdom?',a:['Kingdom of Nikki','Kingdom of Danxomè','Kingdom of Kétou','Kingdom of Allada'],e:'The Royal Palaces of Abomey have been a UNESCO World Heritage site since 1985.'}},
+{c:2,fr:{q:'Quelle fête identitaire du peuple baatonu est célébrée chaque année à Nikki ?',a:['Le Nonvitcha','L\'Epé-Ekpé','La Gaani','Le Kaléta'],e:'La Gaani rassemble chaque année le peuple baatonu à Nikki, autour de l\'empereur et de ses cavaliers.'},en:{q:'Which identity festival of the Baatonu people is held every year in Nikki?',a:['Nonvitcha','Epé-Ekpé','The Gaani','Kaléta'],e:'The Gaani gathers the Baatonu people in Nikki every year, around the emperor and his horsemen.'}},
+{c:0,fr:{q:'Quel masque, appelé « gardien de la nuit », apparaît sous une grande meule de raphia ?',a:['Le Zangbéto','L\'Egungun','Le Guèlèdè','Le Kaléta'],e:'Le Zangbéto, gardien de la nuit, sort couvert d\'une haute meule de raphia.'},en:{q:'Which mask, known as the "night watchman", appears under a tall raffia cone?',a:['Zangbéto','Egungun','Guèlèdè','Kaléta'],e:'The Zangbéto, the night watchman, comes out covered by a tall raffia cone.'}},
+{c:0,fr:{q:'Le Guèlèdè, patrimoine immatériel reconnu par l\'UNESCO, est pratiqué par quelle communauté ?',a:['Yoruba-Nago','Baatonu','Bètammaribè','Peul'],e:'Le Guèlèdè est pratiqué par la communauté yoruba-nago au Bénin, au Nigeria et au Togo.'},en:{q:'Guèlèdè, recognised by UNESCO as intangible heritage, is practised by which community?',a:['Yoruba-Nago','Baatonu','Bètammaribè','Fulani'],e:'Guèlèdè is practised by the Yoruba-Nago community in Benin, Nigeria and Togo.'}},
+{c:0,fr:{q:'À quelle date le Bénin célèbre-t-il sa fête nationale ?',a:['1er août','10 janvier','26 octobre','30 novembre'],e:'Le pays, alors appelé Dahomey, est devenu indépendant le 1er août 1960.'},en:{q:'On which date does Benin celebrate its national day?',a:['August 1','January 10','October 26','November 30'],e:'The country, then called Dahomey, became independent on August 1, 1960.'}},
+{c:0,fr:{q:'Comment s\'appelle la maison-forteresse traditionnelle de l\'Atakora ?',a:['Le Tata Somba','La case obus','La soukala','Le tolek'],e:'Les tatas sont les maisons à tourelles des Bètammaribè, dans le nord-ouest du pays.'},en:{q:'What is the traditional fortress-house of the Atakora called?',a:['Tata Somba','Obus hut','Soukala','Tolek'],e:'Tatas are the turreted houses of the Bètammaribè, in the north-west of the country.'}},
+{c:0,fr:{q:'Quel roi d\'Abomey a pour emblème le requin ?',a:['Béhanzin','Glèlè','Guézo','Houégbadja'],e:'Le requin est l\'emblème de Béhanzin ; le lion est celui de Glèlè.'},en:{q:'Which king of Abomey has the shark as his emblem?',a:['Béhanzin','Glèlè','Guézo','Houégbadja'],e:'The shark is the emblem of Béhanzin; the lion is that of Glèlè.'}},
+{c:0,fr:{q:'Comment appelle-t-on, en fon, les femmes guerrières du Danxomè ?',a:['Agojié','Kpanlingan','Tassinon','Vodunsi'],e:'Les Agojié formaient un corps d\'élite de l\'armée royale, connu en Europe sous le nom d\'Amazones.'},en:{q:'What are the women warriors of Danxomè called in Fon?',a:['Agojié','Kpanlingan','Tassinon','Vodunsi'],e:'The Agojié were an elite corps of the royal army, known in Europe as the Amazons.'}}
+];
+const CARDS=[
+{id:'cauri',i:'cauri',col:'text-kaolin',fr:'Cauri',en:'Cowrie'},{id:'pirogue',i:'pirogue',col:'text-lagune',fr:'Pirogue de Ganvié',en:'Ganvié canoe'},
+{id:'porte',i:'porte',col:'text-mais',fr:'Porte du Non-Retour',en:'Door of No Return'},{id:'raphia',i:'raphia',col:'text-mais',fr:'Zangbéto',en:'Zangbéto'},
+{id:'requin',i:'requin',col:'text-lagune',fr:'Requin de Béhanzin',en:'Béhanzin\'s shark'},{id:'tata',i:'tata',col:'text-rouge',fr:'Tata Somba',en:'Tata Somba'},
+{id:'tambour',i:'tambour',col:'text-rouge',fr:'Tambour de la Gaani',en:'Gaani drum'},{id:'masque',i:'masque',col:'text-feuille',fr:'Masque Guèlèdè',en:'Guèlèdè mask'},
+{id:'bouclier',i:'bouclier',col:'text-kaolin',fr:'Agojié',en:'Agojié'},{id:'calebasse',i:'calebasse',col:'text-feuille',fr:'Calebasse',en:'Calabash'},
+{id:'arbre',i:'arbre',col:'text-feuille',x:1,fr:'Arbre de l\'Oubli',en:'Tree of Forgetting'},{id:'ananas',i:'ananas',col:'text-mais',x:1,fr:'Ananas pain de sucre',en:'Sugarloaf pineapple'}
+];
+const CITIES=[{n:'Cotonou',p:48200},{n:'Ouidah',p:41750},{n:'Porto-Novo',p:39900},{n:'Abomey-Calavi',p:35600},{n:'Abomey',p:27300},{n:'Parakou',p:22100},
+ {n:'Lagos',p:18400,d:1},{n:'Abidjan',p:12900,d:1},{n:'Paris',p:11300,d:1,eur:1},{n:'Montréal',p:4200,d:1,eur:1}];
+const TRAILS=[
+{id:'ouidah',i:'porte',bg:'bg-rouge',f:2000,e:10,fr:{n:'Ouidah, la Route des Esclaves',s:'Sur place · autoguidé · 6 étapes',st:['Place aux enchères','Arbre de l\'Oubli','Case Zomaï','Mémorial de Zoungbodji','Arbre du Retour','Porte du Non-Retour'],r:'Étape 1 : devant la place aux enchères, écoute le récit puis réponds à l\'énigme du lieu pour avancer.'},en:{n:'Ouidah, the Slave Route',s:'On site · self-guided · 6 steps',st:['Auction square','Tree of Forgetting','Zomaï hut','Zoungbodji memorial','Tree of Return','Door of No Return'],r:'Step 1: in front of the auction square, listen to the story, then solve the riddle of the place to move on.'}},
+{id:'retour',i:'pirogue',bg:'bg-lagune',f:3300,e:5,fr:{n:'Retour à Ouidah',s:'À distance · 7 épisodes sur 7 jours',st:['Jour 1 · La ville','Jour 2 · Les familles','Jour 3 · La route','Jour 4 · La mer','Jour 5 · Les cultes publics','Jour 6 · La mémoire','Jour 7 · Le duel final'],r:'Épisode 1 : un récit audio, des photos et un duel du jour. Un certificat est remis au septième jour.'},en:{n:'Return to Ouidah',s:'Remote · 7 episodes over 7 days',st:['Day 1 · The town','Day 2 · The families','Day 3 · The road','Day 4 · The sea','Day 5 · Public worship','Day 6 · Memory','Day 7 · Final duel'],r:'Episode 1: an audio story, photos and a daily duel. A certificate is issued on day seven.'}},
+{id:'racines',i:'arbre',bg:'bg-feuille',f:3300,e:5,fr:{n:'Racines',s:'À distance · 8 à 14 ans · duel parent-enfant',st:['Mon prénom, mon histoire','Dire bonjour en fon et en yoruba','Un conte du soir','Les rois d\'Abomey','Duel en famille'],r:'Étape 1 : l\'enfant découvre l\'origine des prénoms béninois, puis défie un parent.'},en:{n:'Roots',s:'Remote · ages 8 to 14 · parent-child duel',st:['My name, my story','Saying hello in Fon and Yoruba','A bedtime tale','The kings of Abomey','Family duel'],r:'Step 1: the child discovers where Beninese first names come from, then challenges a parent.'}}
+];
+/* ---------- État ---------- */
+const DEF={lang:'fr',city:'Cotonou',elo:1200,streak:3,cards:['cauri','pirogue'],bought:[],steps:[],gain:{},okOuidah:0,dayDone:false};
+let S,dq=null,tm=null,lgTab=0;
+const $=s=>document.querySelector(s);
+const t=k=>T[S.lang][k];
+const ic=(n,c='w-6 h-6')=>`<svg class="${c}" aria-hidden="true"><use href="#i-${n}"/></svg>`;
+function save(){try{localStorage.setItem('duelbenin-demo',JSON.stringify(S))}catch(e){}}
+function toast(m){const el=$('#toast');el.textContent=m;el.classList.remove('hidden');clearTimeout(toast.h);toast.h=setTimeout(()=>el.classList.add('hidden'),3200)}
+const city=()=>CITIES.find(c=>c.n===S.city)||CITIES[0];
+const price=tr=>city().eur?tr.e+' €':tr.f.toLocaleString('fr-FR')+' FCFA';
+const fmt=n=>n.toLocaleString('fr-FR');
+function shuffle(a){a=a.slice();for(let i=a.length-1;i>0;i--){const j=Math.floor(Math.random()*(i+1));[a[i],a[j]]=[a[j],a[i]]}return a}
+
+/* ---------- Duel ---------- */
+const BOTS=[['Koffi_229','Ouidah'],['Adjoa.B','Porto-Novo'],['Sèna_Calavi','Abomey-Calavi'],['Yaovi75','Paris'],['Bola_Lag','Lagos']];
+function startDuel(solo){
+  stopTimer();
+  const n=solo?5:7;
+  dq={solo,qs:shuffle(Q).slice(0,n),i:0,me:0,op:0,rev:false,pick:null,done:false,search:!solo,log:[],bot:BOTS[Math.floor(Math.random()*BOTS.length)],ok:0};
+  if(location.hash!=='#duel')location.hash='duel';
+  render();
+  if(!solo)setTimeout(()=>{if(dq&&dq.search){dq.search=false;render();startTimer()}},1500);else startTimer();
+}
+function startTimer(){
+  stopTimer();dq.left=8;
+  tm=setInterval(()=>{if(!dq){stopTimer();return}dq.left-=0.1;const b=$('#tb');if(b)b.style.width=Math.max(0,dq.left/8*100)+'%';if(dq.left<=0)answer(-1)},100);
+}
+function stopTimer(){if(tm){clearInterval(tm);tm=null}}
+function answer(i){
+  if(!dq||dq.rev)return;stopTimer();
+  const q=dq.qs[dq.i],good=i===q.c;dq.pick=i;dq.rev=true;
+  if(good){dq.gain=100+Math.round(50*Math.max(0,dq.left)/8);dq.me+=dq.gain;dq.ok++;if(q.th==='ouidah')S.okOuidah++}else dq.gain=0;
+  if(!dq.solo&&Math.random()<0.58)dq.op+=100+Math.round(50*Math.random()*0.8);
+  dq.log.push(good);render();
+}
+function nextQ(){
+  if(!dq)return;
+  if(dq.i+1>=dq.qs.length){finish();return}
+  dq.i++;dq.rev=false;dq.pick=null;render();startTimer();
+}
+function finish(){
+  dq.done=true;
+  const res=dq.solo?'solo':dq.me>dq.op?'win':dq.me<dq.op?'lose':'tie';dq.res=res;
+  const cp=Math.round(dq.me/10);S.gain[S.city]=(S.gain[S.city]||0)+cp;dq.cp=cp;
+  if(res==='win'){S.elo+=18;dq.de=18}else if(res==='lose'){S.elo-=12;dq.de=-12}else{dq.de=res==='tie'?2:0;S.elo+=dq.de}
+  if(dq.solo)S.dayDone=true;
+  if(res==='win'||(dq.solo&&dq.ok>=3)){const free=CARDS.filter(c=>!c.x&&!S.cards.includes(c.id));if(free.length){const c=free[Math.floor(Math.random()*free.length)];S.cards.push(c.id);dq.card=c}}
+  save();render();
+}
+
+/* ---------- Vues ---------- */
+function vHome(){
+  const opts=CITIES.map(c=>`<option value="${c.n}" ${c.n===S.city?'selected':''}>${c.n}${c.d?' · diaspora':''}</option>`).join('');
+  return `
+  <section class="cousu dents bg-rouge text-kaolin rounded-2xl px-5 pt-5 flex items-center gap-4 pose">
+    <div class="text-mais flex-none">${ic('raphia','w-14 h-14')}</div>
+    <div><h2 class="font-titre text-2xl leading-tight">${t('season')}</h2><p class="text-sm mt-1 text-kaolin/90">${t('seasonD')}</p></div>
+  </section>
+  <section class="grid grid-cols-3 gap-3 mt-4 text-center">
+    ${[[t('elo'),S.elo,'text-mais'],[t('streak'),S.streak+' '+t('days'),'text-kaolin'],[t('cards'),S.cards.length+'/'+CARDS.length,'text-feuille']].map(x=>`<div class="bg-indigo rounded-xl py-3"><div class="font-titre text-lg num ${x[2]}">${x[1]}</div><div class="text-[11px] uppercase tracking-wider text-kaolin/70">${x[0]}</div></div>`).join('')}
+  </section>
+  <button data-act="duel" class="btn cousu w-full mt-4 bg-mais text-nuit py-5 px-5 flex items-center gap-4 text-left">
+    ${ic('recade','w-12 h-12 flex-none')}
+    <span><span class="block text-2xl leading-none">${t('play')}</span><span class="block font-texte font-semibold text-sm mt-1">${t('playS')}</span></span>
+  </button>
+  <button data-act="daily" class="w-full mt-3 bg-lagune text-kaolin rounded-2xl py-4 px-5 flex items-center gap-4 text-left ${S.dayDone?'opacity-60':''}">
+    ${ic('soleil','w-9 h-9 flex-none text-mais')}
+    <span><span class="block font-titre text-lg leading-none">${t('daily')}</span><span class="block text-sm mt-1">${S.dayDone?t('dailyDone'):t('dailyS')}</span></span>
+  </button>
+  <div class="mt-4 bg-indigo rounded-2xl p-4">
+    <label for="citysel" class="text-[11px] uppercase tracking-wider text-kaolin/70">${t('city')}</label>
+    <select id="citysel" class="mt-1 w-full bg-nuit border-2 border-kaolin/30 rounded-lg px-3 py-2 font-semibold">${opts}</select>
+  </div>
+  <div class="mt-4 border-2 border-dashed border-kaolin/35 rounded-2xl p-4 text-center">
+    <div class="font-titre text-sm text-kaolin/80">${t('sponsor')}</div><p class="text-xs text-kaolin/60 mt-1">${t('sponsorS')}</p>
+  </div>`;
+}
+function vDuel(){
+  if(!dq)return `
+    <div class="text-center pt-6">
+      <div class="text-mais inline-block">${ic('recade','w-24 h-24')}</div>
+      <h2 class="font-titre text-3xl mt-4">${t('lobby')}</h2>
+      <ul class="mt-5 space-y-2 text-left max-w-[300px] mx-auto">${t('rules').map(r=>`<li class="flex gap-3 items-center"><span class="text-mais flex-none">${ic('cauri','w-5 h-5')}</span><span>${r}</span></li>`).join('')}</ul>
+      <button data-act="duel" class="btn cousu bg-mais text-nuit text-xl py-4 px-8 mt-7">${t('play')}</button>
+    </div>`;
+  if(dq.search)return `
+    <div class="text-center pt-16">
+      <svg viewBox="0 0 120 120" class="w-36 h-36 mx-auto tourne" aria-hidden="true"><circle cx="60" cy="60" r="44" fill="none" stroke="#1E9154" stroke-width="16"/><circle cx="60" cy="60" r="44" fill="none" stroke="#F5EFE0" stroke-width="3" stroke-dasharray="3 9"/><path d="M92 22l14 2-8 11z" fill="#D7352B"/></svg>
+      <p class="font-titre text-xl mt-8">${t('search')}</p>
+    </div>`;
+  if(dq.done)return vResult();
+  const q=dq.qs[dq.i],L=q[S.lang];
+  const dots=dq.qs.map((_,k)=>`<span class="w-3 h-3 rotate-45 rounded-[3px] ${k<dq.log.length?(dq.log[k]?'bg-feuille':'bg-rouge'):k===dq.i?'bg-mais':'bg-kaolin/25'}"></span>`).join('');
+  const ans=L.a.map((a,k)=>{
+    let cls='bg-indigo text-kaolin hover:bg-[#2e2b78]',lz='bg-mais text-nuit';
+    if(dq.rev){if(k===q.c){cls='bg-feuille text-kaolin';lz='bg-kaolin text-nuit'}else if(k===dq.pick){cls='bg-rouge text-kaolin';lz='bg-kaolin text-nuit'}else cls='bg-indigo text-kaolin opacity-45'}
+    return `<button data-act="ans" data-k="${k}" ${dq.rev?'disabled':''} class="w-full ${cls} rounded-xl px-4 py-3 flex items-center gap-4 text-left font-semibold"><span class="losange ${lz}"><span>${'ABCD'[k]}</span></span><span>${a}</span></button>`}).join('');
+  const good=dq.pick===q.c;
+  return `
+  ${dq.solo?`<div class="flex justify-between items-center"><span class="font-titre text-mais">${t('daily')}</span><span class="font-titre text-xl num">${dq.me}</span></div>`:`
+  <div class="grid grid-cols-[1fr_auto_1fr] items-center gap-2">
+    <div class="flex items-center gap-2"><span class="w-10 h-10 rounded-full bg-mais text-nuit grid place-items-center flex-none">${ic('masque','w-6 h-6')}</span><div class="min-w-0"><div class="text-xs text-kaolin/70 truncate">${t('you')} · ${S.city}</div><div class="font-titre text-xl num leading-none">${dq.me}</div></div></div>
+    <span class="text-rouge">${ic('recade','w-7 h-7')}</span>
+    <div class="flex items-center gap-2 justify-end text-right"><div class="min-w-0"><div class="text-xs text-kaolin/70 truncate">${dq.bot[0]} · ${dq.bot[1]}</div><div class="font-titre text-xl num leading-none">${dq.op}</div></div><span class="w-10 h-10 rounded-full bg-lagune text-kaolin grid place-items-center flex-none">${ic('masque','w-6 h-6')}</span></div>
+  </div><p class="text-[11px] text-kaolin/50 text-right mt-1">${t('sim')}</p>`}
+  <div class="flex items-center justify-center gap-2 mt-3">${dots}</div>
+  <div class="mt-3 h-3 bg-indigo rounded-full overflow-hidden" role="progressbar" aria-label="${t('time')}"><div id="tb" class="h-full rayures rounded-full" style="width:${dq.rev?Math.max(0,dq.left/8*100):100}%"></div></div>
+  <div class="cousu bg-kaolin text-nuit rounded-2xl px-5 py-6 mt-4 pose">
+    <div class="text-[11px] uppercase tracking-widest font-bold text-rouge">${t('q')} ${dq.i+1}/${dq.qs.length}</div>
+    <h2 class="text-xl font-bold mt-1 leading-snug">${L.q}</h2>
+  </div>
+  <div class="mt-4 space-y-2">${ans}</div>
+  ${dq.rev?`<div class="mt-4 bg-indigo rounded-2xl p-4 pose">
+     <div class="flex items-center gap-2 font-titre ${good?'text-feuille':'text-rouge'}">${ic(good?'ok':'ko','w-6 h-6')}<span>${dq.pick===-1?t('time'):good?t('good')+' · +'+dq.gain:t('bad')}</span></div>
+     <p class="text-sm mt-2 text-kaolin/90">${L.e}</p>
+     <button data-act="next" class="btn bg-mais text-nuit w-full py-3 mt-3">${dq.i+1>=dq.qs.length?t('see'):t('next')}</button></div>`:''}`;
+}
+function vResult(){
+  const r=dq.res,ttl=t(r),col=r==='win'||r==='solo'?'bg-feuille':r==='lose'?'bg-rouge':'bg-lagune';
+  const m=Math.min(95,40+S.okOuidah*10);
+  const txt=encodeURIComponent(t('shareT').replace('{p}',dq.me));
+  return `
+  <section class="cousu dents ${col} text-kaolin rounded-2xl px-5 pt-6 text-center pose">
+    <h2 class="font-titre text-4xl">${ttl}</h2>
+    <div class="font-titre text-5xl num mt-2 text-mais">${dq.me}</div>
+    <div class="text-sm">${t('pts')}${dq.solo?'':' · '+dq.bot[0]+' '+dq.op}</div>
+  </section>
+  <div class="grid grid-cols-2 gap-3 mt-4 text-center">
+    <div class="bg-indigo rounded-xl py-3"><div class="font-titre text-lg num ${dq.de<0?'text-rouge':'text-mais'}">${dq.de>0?'+':''}${dq.de}</div><div class="text-[11px] uppercase tracking-wider text-kaolin/70">${t('elo')}</div></div>
+    <div class="bg-indigo rounded-xl py-3"><div class="font-titre text-lg num text-feuille">+${dq.cp}</div><div class="text-[11px] uppercase tracking-wider text-kaolin/70">${t('forCity')} ${S.city}</div></div>
+  </div>
+  ${dq.card?`<div class="mt-4 bg-indigo rounded-2xl p-4 flex items-center gap-4"><span class="${dq.card.col}">${ic(dq.card.i,'w-14 h-14')}</span><div><div class="text-[11px] uppercase tracking-widest text-mais font-bold">${t('newCard')}</div><div class="font-titre text-lg">${dq.card[S.lang]}</div></div></div>`:''}
+  <button data-act="duel" class="btn cousu bg-mais text-nuit w-full py-4 text-xl mt-4">${dq.solo?t('play'):t('rematch')}</button>
+  <a href="https://wa.me/?text=${txt}" target="_blank" rel="noopener" class="block text-center w-full mt-3 border-2 border-kaolin/40 rounded-xl py-3 font-bold hover:border-mais">${t('share')}</a>
+  ${r==='win'||r==='solo'?`<div class="mt-4 cousu bg-kaolin text-nuit rounded-2xl p-5">
+    <div class="flex items-center gap-3"><span class="text-rouge">${ic('porte','w-10 h-10')}</span><h3 class="font-titre text-lg leading-tight">${t('upT').replace('{m}',m)}</h3></div>
+    <p class="text-sm mt-2">${t('upS')}</p>
+    <a href="#parcours" class="btn inline-block bg-rouge text-kaolin px-5 py-2 mt-3">${t('upB')}</a></div>`:''}`;
+}
+function vLeagues(){
+  const rows=CITIES.filter(c=>!!c.d===!!lgTab).map(c=>({n:c.n,p:c.p+(S.gain[c.n]||0)})).sort((a,b)=>b.p-a.p);
+  const max=rows[0].p;
+  return `
+  <h2 class="font-titre text-3xl">${t('nav')[2]}</h2>
+  <div class="grid grid-cols-2 gap-2 mt-3">${[t('lgCity'),t('lgDia')].map((l,k)=>`<button data-act="lg" data-k="${k}" class="py-2 rounded-lg font-bold ${lgTab===k?'bg-mais text-nuit':'bg-indigo text-kaolin'}">${l}</button>`).join('')}</div>
+  <ol class="mt-4 space-y-2">${rows.map((r,k)=>`<li class="rounded-xl p-3 ${r.n===S.city?'bg-kaolin text-nuit':'bg-indigo'}">
+    <div class="flex items-center gap-3"><span class="losange ${k===0?'bg-mais text-nuit':k===1?'bg-kaolin text-nuit':k===2?'bg-rouge text-kaolin':'bg-nuit text-kaolin'}"><span>${k+1}</span></span>
+    <span class="font-bold flex-1">${r.n}</span><span class="font-titre num">${fmt(r.p)}</span></div>
+    <div class="mt-2 h-2 rounded-full ${r.n===S.city?'bg-nuit/15':'bg-nuit'} overflow-hidden"><div class="h-full ${k===0?'bg-mais':'bg-feuille'}" style="width:${Math.round(r.p/max*100)}%"></div></div></li>`).join('')}</ol>
+  <p class="text-xs text-kaolin/60 mt-4">${t('lgEx')}</p>`;
+}
+function vTrails(){
+  return `
+  <h2 class="font-titre text-3xl">${t('pcT')}</h2><p class="text-sm text-kaolin/80 mt-1">${t('pcS')}</p>
+  <div class="space-y-4 mt-4">${TRAILS.map(tr=>{const L=tr[S.lang],own=S.bought.includes(tr.id),done=S.steps.includes(tr.id);
+    return `<article class="rounded-2xl overflow-hidden bg-indigo">
+      <div class="cousu ${tr.bg} text-kaolin px-5 py-5 flex items-center gap-4"><span class="text-nuit flex-none">${ic(tr.i,'w-12 h-12')}</span><div><h3 class="font-titre text-lg leading-tight">${L.n}</h3><p class="text-sm mt-1">${L.s}</p></div></div>
+      <div class="p-4">
+        ${own?`<div class="text-[11px] uppercase tracking-widest text-mais font-bold">${t('steps')}</div>
+          <ol class="mt-2 space-y-1 text-sm">${L.st.map((s,k)=>`<li class="flex items-center gap-3 ${k===0||done&&k===1?'':'opacity-45'}"><span class="${k===0&&done?'text-feuille':'text-kaolin'} flex-none">${ic(k===0&&done?'ok':'cauri','w-4 h-4')}</span><span>${s}</span>${k>(done?1:0)?`<span class="ml-auto text-[11px]">${t('locked')}</span>`:''}</li>`).join('')}</ol>
+          <p class="text-sm mt-3 text-kaolin/85">${L.r}</p>
+          ${done?'':`<button data-act="step" data-id="${tr.id}" class="btn bg-mais text-nuit w-full py-3 mt-3">${t('step1')}</button>`}`
+        :`<div class="flex items-center justify-between gap-3"><span class="font-titre text-2xl num text-mais">${price(tr)}</span><button data-act="buy" data-id="${tr.id}" class="btn bg-kaolin text-nuit px-6 py-2">${t('buy')}</button></div>
+          <button data-act="gift" class="text-sm underline text-kaolin/75 mt-3">${t('gift')}</button>`}
+      </div></article>`}).join('')}</div>`;
+}
+function vCards(){
+  return `
+  <h2 class="font-titre text-3xl">${t('cnT')}</h2><p class="text-sm text-kaolin/80 mt-1">${t('cnS')}</p>
+  <div class="grid grid-cols-3 gap-3 mt-4">${CARDS.map(c=>{const own=S.cards.includes(c.id);
+    return `<div class="cousu rounded-xl aspect-[3/4] flex flex-col items-center justify-center text-center p-2 ${own?'bg-indigo text-kaolin':'bg-nuit text-kaolin/30 border-2 border-kaolin/15'}">
+      <span class="${own?c.col:''}">${ic(c.i,'w-12 h-12')}</span>
+      <span class="text-[11px] font-bold mt-2 leading-tight ${own?'':'invisible'}">${c[S.lang]}</span>
+      ${c.x&&!own?`<span class="text-[10px] uppercase tracking-wider bg-rouge text-kaolin px-2 py-[2px] rounded mt-1">${t('excl')}</span>`:''}</div>`}).join('')}</div>`;
+}
+/* ---------- Rendu, navigation ---------- */
+const ROUTES=['accueil','duel','ligues','parcours','carnet'],NAVI=['case','recade','trone','chemin','carnet'];
+function route(){const h=location.hash.slice(1);return ROUTES.includes(h)?h:'accueil'}
+function render(){
+  const r=route();
+  document.documentElement.lang=S.lang;
+  document.querySelectorAll('[data-t]').forEach(el=>el.textContent=t(el.dataset.t));
+  $('#langbtn').textContent=S.lang==='fr'?'EN':'FR';
+  $('#nav').innerHTML=ROUTES.map((x,k)=>`<a href="#${x}" class="flex flex-col items-center gap-1 py-2 ${x===r?'text-mais':'text-kaolin/65'}" ${x===r?'aria-current="page"':''}>${ic(NAVI[k],'w-6 h-6')}<span class="text-[11px] font-bold">${t('nav')[k]}</span></a>`).join('');
+  $('#scr').innerHTML={accueil:vHome,duel:vDuel,ligues:vLeagues,parcours:vTrails,carnet:vCards}[r]();
+}
+window.addEventListener('hashchange',()=>{if(route()!=='duel'){stopTimer();dq=null}$('#scr').scrollTop=0;render()});
+document.addEventListener('click',e=>{
+  const b=e.target.closest('[data-act]');if(!b)return;const a=b.dataset.act;
+  if(a==='duel')startDuel(false);
+  else if(a==='daily'){if(S.dayDone)toast(t('dailyDone'));else startDuel(true)}
+  else if(a==='ans')answer(+b.dataset.k);
+  else if(a==='next')nextQ();
+  else if(a==='lang'){S.lang=S.lang==='fr'?'en':'fr';save();render()}
+  else if(a==='lg'){lgTab=+b.dataset.k;render()}
+  else if(a==='buy'){S.bought.push(b.dataset.id);save();render();toast(t('paySim'))}
+  else if(a==='gift')toast(t('giftT'));
+  else if(a==='step'){S.steps.push(b.dataset.id);const x=CARDS.filter(c=>c.x&&!S.cards.includes(c.id))[0];if(x)S.cards.push(x.id);save();render();toast(t('stepDone'))}
+  else if(a==='reset'){stopTimer();dq=null;S=JSON.parse(JSON.stringify(DEF));save();location.hash='accueil';render()}
+});
+document.addEventListener('change',e=>{if(e.target.id==='citysel'){S.city=e.target.value;save();render()}});
+function start(d){
+  let s=null;if(d&&d.city)s=d;else{try{s=JSON.parse(localStorage.getItem('duelbenin-demo'))}catch(e){}}
+  S=Object.assign(JSON.parse(JSON.stringify(DEF)),s||{});
+  render();
+}
+window.claude?.hot?.snapshot?.(()=>S);
+window.claude?.hot?.ready?window.claude.hot.ready(start):start(window.claude?.hot?.data??{});
+</script>
+</body>
+</html>

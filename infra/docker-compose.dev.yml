@@ -1,0 +1,36 @@
+# Environnement de développement : PostgreSQL et Redis seulement.
+# Les ports 5432 à 5435 et 6379 à 6380 du poste sont pris par d'autres projets :
+# PostgreSQL est exposé sur 5436, Redis sur 6381.
+# Identifiants de développement uniquement, jamais réutilisés ailleurs.
+name: duel-benin-dev
+
+services:
+  postgres:
+    image: postgres:16-alpine
+    environment:
+      POSTGRES_DB: duel_benin
+      POSTGRES_USER: duel
+      POSTGRES_PASSWORD: duel_dev
+    ports:
+      - "127.0.0.1:5436:5432"
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+      - ./postgres-init.sql:/docker-entrypoint-initdb.d/init.sql:ro
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U duel -d duel_benin"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+
+  redis:
+    image: redis:7-alpine
+    ports:
+      - "127.0.0.1:6381:6379"
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+
+volumes:
+  pgdata:

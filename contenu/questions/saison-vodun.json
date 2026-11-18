@@ -1,0 +1,326 @@
+[
+  {
+    "ref": "vodun-001",
+    "statut": "a_valider",
+    "bonne_reponse": 2,
+    "theme_parcours": null,
+    "source": "À compléter par le valideur",
+    "fr": {
+      "enonce": "Quelle est la capitale officielle du Bénin ?",
+      "reponses": [
+        "Cotonou",
+        "Porto-Novo",
+        "Abomey",
+        "Parakou"
+      ],
+      "explication": "Porto-Novo est la capitale officielle ; Cotonou est la capitale économique."
+    },
+    "en": {
+      "enonce": "What is the official capital of Benin?",
+      "reponses": [
+        "Cotonou",
+        "Porto-Novo",
+        "Abomey",
+        "Parakou"
+      ],
+      "explication": "Porto-Novo is the official capital; Cotonou is the economic capital."
+    }
+  },
+  {
+    "ref": "vodun-002",
+    "statut": "a_valider",
+    "bonne_reponse": 3,
+    "theme_parcours": "ouidah",
+    "source": "À compléter par le valideur",
+    "fr": {
+      "enonce": "Dans quelle ville se tiennent les Vodun Days ?",
+      "reponses": [
+        "Abomey",
+        "Grand-Popo",
+        "Ouidah",
+        "Nikki"
+      ],
+      "explication": "Les Vodun Days ont lieu à Ouidah en janvier ; l'édition 2027 se tient du 2 au 9 janvier."
+    },
+    "en": {
+      "enonce": "Which city hosts the Vodun Days?",
+      "reponses": [
+        "Abomey",
+        "Grand-Popo",
+        "Ouidah",
+        "Nikki"
+      ],
+      "explication": "The Vodun Days take place in Ouidah in January; the 2027 edition runs from January 2 to 9."
+    }
+  },
+  {
+    "ref": "vodun-003",
+    "statut": "a_valider",
+    "bonne_reponse": 1,
+    "theme_parcours": "ouidah",
+    "source": "À compléter par le valideur",
+    "fr": {
+      "enonce": "Quel monument de Ouidah, face à l'océan, rappelle la déportation des esclaves ?",
+      "reponses": [
+        "La Porte du Non-Retour",
+        "La Place de l'Étoile Rouge",
+        "Le Palais Honmè",
+        "Le Fort de Nikki"
+      ],
+      "explication": "Dressée sur la plage, la Porte du Non-Retour marque la fin de la Route des Esclaves."
+    },
+    "en": {
+      "enonce": "Which monument in Ouidah, facing the ocean, recalls the deportation of enslaved people?",
+      "reponses": [
+        "The Door of No Return",
+        "Red Star Square",
+        "Honmè Palace",
+        "The Fort of Nikki"
+      ],
+      "explication": "Standing on the beach, the Door of No Return marks the end of the Slave Route."
+    }
+  },
+  {
+    "ref": "vodun-004",
+    "statut": "a_valider",
+    "bonne_reponse": 4,
+    "theme_parcours": null,
+    "source": "À compléter par le valideur",
+    "fr": {
+      "enonce": "Quel village sur pilotis du lac Nokoué est surnommé la « Venise de l'Afrique » ?",
+      "reponses": [
+        "Sô-Ava",
+        "Aguégués",
+        "Possotomé",
+        "Ganvié"
+      ],
+      "explication": "Ganvié est bâti sur pilotis sur le lac Nokoué, au nord de Cotonou."
+    },
+    "en": {
+      "enonce": "Which stilt village on Lake Nokoué is nicknamed the \"Venice of Africa\"?",
+      "reponses": [
+        "Sô-Ava",
+        "Aguégués",
+        "Possotomé",
+        "Ganvié"
+      ],
+      "explication": "Ganvié is built on stilts on Lake Nokoué, north of Cotonou."
+    }
+  },
+  {
+    "ref": "vodun-005",
+    "statut": "a_valider",
+    "bonne_reponse": 2,
+    "theme_parcours": null,
+    "source": "À compléter par le valideur",
+    "fr": {
+      "enonce": "Les palais royaux d'Abomey étaient le siège de quel royaume ?",
+      "reponses": [
+        "Royaume de Nikki",
+        "Royaume du Danxomè",
+        "Royaume de Kétou",
+        "Royaume d'Allada"
+      ],
+      "explication": "Les palais royaux d'Abomey sont inscrits au patrimoine mondial de l'UNESCO depuis 1985."
+    },
+    "en": {
+      "enonce": "The Royal Palaces of Abomey were the seat of which kingdom?",
+      "reponses": [
+        "Kingdom of Nikki",
+        "Kingdom of Danxomè",
+        "Kingdom of Kétou",
+        "Kingdom of Allada"
+      ],
+      "explication": "The Royal Palaces of Abomey have been a UNESCO World Heritage site since 1985."
+    }
+  },
+  {
+    "ref": "vodun-006",
+    "statut": "a_valider",
+    "bonne_reponse": 3,
+    "theme_parcours": null,
+    "source": "À compléter par le valideur",
+    "fr": {
+      "enonce": "Quelle fête identitaire du peuple baatonu est célébrée chaque année à Nikki ?",
+      "reponses": [
+        "Le Nonvitcha",
+        "L'Epé-Ekpé",
+        "La Gaani",
+        "Le Kaléta"
+      ],
+      "explication": "La Gaani rassemble chaque année le peuple baatonu à Nikki, autour de l'empereur et de ses cavaliers."
+    },
+    "en": {
+      "enonce": "Which identity festival of the Baatonu people is held every year in Nikki?",
+      "reponses": [
+        "Nonvitcha",
+        "Epé-Ekpé",
+        "The Gaani",
+        "Kaléta"
+      ],
+      "explication": "The Gaani gathers the Baatonu people in Nikki every year, around the emperor and his horsemen."
+    }
+  },
+  {
+    "ref": "vodun-007",
+    "statut": "a_valider",
+    "bonne_reponse": 1,
+    "theme_parcours": null,
+    "source": "À compléter par le valideur",
+    "fr": {
+      "enonce": "Quel masque, appelé « gardien de la nuit », apparaît sous une grande meule de raphia ?",
+      "reponses": [
+        "Le Zangbéto",
+        "L'Egungun",
+        "Le Guèlèdè",
+        "Le Kaléta"
+      ],
+      "explication": "Le Zangbéto, gardien de la nuit, sort couvert d'une haute meule de raphia."
+    },
+    "en": {
+      "enonce": "Which mask, known as the \"night watchman\", appears under a tall raffia cone?",
+      "reponses": [
+        "Zangbéto",
+        "Egungun",
+        "Guèlèdè",
+        "Kaléta"
+      ],
+      "explication": "The Zangbéto, the night watchman, comes out covered by a tall raffia cone."
+    }
+  },
+  {
+    "ref": "vodun-008",
+    "statut": "a_valider",
+    "bonne_reponse": 1,
+    "theme_parcours": null,
+    "source": "À compléter par le valideur",
+    "fr": {
+      "enonce": "Le Guèlèdè, patrimoine immatériel reconnu par l'UNESCO, est pratiqué par quelle communauté ?",
+      "reponses": [
+        "Yoruba-Nago",
+        "Baatonu",
+        "Bètammaribè",
+        "Peul"
+      ],
+      "explication": "Le Guèlèdè est pratiqué par la communauté yoruba-nago au Bénin, au Nigeria et au Togo."
+    },
+    "en": {
+      "enonce": "Guèlèdè, recognised by UNESCO as intangible heritage, is practised by which community?",
+      "reponses": [
+        "Yoruba-Nago",
+        "Baatonu",
+        "Bètammaribè",
+        "Fulani"
+      ],
+      "explication": "Guèlèdè is practised by the Yoruba-Nago community in Benin, Nigeria and Togo."
+    }
+  },
+  {
+    "ref": "vodun-009",
+    "statut": "a_valider",
+    "bonne_reponse": 1,
+    "theme_parcours": null,
+    "source": "À compléter par le valideur",
+    "fr": {
+      "enonce": "À quelle date le Bénin célèbre-t-il sa fête nationale ?",
+      "reponses": [
+        "1er août",
+        "10 janvier",
+        "26 octobre",
+        "30 novembre"
+      ],
+      "explication": "Le pays, alors appelé Dahomey, est devenu indépendant le 1er août 1960."
+    },
+    "en": {
+      "enonce": "On which date does Benin celebrate its national day?",
+      "reponses": [
+        "August 1",
+        "January 10",
+        "October 26",
+        "November 30"
+      ],
+      "explication": "The country, then called Dahomey, became independent on August 1, 1960."
+    }
+  },
+  {
+    "ref": "vodun-010",
+    "statut": "a_valider",
+    "bonne_reponse": 1,
+    "theme_parcours": null,
+    "source": "À compléter par le valideur",
+    "fr": {
+      "enonce": "Comment s'appelle la maison-forteresse traditionnelle de l'Atakora ?",
+      "reponses": [
+        "Le Tata Somba",
+        "La case obus",
+        "La soukala",
+        "Le tolek"
+      ],
+      "explication": "Les tatas sont les maisons à tourelles des Bètammaribè, dans le nord-ouest du pays."
+    },
+    "en": {
+      "enonce": "What is the traditional fortress-house of the Atakora called?",
+      "reponses": [
+        "Tata Somba",
+        "Obus hut",
+        "Soukala",
+        "Tolek"
+      ],
+      "explication": "Tatas are the turreted houses of the Bètammaribè, in the north-west of the country."
+    }
+  },
+  {
+    "ref": "vodun-011",
+    "statut": "a_valider",
+    "bonne_reponse": 1,
+    "theme_parcours": null,
+    "source": "À compléter par le valideur",
+    "fr": {
+      "enonce": "Quel roi d'Abomey a pour emblème le requin ?",
+      "reponses": [
+        "Béhanzin",
+        "Glèlè",
+        "Guézo",
+        "Houégbadja"
+      ],
+      "explication": "Le requin est l'emblème de Béhanzin ; le lion est celui de Glèlè."
+    },
+    "en": {
+      "enonce": "Which king of Abomey has the shark as his emblem?",
+      "reponses": [
+        "Béhanzin",
+        "Glèlè",
+        "Guézo",
+        "Houégbadja"
+      ],
+      "explication": "The shark is the emblem of Béhanzin; the lion is that of Glèlè."
+    }
+  },
+  {
+    "ref": "vodun-012",
+    "statut": "a_valider",
+    "bonne_reponse": 1,
+    "theme_parcours": null,
+    "source": "À compléter par le valideur",
+    "fr": {
+      "enonce": "Comment appelle-t-on, en fon, les femmes guerrières du Danxomè ?",
+      "reponses": [
+        "Agojié",
+        "Kpanlingan",
+        "Tassinon",
+        "Vodunsi"
+      ],
+      "explication": "Les Agojié formaient un corps d'élite de l'armée royale, connu en Europe sous le nom d'Amazones."
+    },
+    "en": {
+      "enonce": "What are the women warriors of Danxomè called in Fon?",
+      "reponses": [
+        "Agojié",
+        "Kpanlingan",
+        "Tassinon",
+        "Vodunsi"
+      ],
+      "explication": "The Agojié were an elite corps of the royal army, known in Europe as the Amazons."
+    }
+  }
+]

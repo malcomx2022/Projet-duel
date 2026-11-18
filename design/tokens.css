@@ -1,0 +1,22 @@
+/* Jetons Duel Bénin. Toute couleur et toute police de l'interface passe par ces variables. */
+:root{
+  --nuit:#12112B;     /* fond tissu indigo */
+  --indigo:#23215C;   /* surfaces sur fond nuit */
+  --kaolin:#F5EFE0;   /* texte clair, surfaces claires */
+  --toile:#FFFBF1;    /* plan de travail de l'administration */
+  --mais:#F4B81C;     /* action principale, accent */
+  --rouge:#D7352B;    /* saison, alerte, échec */
+  --feuille:#1E9154;  /* réussite, validé */
+  --lagune:#3B7BE0;   /* information, secondaire */
+  --titre:"Bowlby One",Impact,sans-serif;
+  --texte:"Schibsted Grotesk",system-ui,sans-serif;
+}
+/* Tissu : trame légère sur le fond nuit */
+.tissu{background-color:var(--nuit);background-image:repeating-linear-gradient(0deg,rgba(245,239,224,.035) 0 1px,transparent 1px 4px),repeating-linear-gradient(90deg,rgba(245,239,224,.03) 0 1px,transparent 1px 4px)}
+/* Pièce cousue : piqûre en pointillés à l'intérieur du bord */
+.cousu{position:relative}
+.cousu::before{content:"";position:absolute;inset:6px;border:2px dashed currentColor;opacity:.4;border-radius:10px;pointer-events:none}
+/* Bas découpé en dents */
+.dents{padding-bottom:22px;-webkit-mask:conic-gradient(from -45deg at bottom,#0000,#000 1deg 89deg,#0000 90deg) 50%/16px 100%;mask:conic-gradient(from -45deg at bottom,#0000,#000 1deg 89deg,#0000 90deg) 50%/16px 100%}
+.dents.cousu::before{bottom:16px}
+/* Les bandes de motifs .bande-a et .bande-b sont définies dans demo/jeu/index.html */

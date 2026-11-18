@@ -1,0 +1,15 @@
+.env
+.env.*
+!.env.example
+vendor/
+node_modules/
+/backend/storage/*.key
+/backend/storage/logs/
+/backend/bootstrap/cache/
+/frontend/dist/
+.idea/
+.vscode/
+*.log
+.DS_Store
+Thumbs.db
+.claude/settings.local.json
