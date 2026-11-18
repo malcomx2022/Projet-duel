@@ -1,0 +1,26 @@
+<?php
+
+return [
+
+    // Villes proposées au joueur : celles de demo/jeu/index.html (décision du 18 novembre 2026).
+    // Le pays du joueur et la ligue (home ou diaspora) se déduisent de la ville.
+    'cities' => [
+        'Cotonou' => ['country' => 'BJ', 'kind' => 'home'],
+        'Ouidah' => ['country' => 'BJ', 'kind' => 'home'],
+        'Porto-Novo' => ['country' => 'BJ', 'kind' => 'home'],
+        'Abomey-Calavi' => ['country' => 'BJ', 'kind' => 'home'],
+        'Abomey' => ['country' => 'BJ', 'kind' => 'home'],
+        'Parakou' => ['country' => 'BJ', 'kind' => 'home'],
+        'Lagos' => ['country' => 'NG', 'kind' => 'diaspora'],
+        'Abidjan' => ['country' => 'CI', 'kind' => 'diaspora'],
+        'Paris' => ['country' => 'FR', 'kind' => 'diaspora'],
+        'Montréal' => ['country' => 'CA', 'kind' => 'diaspora'],
+    ],
+
+    'locales' => ['fr', 'en'],
+
+    // Créations de comptes par adresse IP et par heure. Large exprès : les opérateurs mobiles
+    // font sortir beaucoup de joueurs par la même adresse.
+    'player_creation_per_hour' => (int) env('DUEL_PLAYER_CREATION_PER_HOUR', 30),
+
+];

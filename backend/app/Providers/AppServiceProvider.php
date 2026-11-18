@@ -2,23 +2,29 @@
 
 namespace App\Providers;
 
+use App\Models\AdminUser;
+use App\Models\Player;
+use Illuminate\Cache\RateLimiting\Limit;
+use Illuminate\Database\Eloquent\Relations\Relation;
+use Illuminate\Http\Request;
+use Illuminate\Support\Facades\RateLimiter;
 use Illuminate\Support\ServiceProvider;
 
 class AppServiceProvider extends ServiceProvider
 {
-    /**
-     * Register any application services.
-     */
     public function register(): void
     {
         //
     }
 
-    /**
-     * Bootstrap any application services.
-     */
     public function boot(): void
     {
-        //
+        // Noms courts et stables dans les colonnes *_type (jetons, journal d'audit)
+        Relation::enforceMorphMap([
+            'player' => Player::class,
+            'admin_user' => AdminUser::class,
+        ]);
+
+        RateLimiter::for('player-creation', fn (Request $request) => Limit::perHour(config('duel.player_creation_per_hour'))->by($request->ip()));
     }
 }

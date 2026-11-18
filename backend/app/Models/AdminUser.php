@@ -1,0 +1,41 @@
+<?php
+
+namespace App\Models;
+
+use App\Enums\AdminRole;
+use App\Enums\AdminStatus;
+use Database\Factories\AdminUserFactory;
+use Filament\Auth\MultiFactor\App\Concerns\InteractsWithAppAuthentication;
+use Filament\Auth\MultiFactor\App\Concerns\InteractsWithAppAuthenticationRecovery;
+use Filament\Auth\MultiFactor\App\Contracts\HasAppAuthentication;
+use Filament\Auth\MultiFactor\App\Contracts\HasAppAuthenticationRecovery;
+use Filament\Models\Contracts\FilamentUser;
+use Filament\Panel;
+use Illuminate\Database\Eloquent\Factories\HasFactory;
+use Illuminate\Foundation\Auth\User as Authenticatable;
+
+/** Membre de l'équipe : se connecte au panneau /admin, jamais à l'API du jeu. */
+class AdminUser extends Authenticatable implements FilamentUser, HasAppAuthentication, HasAppAuthenticationRecovery
+{
+    /** @use HasFactory<AdminUserFactory> */
+    use HasFactory, InteractsWithAppAuthentication, InteractsWithAppAuthenticationRecovery;
+
+    protected $fillable = ['name', 'email', 'password', 'role', 'status'];
+
+    protected $hidden = ['password', 'remember_token'];
+
+    protected function casts(): array
+    {
+        return [
+            'password' => 'hashed',
+            'role' => AdminRole::class,
+            'status' => AdminStatus::class,
+        ];
+    }
+
+    // Vérifié par Filament à chaque requête : un compte invité ou suspendu est refusé, même session ouverte.
+    public function canAccessPanel(Panel $panel): bool
+    {
+        return $this->status === AdminStatus::Active;
+    }
+}

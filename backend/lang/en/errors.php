@@ -1,0 +1,13 @@
+<?php
+
+return [
+    'unauthenticated' => 'Sign-in required.',
+    'forbidden' => 'This action is not allowed.',
+    'not_found' => 'Resource not found.',
+    'method_not_allowed' => 'This method is not accepted here.',
+    'conflict' => 'This action was already done or is no longer possible.',
+    'validation_failed' => 'The data sent is invalid.',
+    'rate_limited' => 'Too many requests. Try again in a moment.',
+    'http_error' => 'The request could not be processed.',
+    'server_error' => 'Server error. Try again in a moment.',
+];

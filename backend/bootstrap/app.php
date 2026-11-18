@@ -1,8 +1,10 @@
 <?php
 
+use App\Exceptions\ApiExceptionRenderer;
 use Illuminate\Foundation\Application;
 use Illuminate\Foundation\Configuration\Exceptions;
 use Illuminate\Foundation\Configuration\Middleware;
+use Illuminate\Http\Request;
 
 return Application::configure(basePath: dirname(__DIR__))
     ->withRouting(
@@ -13,8 +15,13 @@ return Application::configure(basePath: dirname(__DIR__))
         health: '/up',
     )
     ->withMiddleware(function (Middleware $middleware) {
-        //
+        // Sans jeton, l'API répond 401 en JSON, même si le client n'envoie pas Accept: application/json.
+        // Par défaut Laravel chercherait une route « login », qui n'existe pas ici.
+        $middleware->redirectGuestsTo(fn (Request $request) => $request->is('api/*') ? null : '/admin/login');
     })
     ->withExceptions(function (Exceptions $exceptions) {
-        //
+        // L'API ne répond qu'en JSON, au format d'erreur du projet.
+        $exceptions->render(fn (Throwable $e, Request $request) => $request->is('api/*')
+            ? ApiExceptionRenderer::render($e)
+            : null);
     })->create();

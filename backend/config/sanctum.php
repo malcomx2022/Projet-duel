@@ -37,7 +37,7 @@ return [
     |
     */
 
-    'guard' => ['web'],
+    'guard' => [], // jetons seulement : la session de l'équipe n'ouvre jamais l'API du jeu
 
     /*
     |--------------------------------------------------------------------------
