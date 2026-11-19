@@ -2,9 +2,10 @@
 
 namespace App\Console\Commands;
 
+use App\Enums\AdminRole;
+use App\Enums\AdminStatus;
+use App\Models\AdminUser;
 use Illuminate\Console\Command;
-use Illuminate\Support\Facades\DB;
-use Illuminate\Support\Facades\Hash;
 use Illuminate\Support\Facades\Validator;
 
 class CreateAdminUser extends Command
@@ -37,26 +38,14 @@ class CreateAdminUser extends Command
             return self::FAILURE;
         }
 
-        DB::transaction(function () use ($email, $password) {
-            $id = DB::table('admin_users')->insertGetId([
-                'name' => $this->option('name'),
-                'email' => $email,
-                'password' => Hash::make($password),
-                'role' => 'admin',
-                'status' => 'active',
-                'created_at' => now(),
-                'updated_at' => now(),
-            ]);
-
-            // Écriture directe : le service Audit arrive au groupe D.
-            DB::table('audit_logs')->insert([
-                'actor_type' => 'console',
-                'action' => 'admin_user.created',
-                'subject_type' => 'admin_user',
-                'subject_id' => (string) $id,
-                'after' => json_encode(['email' => $email, 'role' => 'admin', 'status' => 'active']),
-            ]);
-        });
+        // Le modèle hache le mot de passe et écrit lui-même au journal d'audit (trait Auditable).
+        AdminUser::create([
+            'name' => $this->option('name'),
+            'email' => $email,
+            'password' => $password,
+            'role' => AdminRole::Admin,
+            'status' => AdminStatus::Active,
+        ]);
 
         $this->info("Compte créé : {$email}. La double authentification s'active à la première connexion.");
 

@@ -4,6 +4,7 @@ namespace App\Models;
 
 use App\Enums\AdminRole;
 use App\Enums\AdminStatus;
+use App\Models\Concerns\Auditable;
 use Database\Factories\AdminUserFactory;
 use Filament\Auth\MultiFactor\App\Concerns\InteractsWithAppAuthentication;
 use Filament\Auth\MultiFactor\App\Concerns\InteractsWithAppAuthenticationRecovery;
@@ -18,7 +19,7 @@ use Illuminate\Foundation\Auth\User as Authenticatable;
 class AdminUser extends Authenticatable implements FilamentUser, HasAppAuthentication, HasAppAuthenticationRecovery
 {
     /** @use HasFactory<AdminUserFactory> */
-    use HasFactory, InteractsWithAppAuthentication, InteractsWithAppAuthenticationRecovery;
+    use Auditable, HasFactory, InteractsWithAppAuthentication, InteractsWithAppAuthenticationRecovery;
 
     protected $fillable = ['name', 'email', 'password', 'role', 'status'];
 
@@ -31,6 +32,11 @@ class AdminUser extends Authenticatable implements FilamentUser, HasAppAuthentic
             'role' => AdminRole::class,
             'status' => AdminStatus::class,
         ];
+    }
+
+    public function auditIdentity(): array
+    {
+        return ['email' => $this->email];
     }
 
     // Vérifié par Filament à chaque requête : un compte invité ou suspendu est refusé, même session ouverte.
