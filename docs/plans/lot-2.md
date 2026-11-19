@@ -271,6 +271,28 @@ Chaque tâche se termine par un test qui passe. Les valeurs attendues des tests 
 - Le défi du jour ne compte ni comme duel en cours, ni dans la limite de duels par heure.
 - Le défi du jour crédite la ville du joueur, comme un duel.
 
+### Groupe F, terminé le 19 novembre 2026
+
+| Tâche | État | Preuve |
+| --- | --- | --- |
+| F1 | [x] | `LeaderboardTest` : Bénin et diaspora séparés ; ordre ; saison active seulement ; ville du joueur signalée ; points visibles dès la fin d'un duel |
+| F2 | [x] | Ordre par niveau ; rang du joueur ; curseur sur deux pages ; comptes de l'équipe et joueurs suspendus absents |
+| F3 | [x] | Commande `leaderboards:rebuild` : après une modification directe de la base, les classements se recalculent |
+| F4 | [x] | `CardTest` : carte au vainqueur, en direct et en différé ; rien pour une défaite, une égalité, une partie seul ou le défi du jour ; pas de doublon ; exclusives exclues |
+| F5 | [x] | Douze cartes, état possédée ou non, nom dans la langue du joueur |
+| F6 | [x] | `QuestionReportTest` : question jouée seulement ; pas de doublon ; troisième signalement ouvert, statut « À valider » et ligne au journal |
+| F7 | [x] | `ProfileUpdateTest` : ville et pays, langue ; rien d'autre ne se modifie |
+| A6 | [x] | L'exclusion des comptes de l'équipe des classements, laissée en attente au groupe A, est testée ici |
+
+À savoir :
+
+- « Redis en lecture, PostgreSQL comme source » passe par le cache de l'application, qui est Redis en production. Il n'y a pas de classement tenu à part dans Redis : rien ne peut dériver de la base. Le classement des villes est vidé du cache à chaque duel fini ; une page du classement des joueurs vit trente secondes ; le rang du joueur connecté est toujours calculé à neuf.
+- Le classement des villes tient en une page : `next_cursor` y est toujours nul. Le curseur ne sert qu'au classement des joueurs.
+- Le classement des joueurs liste tous les joueurs actifs, y compris ceux qui n'ont jamais joué (niveau 1200).
+- Changer de ville n'est pas limité en fréquence : un joueur peut rejoindre la ville en tête. Ses points passés restent à l'ancienne ville.
+- Une migration de plus : un index sur `players.elo`.
+- La suite de tests dure maintenant quatre minutes sur le poste.
+
 ## Contrats d'API du lot
 
 Jeton Sanctum du joueur sur tous. Erreurs communes : `401 unauthenticated`, `403 forbidden` (joueur suspendu), `503 maintenance`.

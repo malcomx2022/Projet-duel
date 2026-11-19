@@ -392,13 +392,14 @@ it('donne au vainqueur et au vaincu de quoi afficher l\'écran de résultat', fu
     $forB = showDuel($b, $duel->id)->assertOk()->json('data.duel');
 
     expect($forA)->toMatchArray([
-        'state' => 'finished', 'outcome' => 'win', 'card' => null,
+        'state' => 'finished', 'outcome' => 'win',
         'challenge_url' => "http://localhost:5173/#/defi/{$duel->id}-a",
         'me' => ['score' => 1001, 'elo' => 1216, 'elo_delta' => 16, 'city' => 'Ouidah', 'city_points' => 100, 'answers' => array_fill(0, 7, true)],
         'opponent' => ['nickname' => $b->nickname, 'city' => 'Ouidah', 'score' => 0],
     ])
+        ->and($forA['card'])->toHaveKeys(['code', 'icon', 'name']) // le vainqueur gagne une carte
         ->and($forB)->toMatchArray([
-            'state' => 'finished', 'outcome' => 'lose',
+            'state' => 'finished', 'outcome' => 'lose', 'card' => null,
             'challenge_url' => "http://localhost:5173/#/defi/{$duel->id}-b",
             'me' => ['score' => 0, 'elo' => 1184, 'elo_delta' => -16, 'city' => 'Ouidah', 'city_points' => 0, 'answers' => array_fill(0, 7, false)],
             'opponent' => ['nickname' => $a->nickname, 'city' => 'Ouidah', 'score' => 1001],

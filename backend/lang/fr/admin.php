@@ -43,6 +43,7 @@ return [
             ],
             'question' => [
                 'imported' => 'Questions importées',
+                'suspended' => 'Question remise à valider après signalements',
             ],
             'player' => [
                 'staff_changed' => "Compte de l'équipe marqué ou démarqué",

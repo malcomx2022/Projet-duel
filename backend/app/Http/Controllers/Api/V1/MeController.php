@@ -3,7 +3,9 @@
 namespace App\Http\Controllers\Api\V1;
 
 use App\Http\Controllers\Controller;
+use App\Http\Requests\UpdateMeRequest;
 use App\Http\Resources\PlayerResource;
+use App\Models\Player;
 use App\Models\Season;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
@@ -11,10 +13,31 @@ use Illuminate\Support\Facades\DB;
 
 class MeController extends Controller
 {
-    public function __invoke(Request $request): JsonResponse
+    public function show(Request $request): JsonResponse
+    {
+        return $this->respond($request->user());
+    }
+
+    /**
+     * Le joueur change de ville ou de langue. Le pays suit la ville. Les points déjà donnés restent
+     * à l'ancienne ville ; les suivants iront à la nouvelle.
+     */
+    public function update(UpdateMeRequest $request): JsonResponse
     {
         $player = $request->user();
+        $data = $request->validated();
 
+        if (isset($data['city'])) {
+            $data['country'] = config('duel.cities')[$data['city']]['country'];
+        }
+
+        $player->update($data);
+
+        return $this->respond($player);
+    }
+
+    private function respond(Player $player): JsonResponse
+    {
         return response()->json([
             'data' => [
                 'player' => new PlayerResource($player),

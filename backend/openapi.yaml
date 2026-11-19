@@ -102,6 +102,180 @@ paths:
             application/json:
               schema: { $ref: '#/components/schemas/Error' }
         '503': { $ref: '#/components/responses/Error' }
+    patch:
+      summary: Changer de ville ou de langue
+      description: >
+        Le pays suit la ville. Les points déjà donnés restent à l'ancienne ville. Aucun autre champ
+        du profil ne se modifie par ici.
+      operationId: updateMe
+      security:
+        - bearer: []
+      parameters:
+        - $ref: '#/components/parameters/AcceptLanguage'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                city: { $ref: '#/components/schemas/City' }
+                locale: { $ref: '#/components/schemas/Locale' }
+      responses:
+        '200':
+          description: Le profil mis à jour, au format de GET /me.
+        '401': { $ref: '#/components/responses/Error' }
+        '403': { $ref: '#/components/responses/Error' }
+        '422': { $ref: '#/components/responses/Error' }
+        '503': { $ref: '#/components/responses/Error' }
+  /cards:
+    get:
+      summary: Carnet de cartes
+      description: Les douze cartes du jeu. Une victoire en donne une ; les cartes exclusives ne se gagnent qu'en parcours.
+      operationId: getCards
+      security:
+        - bearer: []
+      parameters:
+        - $ref: '#/components/parameters/AcceptLanguage'
+      responses:
+        '200':
+          description: Toutes les cartes.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [data]
+                properties:
+                  data:
+                    type: array
+                    items: { $ref: '#/components/schemas/Card' }
+        '401': { $ref: '#/components/responses/Error' }
+        '403': { $ref: '#/components/responses/Error' }
+        '503': { $ref: '#/components/responses/Error' }
+  /leaderboards/cities:
+    get:
+      summary: Classement des villes
+      description: >
+        Villes d'une ligue pour la saison active. Chaque duel crédite la ville du joueur de son score divisé
+        par 10. Une ville sans point figure à zéro. Hors saison active, tous les points sont à zéro.
+      operationId: getCityLeaderboard
+      security:
+        - bearer: []
+      parameters:
+        - name: kind
+          in: query
+          description: Ligue. Par défaut celle de la ville du joueur.
+          schema: { type: string, enum: [home, diaspora] }
+        - $ref: '#/components/parameters/Cursor'
+      responses:
+        '200':
+          description: Les villes classées.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [data, meta]
+                properties:
+                  data:
+                    type: array
+                    items:
+                      type: object
+                      required: [rank, city, country, points, mine]
+                      properties:
+                        rank: { type: integer }
+                        city: { type: string }
+                        country: { type: string }
+                        points: { type: integer }
+                        mine: { type: boolean, description: Vrai pour la ville du joueur }
+                  meta: { $ref: '#/components/schemas/LeaderboardMeta' }
+        '401': { $ref: '#/components/responses/Error' }
+        '403': { $ref: '#/components/responses/Error' }
+        '422': { $ref: '#/components/responses/Error' }
+        '503': { $ref: '#/components/responses/Error' }
+  /leaderboards/players:
+    get:
+      summary: Classement des joueurs
+      description: >
+        Joueurs par niveau décroissant, vingt par page. Les comptes de l'équipe et les joueurs suspendus
+        n'y figurent pas. Les pages peuvent avoir trente secondes de retard ; le rang du joueur connecté
+        (meta.me) est toujours à jour.
+      operationId: getPlayerLeaderboard
+      security:
+        - bearer: []
+      parameters:
+        - $ref: '#/components/parameters/Cursor'
+      responses:
+        '200':
+          description: Une page du classement.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [data, meta]
+                properties:
+                  data:
+                    type: array
+                    items:
+                      type: object
+                      required: [rank, nickname, city, elo, me]
+                      properties:
+                        rank: { type: integer }
+                        nickname: { type: string }
+                        city: { type: string }
+                        elo: { type: integer }
+                        me: { type: boolean }
+                  meta: { $ref: '#/components/schemas/LeaderboardMeta' }
+        '401': { $ref: '#/components/responses/Error' }
+        '403': { $ref: '#/components/responses/Error' }
+        '422': { $ref: '#/components/responses/Error' }
+        '503': { $ref: '#/components/responses/Error' }
+  /question-reports:
+    post:
+      summary: Signaler une question
+      description: >
+        Réservé au joueur qui a répondu à la question. Au troisième signalement ouvert, la question
+        repasse « À valider » et sort du tirage.
+      operationId: reportQuestion
+      security:
+        - bearer: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [question_id, reason]
+              properties:
+                question_id: { type: integer }
+                reason: { type: string, minLength: 5, maxLength: 200 }
+      responses:
+        '201':
+          description: Signalement enregistré.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [data]
+                properties:
+                  data:
+                    type: object
+                    required: [question_id, status]
+                    properties:
+                      question_id: { type: integer }
+                      status: { type: string, enum: [open] }
+        '401': { $ref: '#/components/responses/Error' }
+        '403':
+          description: Le joueur n'a jamais répondu à cette question, ou il est suspendu.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Error' }
+        '409':
+          description: Question déjà signalée par ce joueur.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Error' }
+        '422': { $ref: '#/components/responses/Error' }
+        '503': { $ref: '#/components/responses/Error' }
   /daily-challenge:
     get:
       summary: Défi du jour
@@ -287,6 +461,11 @@ components:
       in: path
       required: true
       schema: { type: string, description: ULID du duel, minLength: 26, maxLength: 26 }
+    Cursor:
+      name: cursor
+      in: query
+      description: Valeur de meta.next_cursor de la page précédente.
+      schema: { type: string, maxLength: 200 }
     AcceptLanguage:
       name: Accept-Language
       in: header
@@ -324,6 +503,32 @@ components:
         name: { type: string, examples: [Vodun] }
         starts_on: { type: string, format: date }
         ends_on: { type: string, format: date }
+    Card:
+      type: object
+      required: [code, icon, name, exclusive, owned, earned_at]
+      properties:
+        code: { type: string, examples: [cauri] }
+        icon: { type: string, description: Identifiant de design/icones.svg sans le préfixe i- }
+        name: { type: string }
+        exclusive: { type: boolean, description: Vrai pour une carte qui ne se gagne qu'en parcours }
+        owned: { type: boolean }
+        earned_at: { type: [string, 'null'], format: date-time }
+    LeaderboardMeta:
+      type: object
+      required: [season, next_cursor]
+      properties:
+        season:
+          type: [object, 'null']
+          description: Nul hors saison active.
+          properties:
+            name: { type: string }
+        me:
+          type: [object, 'null']
+          description: 'Classement des joueurs seulement : rang et niveau du joueur connecté. Nul pour un compte de l''équipe.'
+          properties:
+            rank: { type: integer }
+            elo: { type: integer }
+        next_cursor: { type: [string, 'null'] }
     DailyChallenge:
       type: object
       required: [date, questions_count, played, duel_id, streak_days, joker_available, me, leaderboard]
@@ -397,7 +602,12 @@ components:
             score: { type: integer }
         card:
           type: [object, 'null']
-          description: Carte gagnée dans ce duel.
+          description: Carte gagnée dans ce duel par le joueur connecté.
+          required: [code, icon, name]
+          properties:
+            code: { type: string }
+            icon: { type: string }
+            name: { type: string }
         challenge_url:
           type: [string, 'null']
           description: Lien à partager pour défier un ami sur cette partie.

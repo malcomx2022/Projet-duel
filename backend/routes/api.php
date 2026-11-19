@@ -1,11 +1,14 @@
 <?php
 
+use App\Http\Controllers\Api\V1\CardController;
 use App\Http\Controllers\Api\V1\DailyChallengeController;
 use App\Http\Controllers\Api\V1\DuelController;
 use App\Http\Controllers\Api\V1\DuelPlayController;
 use App\Http\Controllers\Api\V1\HealthController;
+use App\Http\Controllers\Api\V1\LeaderboardController;
 use App\Http\Controllers\Api\V1\MeController;
 use App\Http\Controllers\Api\V1\PlayerController;
+use App\Http\Controllers\Api\V1\QuestionReportController;
 use App\Http\Middleware\EnsurePlayerActive;
 use Illuminate\Support\Facades\Route;
 
@@ -15,7 +18,12 @@ Route::prefix('v1')->group(function () {
 
     // Le jeu : jeton d'un joueur non suspendu.
     Route::middleware(['auth:sanctum', EnsurePlayerActive::class])->group(function () {
-        Route::get('/me', MeController::class);
+        Route::get('/me', [MeController::class, 'show']);
+        Route::patch('/me', [MeController::class, 'update']);
+        Route::get('/cards', CardController::class);
+        Route::get('/leaderboards/cities', [LeaderboardController::class, 'cities']);
+        Route::get('/leaderboards/players', [LeaderboardController::class, 'players']);
+        Route::post('/question-reports', QuestionReportController::class);
         Route::get('/daily-challenge', DailyChallengeController::class);
         Route::post('/duels', [DuelController::class, 'store']);
         Route::get('/duels/{duel}', [DuelController::class, 'show']);

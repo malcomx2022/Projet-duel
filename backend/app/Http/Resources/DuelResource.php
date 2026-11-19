@@ -4,6 +4,7 @@ namespace App\Http\Resources;
 
 use App\Models\Duel;
 use App\Models\Player;
+use App\Services\Cards;
 use App\Services\DuelEngine;
 use App\Services\Settings;
 use Illuminate\Http\Request;
@@ -58,7 +59,7 @@ class DuelResource extends JsonResource
                     ? $duel->{"score_{$other}"}
                     : app(DuelEngine::class)->opponentScore($duel, $side, $answers->count()),
             ],
-            'card' => null, // carte gagnée : groupe F
+            'card' => $finished ? app(Cards::class)->wonIn($duel, $me) : null,
             'challenge_url' => $finished && $duel->mode !== 'daily'
                 ? rtrim(config('duel.frontend_url'), '/')."/#/defi/{$duel->id}-{$side}"
                 : null,

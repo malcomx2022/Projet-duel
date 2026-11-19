@@ -5,6 +5,7 @@ namespace App\Providers;
 use App\Models\AdminUser;
 use App\Models\AuditLog;
 use App\Models\Player;
+use App\Models\Question;
 use App\Models\Setting;
 use Illuminate\Cache\RateLimiting\Limit;
 use Illuminate\Database\Eloquent\Relations\Relation;
@@ -27,6 +28,7 @@ class AppServiceProvider extends ServiceProvider
             'admin_user' => AdminUser::class,
             'setting' => Setting::class,
             'audit_log' => AuditLog::class,
+            'question' => Question::class,
         ]);
 
         RateLimiter::for('player-creation', fn (Request $request) => Limit::perHour(config('duel.player_creation_per_hour'))->by($request->ip()));

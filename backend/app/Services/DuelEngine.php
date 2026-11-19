@@ -25,7 +25,12 @@ use Symfony\Component\HttpKernel\Exception\ServiceUnavailableHttpException;
  */
 class DuelEngine
 {
-    public function __construct(private Settings $settings, private QuestionDraw $draw) {}
+    public function __construct(
+        private Settings $settings,
+        private QuestionDraw $draw,
+        private Cards $cards,
+        private Leaderboards $leaderboards,
+    ) {}
 
     /**
      * Question courante du joueur. Rappeler la méthode renvoie la même question : le temps continue de courir.
@@ -293,6 +298,13 @@ class DuelEngine
             $duel->city_points_b = $this->creditCity($duel, $playerB, $duel->score_b);
         }
 
+        // Une victoire donne une carte au vainqueur, s'il était là pour jouer.
+        if ($resultA === 1.0) {
+            $this->cards->award($duel, $playerA);
+        } elseif ($resultA === 0.0 && $duel->mode === 'live') {
+            $this->cards->award($duel, $playerB);
+        }
+
         // Seul le défi du jour fait avancer la série, au jour du défi (pas à l'heure où il se termine).
         if ($duel->dailyChallenge !== null) {
             $day = $duel->dailyChallenge->played_on->toDateString();
@@ -345,6 +357,7 @@ class DuelEngine
             ['season_id', 'city'],
             ['points' => DB::raw('city_scores.points + excluded.points'), 'updated_at'],
         );
+        $this->leaderboards->forgetCities($duel->season_id);
 
         return $points;
     }
