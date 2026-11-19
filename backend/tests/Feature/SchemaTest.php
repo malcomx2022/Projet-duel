@@ -135,6 +135,7 @@ it('interdit de modifier ou de supprimer le journal d\'audit', function (Closure
 })->with([
     'modification' => [fn () => DB::table('audit_logs')->update(['action' => 'falsifié'])],
     'suppression' => [fn () => DB::table('audit_logs')->delete()],
+    'vidage' => [fn () => DB::statement('TRUNCATE audit_logs')],
 ]);
 
 it('charge les données de départ sans doublon', function () {

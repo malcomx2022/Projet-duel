@@ -57,7 +57,11 @@ class AdminUserResource extends Resource
                 Select::make('role')
                     ->label(__('admin.team.role'))
                     ->options(AdminRole::class)
-                    ->required(),
+                    ->required()
+                    // Personne ne change son propre rôle : le dernier admin fermerait sinon Équipe, Journal
+                    // et Réglages à tout le monde. Un champ désactivé n'est pas enregistré, même forcé.
+                    ->disabled(fn (?AdminUser $record): bool => $record?->is(auth('admin')->user()) ?? false)
+                    ->helperText(fn (?AdminUser $record): ?string => $record?->is(auth('admin')->user()) ? __('admin.team.own_role') : null),
                 TextInput::make('email')
                     ->label(__('admin.team.email_field'))
                     ->email()
@@ -93,7 +97,9 @@ class AdminUserResource extends Resource
             ->recordActions([
                 EditAction::make(),
                 Action::make('activate')
-                    ->label(__('admin.team.activate'))
+                    ->label(fn (AdminUser $record): string => $record->status === AdminStatus::Suspended
+                        ? __('admin.team.reactivate')
+                        : __('admin.team.activate'))
                     ->color('success')
                     ->visible(fn (AdminUser $record): bool => auth('admin')->user()->can('activate', $record))
                     ->requiresConfirmation()

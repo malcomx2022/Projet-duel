@@ -8,6 +8,7 @@ use App\Models\Player;
 use Filament\Actions\Testing\TestAction;
 use Filament\Auth\Pages\Login;
 use Filament\Facades\Filament;
+use Illuminate\Support\Arr;
 use Illuminate\Support\Facades\Hash;
 use Livewire\Livewire;
 
@@ -84,14 +85,25 @@ it('renvoie un compte sans second facteur vers l\'activation', function () {
         ->assertRedirect(Filament::getSetUpRequiredMultiFactorAuthenticationUrl());
 });
 
-it('demande le second facteur après le mot de passe', function () {
+it('n\'ouvre la session qu\'avec le bon code du second facteur', function () {
     $admin = member();
+    $provider = Arr::first(Filament::getPanel('admin')->getMultiFactorAuthenticationProviders());
+    $code = "data.multiFactor.{$provider->getId()}.code";
 
-    Livewire::test(Login::class)
+    $login = Livewire::test(Login::class)
         ->fillForm(['email' => $admin->email, 'password' => 'mot-de-passe-de-test'])
-        ->call('authenticate');
+        ->call('authenticate')
+        ->assertHasNoFormErrors(); // le mot de passe est bon…
+    $this->assertGuest('admin'); // …mais seul, il ne suffit pas
 
-    $this->assertGuest('admin'); // le mot de passe seul ne suffit pas
+    $valid = $provider->getCurrentCode($admin);
+    $wrong = $valid === '000000' ? '111111' : '000000';
+
+    $login->set($code, $wrong)->call('authenticate');
+    $this->assertGuest('admin');
+
+    $login->set($code, $valid)->call('authenticate');
+    $this->assertAuthenticatedAs($admin, 'admin');
 });
 
 // --- C7 : Équipe et rôles ---

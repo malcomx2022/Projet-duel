@@ -2,6 +2,5 @@
 
 use Illuminate\Support\Facades\Route;
 
-Route::get('/', function () {
-    return view('welcome');
-});
+// Le backend ne sert que l'API et l'administration : la racine mène au panneau.
+Route::redirect('/', '/admin');

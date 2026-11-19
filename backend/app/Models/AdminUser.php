@@ -39,6 +39,12 @@ class AdminUser extends Authenticatable implements FilamentUser, HasAppAuthentic
         return ['email' => $this->email];
     }
 
+    // Le jeton « se souvenir de moi » change à chaque connexion et déconnexion : ce n'est pas une action d'administration.
+    public function auditIgnored(): array
+    {
+        return ['created_at', 'updated_at', 'remember_token'];
+    }
+
     // Vérifié par Filament à chaque requête : un compte invité ou suspendu est refusé, même session ouverte.
     public function canAccessPanel(Panel $panel): bool
     {

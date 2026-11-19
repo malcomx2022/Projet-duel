@@ -91,6 +91,8 @@ return [
         'email_field' => 'Adresse électronique',
         'status' => 'Statut',
         'activate' => 'Activer',
+        'reactivate' => 'Réactiver',
+        'own_role' => 'Vous ne pouvez pas changer votre propre rôle.',
         'suspend' => 'Suspendre',
         'suspend_confirm' => 'Ce membre sera déconnecté et ne pourra plus entrer.',
         'activated' => 'Compte activé',
