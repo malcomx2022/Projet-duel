@@ -7,6 +7,7 @@ use App\Http\Requests\UpdateMeRequest;
 use App\Http\Resources\PlayerResource;
 use App\Models\Player;
 use App\Models\Season;
+use App\Services\Settings;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
@@ -44,6 +45,8 @@ class MeController extends Controller
                 'cards_count' => DB::table('player_cards')->where('player_id', $player->id)->count(),
                 // setVisible passe par la sérialisation du modèle : les dates sortent en AAAA-MM-JJ
                 'season' => Season::current()?->setVisible(['name', 'starts_on', 'ends_on']),
+                // Seules les fonctionnalités actives : une fonctionnalité coupée dans les réglages disparaît du jeu.
+                'features' => array_keys(array_filter((array) app(Settings::class)->get('features', []))),
             ],
         ]);
     }

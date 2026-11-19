@@ -380,6 +380,59 @@ Non vérifié, à savoir :
 - Un sponsor porte une saison (`sponsors.season_id`) et une saison porte un sponsor principal (`seasons.sponsor_id`) : les deux liens sont indépendants, rien ne les accorde.
 - Rien n'a été regardé dans un navigateur.
 
+Suite complète relancée après les groupes F et G : 623 tests verts, aucun échec. (Un passage précédent avait échoué parce que des fichiers du groupe G ont été écrits pendant qu'il tournait ; il a été refait sans toucher au code.)
+
+### Groupe H, Lots (19 novembre 2026, branche `lot-3/socle`)
+
+Fait :
+
+- H1 : liste aux colonnes de la démo (Lot, Saison, Offert par, Condition, Gagnant, Statut), formulaire, filtre par statut, « Marquer remis ». Un lot naît au statut « À attribuer » ; sans sponsor, il est « offert par Duel Bénin », comme dans la démo.
+- H2 : « Attribuer au 1er » (`Rewards::assignToFirst`). Le lot va au joueur actif le mieux classé dont le téléphone est vérifié, qui n'est pas un compte de l'équipe et dont le numéro n'a encore gagné aucun lot de la saison. Aucun joueur éligible : l'action le dit et n'attribue rien.
+
+Droits : commercial et administrateur. Un lot attribué ne se modifie plus. Aucun lot ne se supprime.
+
+Testé : 20 tests dans `RewardAdminTest`, tous verts. Sont écartés, un par un : joueur sans téléphone, téléphone non vérifié, suspendu, compte de l'équipe, compte supprimé, second compte sur un numéro déjà gagnant. Pint passe.
+
+Décidé seul :
+
+- Saison close : le classement suivi est celui figé dans `season_standings`, puisque les niveaux ont été remis à 1200. Saison encore ouverte : le classement en cours, et la fenêtre de confirmation prévient qu'il peut encore changer.
+- « Un lot par numéro » se compare sur le numéro, pas sur le compte : deux comptes au même téléphone ne gagnent pas deux lots dans la saison.
+
+Écarts avec la démo : la saison et le sponsor se choisissent dans des listes au lieu de textes libres ; les deux actions demandent une confirmation.
+
+Non vérifié, à savoir :
+
+- Aucun joueur réel n'a de téléphone vérifié avant le lot 4 (constat 3) : jusque-là, « Attribuer au 1er » répondra « Aucun joueur actif au téléphone vérifié ».
+- La seule action d'attribution est « au 1er ». Les conditions de la démo comme « 2e au 5e », « Tournoi du samedi » ou « Défi du jour » ne sont qu'un texte : rien ne les applique. Attribuer quatre lots « 2e au 5e » demande aujourd'hui d'attribuer d'abord le lot du premier, puis de cliquer quatre fois.
+- Les numéros se comparent tels qu'ils sont enregistrés : deux écritures d'un même numéro (avec ou sans indicatif) passeraient pour deux numéros. À régler avec la vérification du téléphone, au lot 4.
+- Rien n'a été regardé dans un navigateur.
+
+Suite complète relancée après le groupe H : 643 tests verts, aucun échec.
+
+### Groupe I, Réglages et fonctionnalités (19 novembre 2026, branche `lot-3/socle`)
+
+Fait :
+
+- I1 : les treize réglages du moteur (`Settings::ENGINE_KEYS`) entrent dans la page Réglages, dans un bloc « Moteur du duel » placé après ceux de la démo. La répartition faciles, moyennes, difficiles doit faire le total des questions par duel ; le diviseur des points de ville ne peut pas valoir zéro.
+- I2 : une fonctionnalité coupée dans les réglages ferme ses points d'accès (`503`, code `endpoint_disabled`, middleware `feature:<nom>`) et disparaît de `GET /me`, qui renvoie désormais `features`, la liste des fonctionnalités actives. `openapi.yaml` est à jour, ainsi que le type et les réponses simulées de la PWA.
+
+Testé : 25 tests dans `FeaturesAndSettingsTest`, tous verts : enregistrer sans rien changer ne modifie aucun réglage et n'écrit rien au journal ; un test par interrupteur, dans les deux sens. `SettingsTest` et `ApiBaseTest` repassés. Côté PWA : `npm run build` réussi, 17 tests Playwright verts. Pint passe.
+
+Constat : les quatre fonctionnalités (parcours payants, achats, tournois, robot WhatsApp) n'ont aucun point d'accès dans le MVP ; ils arrivent aux lots 5 à 8. Le mécanisme est donc testé sur des routes d'essai posées par les tests. Les vraies routes s'y brancheront par `->middleware('feature:trails')`.
+
+Décidé seul :
+
+- Une fonctionnalité inconnue ou absente des réglages est fermée : rien ne s'ouvre par oubli.
+- En maintenance, le code reste `maintenance` : il passe avant `endpoint_disabled`.
+- La PWA reçoit `features` mais n'en fait rien encore : aucun écran du MVP n'en dépend.
+
+Écart avec la démo : un sixième bloc, « Moteur du duel », que la démo ne montre pas.
+
+Non vérifié, à savoir :
+
+- Le test de contrat (`ContractTest`) ne tourne que dans la suite complète : son résultat sur le nouveau champ `features` est celui de la suite complète ci-dessous.
+- Rien n'a été regardé dans un navigateur.
+
 ## Définition de terminé
 
 - `php artisan test`, Pint, `npm run build` et `npm run test:e2e` passent.

@@ -2,6 +2,7 @@
 
 use App\Exceptions\ApiExceptionRenderer;
 use App\Http\Middleware\CheckMaintenance;
+use App\Http\Middleware\EnsureFeatureEnabled;
 use App\Http\Middleware\EnsurePlayerActive;
 use App\Http\Middleware\SetApiLocale;
 use Illuminate\Foundation\Application;
@@ -27,6 +28,9 @@ return Application::configure(basePath: dirname(__DIR__))
         // Globaux, donc avant le routage : une route inconnue de l'API répond elle aussi
         // dans la langue du client, et 503 en maintenance.
         $middleware->append([SetApiLocale::class, CheckMaintenance::class]);
+
+        // « feature:trails » sur une route : 503 endpoint_disabled tant que la fonctionnalité est coupée dans les réglages.
+        $middleware->alias(['feature' => EnsureFeatureEnabled::class]);
 
         $middleware->redirectGuestsTo(fn (Request $request) => $request->is('api/*') ? null : '/admin/login');
     })

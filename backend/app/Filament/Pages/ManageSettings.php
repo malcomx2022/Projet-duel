@@ -4,6 +4,7 @@ namespace App\Filament\Pages;
 
 use App\Enums\AdminRole;
 use App\Services\Settings;
+use Closure;
 use Filament\Actions\Action;
 use Filament\Forms\Components\Checkbox;
 use Filament\Forms\Components\CheckboxList;
@@ -14,6 +15,7 @@ use Filament\Schemas\Components\Actions;
 use Filament\Schemas\Components\EmbeddedSchema;
 use Filament\Schemas\Components\Form;
 use Filament\Schemas\Components\Section;
+use Filament\Schemas\Components\Utilities\Get;
 use Filament\Schemas\Schema;
 use Illuminate\Support\Arr;
 
@@ -105,6 +107,33 @@ class ManageSettings extends Page
                 Section::make(__('admin.settings.sections.operations'))->schema([
                     $box('maintenance'),
                 ]),
+                // Les réglages du moteur (Settings::ENGINE_KEYS), que la démo ne montre pas.
+                Section::make(__('admin.settings.sections.engine'))
+                    ->description(__('admin.settings.help.engine'))
+                    ->columns(2)
+                    ->columnSpanFull()
+                    ->schema([
+                        $number('duel.search_seconds', 'seconds', 1),
+                        $number('duel.resume_seconds', 'seconds', 10),
+                        $number('duel.grace_ms', 'milliseconds'),
+                        $number('duel.per_hour', 'duels_per_hour', 1),
+                        $number('duel.elo_k', 'points', 1, 100),
+                        $number('duel.elo_window', 'points', 1),
+                        $number('duel.mix.0', 'questions'),
+                        $number('duel.mix.1', 'questions'),
+                        // Une répartition qui ne fait pas le compte serait ignorée par le tirage (QuestionDraw).
+                        $number('duel.mix.2', 'questions')->rules([fn (Get $get): Closure => function (string $attribute, mixed $value, Closure $fail) use ($get): void {
+                            if (array_sum(array_map('intval', (array) $get('duel.mix'))) !== (int) $get('duel.questions')) {
+                                $fail(__('admin.settings.help.mix_sum'));
+                            }
+                        }]),
+                        $number('duel.min_themes', 'themes', 1, count(config('duel.themes'))),
+                        $number('duel.event_share', 'percent', 0, 100),
+                        $number('duel.city_divisor', 'none', 1), // diviseur : jamais zéro
+                        $number('daily.questions', 'questions', 1, 20),
+                        $number('streak.jokers_per_week', 'per_week'),
+                        $number('reports.suspend_after', 'reports', 1),
+                    ]),
             ]);
     }
 
@@ -129,11 +158,12 @@ class ManageSettings extends Page
         $data = $this->form->getState();
         $settings = app(Settings::class);
 
-        foreach (Settings::KEYS as $key) {
+        foreach ([...Settings::KEYS, ...Settings::ENGINE_KEYS] as $key) {
             $value = data_get($data, $key);
 
             $settings->set($key, match (true) {
                 $key === 'locales' => array_values($value),
+                $key === 'duel.mix' => array_map('intval', array_values($value)),
                 $key === 'features' => array_map('boolval', $value),
                 $key === 'maintenance' => (bool) $value,
                 default => (int) $value,

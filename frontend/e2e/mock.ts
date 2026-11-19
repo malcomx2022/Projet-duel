@@ -34,6 +34,7 @@ export async function mockGame(page: Page, options: Partial<GameOptions> = {}): 
     player: { id: '01jd0000000000000000000000', nickname: 'Koffi_229', city: state.city, country: 'BJ', locale: 'fr', elo: 1200, streak_days: 3, phone_verified: false },
     cards_count: 2,
     season: { name: 'Vodun', starts_on: '2026-12-28', ends_on: '2027-01-17' },
+    features: [],
   })
 
   const duel = (searching = false) => {

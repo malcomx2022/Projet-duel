@@ -4,6 +4,7 @@ namespace App\Models;
 
 use App\Models\Concerns\Auditable;
 use Illuminate\Database\Eloquent\Model;
+use Illuminate\Database\Eloquent\Relations\BelongsTo;
 
 /** Lot offert par un sponsor pour une saison. Statuts : to_assign, assigned, delivered. */
 class Reward extends Model
@@ -11,6 +12,24 @@ class Reward extends Model
     use Auditable;
 
     protected $fillable = ['label', 'season_id', 'sponsor_id', 'condition', 'winner_id', 'status'];
+
+    /** @return BelongsTo<Season, $this> */
+    public function season(): BelongsTo
+    {
+        return $this->belongsTo(Season::class);
+    }
+
+    /** @return BelongsTo<Sponsor, $this> */
+    public function sponsor(): BelongsTo
+    {
+        return $this->belongsTo(Sponsor::class);
+    }
+
+    /** @return BelongsTo<Player, $this> */
+    public function winner(): BelongsTo
+    {
+        return $this->belongsTo(Player::class, 'winner_id');
+    }
 
     public function auditIdentity(): array
     {

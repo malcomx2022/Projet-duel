@@ -87,10 +87,16 @@ paths:
                 properties:
                   data:
                     type: object
-                    required: [player, cards_count, season]
+                    required: [player, cards_count, season, features]
                     properties:
                       player: { $ref: '#/components/schemas/Player' }
                       cards_count: { type: integer, minimum: 0 }
+                      features:
+                        type: array
+                        description: "Fonctionnalités actives. Une fonctionnalité coupée dans les réglages en est absente, et ses points d'accès répondent 503 endpoint_disabled."
+                        items:
+                          type: string
+                          enum: [trails, purchases, tournaments, whatsapp_bot]
                       season:
                         oneOf:
                           - { $ref: '#/components/schemas/Season' }
@@ -723,7 +729,7 @@ components:
           properties:
             code:
               type: string
-              enum: [unauthenticated, forbidden, not_found, method_not_allowed, conflict, validation_failed, rate_limited, maintenance, http_error, server_error]
+              enum: [unauthenticated, forbidden, not_found, method_not_allowed, conflict, validation_failed, rate_limited, maintenance, endpoint_disabled, http_error, server_error]
             message: { type: string }
             details:
               type: [object, 'null']

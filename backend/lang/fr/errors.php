@@ -9,6 +9,7 @@ return [
     'validation_failed' => 'Les données envoyées sont invalides.',
     'rate_limited' => 'Trop de demandes. Réessayez dans un moment.',
     'maintenance' => 'Le jeu est en maintenance. Revenez dans un moment.',
+    'endpoint_disabled' => "Cette fonctionnalité n'est pas disponible pour le moment.",
     'challenge_self' => 'Vous ne pouvez pas relever votre propre défi.',
     'http_error' => "La demande n'a pas pu être traitée.",
     'server_error' => 'Erreur du serveur. Réessayez dans un moment.',

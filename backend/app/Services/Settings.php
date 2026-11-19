@@ -17,8 +17,8 @@ class Settings
     ];
 
     /**
-     * Réglages du moteur de duel (lot 2), posés par le seeder. Ils ne sont pas encore dans la page Réglages,
-     * qui n'enregistre que KEYS : leur saisie arrive au lot 3.
+     * Réglages du moteur de duel (lot 2), posés par le seeder. La page Réglages les enregistre avec KEYS,
+     * dans un bloc à part que la démo ne montre pas.
      */
     public const ENGINE_KEYS = [
         'duel.search_seconds', 'duel.resume_seconds', 'duel.grace_ms', 'duel.elo_k', 'duel.elo_window',

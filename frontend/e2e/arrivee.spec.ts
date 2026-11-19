@@ -27,7 +27,7 @@ async function mockApi(page: Page): Promise<{ created: Record<string, unknown>[]
     const authorized = route.request().headers().authorization === 'Bearer jeton-de-test'
     await route.fulfill(
       authorized
-        ? { status: 200, json: { data: { player, cards_count: 0, season } } }
+        ? { status: 200, json: { data: { player, cards_count: 0, season, features: [] } } }
         : { status: 401, json: unauthenticated },
     )
   })
