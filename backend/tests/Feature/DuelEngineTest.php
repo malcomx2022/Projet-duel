@@ -64,7 +64,12 @@ function play(Duel $duel, Player $player, bool $correct = true, int $ms = 1000, 
 {
     $question = ask($duel, $player)->assertOk()->json('data');
     test()->travel($ms)->milliseconds();
-    $right = Question::find($question['question_id'])->correct_index;
+    // Les réponses sont mélangées à chaque question : on cherche où la bonne est affichée.
+    $right = array_search(
+        Question::find($question['question_id'])->correct_index,
+        app(DuelEngine::class)->answerOrder($duel, $question['position']),
+        true,
+    );
 
     return reply($duel, $player, $question['position'], $correct ? $right : ($right + 1) % 4, $extra);
 }
@@ -174,7 +179,7 @@ it('note une bonne réponse et ne livre la correction qu\'à ce moment', functio
 
     expect($response->json('data'))->toBe([
         'position' => 1, 'is_correct' => true, 'timed_out' => false,
-        'correct_index' => $question->correct_index,
+        'correct_index' => array_search($question->correct_index, app(DuelEngine::class)->answerOrder($duel, 1), true),
         'explanation' => $question->translations()->where('locale', 'fr')->value('explanation'),
         'points' => 131, 'elapsed_ms' => 3040, 'score' => 131, 'opponent_score' => 0, 'finished' => false,
     ])
@@ -187,7 +192,7 @@ it('ne donne aucun point à une mauvaise réponse, mais montre la bonne', functi
     $question = $duel->questions()->first();
 
     play($duel, $duel->playerA, correct: false)->assertOk()->assertJson(['data' => [
-        'is_correct' => false, 'timed_out' => false, 'points' => 0, 'score' => 0, 'correct_index' => $question->correct_index,
+        'is_correct' => false, 'timed_out' => false, 'points' => 0, 'score' => 0, 'correct_index' => array_search($question->correct_index, app(DuelEngine::class)->answerOrder($duel, 1), true),
     ]]);
 
     expect($question->refresh()->only(['plays_count', 'correct_count']))->toBe(['plays_count' => 1, 'correct_count' => 0]);

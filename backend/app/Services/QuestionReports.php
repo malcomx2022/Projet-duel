@@ -30,6 +30,8 @@ class QuestionReports
             ->where('duel_answers.player_id', $player->id)
             ->where('duel_questions.question_id', $questionId)
             ->whereNotNull('duel_answers.answered_at')
+            // Une question close d'office après un abandon n'a jamais été montrée : même heure d'envoi et de clôture.
+            ->whereColumn('duel_answers.served_at', '<', 'duel_answers.answered_at')
             ->exists();
 
         if (! $answered) {

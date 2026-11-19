@@ -33,6 +33,9 @@ return [
 
     // Créations de comptes par adresse IP et par heure. Large exprès : les opérateurs mobiles
     // font sortir beaucoup de joueurs par la même adresse.
+    // Signalements de questions par joueur et par jour.
+    'reports_per_day' => (int) env('DUEL_REPORTS_PER_DAY', 5),
+
     'player_creation_per_hour' => (int) env('DUEL_PLAYER_CREATION_PER_HOUR', 30),
 
 ];

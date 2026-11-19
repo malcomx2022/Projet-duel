@@ -335,6 +335,32 @@ Essai réel du 19 novembre : deux joueurs, de la PWA à la base, contre le vrai 
 - Le serveur de développement met environ quatre secondes par requête sur ce poste (PHP en ligne de commande, sans cache de code) : jouer en local est lent. Ce n'est pas le cas d'un serveur de production.
 - JavaScript de la première page : 190 Ko, 69 Ko compressé. La cible de 200 Ko se mesure à la tâche I1.
 
+### Relecture indépendante et corrections, 19 novembre 2026
+
+Relecture par un agent indépendant : un défaut bloquant, cinq majeurs, neuf mineurs. Corrigés sur `lot-2/review-fixes`, un test par défaut dans `ReviewFixesLot2Test` :
+
+| Défaut | Correction |
+| --- | --- |
+| Victoires à volonté par le lien de défi, avec un second compte qui perd exprès | Décision de Gislain : un défi relevé par lien ne rapporte ni niveau, ni carte, ni points de ville. Nouveau mode `challenge` |
+| Ordre des réponses figé (dans `saison-vodun.json`, 7 bonnes réponses sur 12 sont la première) | Réponses mélangées par le serveur à chaque question, d'après la graine du duel |
+| Banque vidable par signalements | Plafond de 5 signalements par joueur et par jour ; une question close d'office après un abandon n'est pas signalable |
+| Erreur 500 sur une position démesurée | Position bornée à la validation |
+| Duel direct tenu « en cours » par un joueur qui laisse filer chaque question | Durée maximale d'une partie ; pas de question décisive après un abandon |
+| Question décisive ajoutée au score | Elle départage sans s'ajouter au score |
+| Série qui recule quand un défi d'hier se clôt en retard | Ignoré |
+| Cache des villes vidé avant la validation de la transaction | Vidé après |
+| Lien de défi en majuscules | Accepté, pour le bon joueur |
+
+Non corrigé, à reprendre :
+
+- Rejouer des questions déjà vues par une chaîne de défis : sans objet depuis que le défi par lien ne rapporte plus rien ; le bloquer empêcherait un joueur assidu de relever le défi d'un ami.
+- Index manquants sur `duel_questions.question_id` et `duel_answers.player_id` ; relecture du cache des réglages à chaque lecture ; aucune limite de débit générale sur les routes du jeu : à traiter avec le test de charge (lot 4).
+- Cinq cas limites de `Duel.vue` (minuterie après démontage, question décisive après rechargement, losanges décalés après une réponse perdue, lien de défi ouvert pendant un duel, même composant pour `/duel` et `/defi`).
+- L'API simulée des tests Playwright ne rend jamais l'attente de l'adversaire, la question décisive ni la reprise en milieu de duel.
+- Une partie enregistrée peut resservir une question dont la date de validité est passée.
+- `PATCH /me` sans schéma de réponse dans `openapi.yaml` ; le test de contrat est au groupe I.
+- Aucun test de requêtes réellement simultanées.
+
 ## Contrats d'API du lot
 
 Jeton Sanctum du joueur sur tous. Erreurs communes : `401 unauthenticated`, `403 forbidden` (joueur suspendu), `503 maintenance`.

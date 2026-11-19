@@ -259,7 +259,7 @@ it('fait relever un défi : mêmes questions, contre la partie du joueur qui dé
 
     $duel = startDuel(gamer(), ['challenge' => "{$source->id}-a"])->assertCreated()->json('data.duel');
 
-    expect($duel)->toMatchArray(['mode' => 'async', 'state' => 'playing', 'questions_count' => 7])
+    expect($duel)->toMatchArray(['mode' => 'challenge', 'state' => 'playing', 'questions_count' => 7])
         ->and($duel['opponent']['nickname'])->toBe('Sena_Calavi')
         ->and(questionsOf($duel['id']))->toBe(questionsOf($source->id))
         ->and(Duel::find($duel['id'])->source_duel_id)->toBe($source->id);

@@ -31,6 +31,9 @@ class AppServiceProvider extends ServiceProvider
             'question' => Question::class,
         ]);
 
+        // Par joueur et par jour : sans plafond, quelques comptes feraient repasser toute la banque « À valider ».
+        RateLimiter::for('question-reports', fn (Request $request) => Limit::perDay(config('duel.reports_per_day'))->by($request->user()?->getKey() ?: $request->ip()));
+
         RateLimiter::for('player-creation', fn (Request $request) => Limit::perHour(config('duel.player_creation_per_hour'))->by($request->ip()));
     }
 }

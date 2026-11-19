@@ -619,7 +619,10 @@ components:
       properties:
         id: { type: string, minLength: 26, maxLength: 26 }
         side: { type: string, enum: [a, b], description: Côté du joueur connecté dans les événements du temps réel }
-        mode: { type: string, enum: [live, async, daily] }
+        mode:
+          type: string
+          enum: [live, async, daily, challenge]
+          description: 'challenge : défi relevé par lien. Il a un vainqueur, mais ne rapporte ni niveau, ni carte, ni points de ville.'
         state: { type: string, enum: [searching, playing, finished, cancelled] }
         outcome:
           type: [string, 'null']

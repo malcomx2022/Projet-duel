@@ -170,6 +170,8 @@ class Matchmaker
 
     private function challenge(Player $player, string $challenge): Duel
     {
+        // Les identifiants sont en minuscules ; un lien recopié en majuscules désigne le même défi.
+        $challenge = strtolower($challenge);
         [$sourceId, $side] = [substr($challenge, 0, 26), substr($challenge, -1)];
 
         $source = Duel::whereKey($sourceId)->where('state', 'finished')->where('mode', '!=', 'daily')->first();
@@ -195,7 +197,8 @@ class Matchmaker
         }
 
         $duel = new Duel([
-            'mode' => 'async', 'state' => 'searching', 'player_a_id' => $player->id, 'player_b_id' => $recordedId,
+            // Mode à part : un défi par lien ne rapporte ni niveau, ni carte, ni points de ville (voir DuelEngine).
+            'mode' => 'challenge', 'state' => 'searching', 'player_a_id' => $player->id, 'player_b_id' => $recordedId,
             'source_duel_id' => $source->id, 'seed' => $source->seed,
         ]);
         $this->begin($duel, questionIds: $this->questionIds($source->id));
@@ -234,7 +237,7 @@ class Matchmaker
         // Chaque duel terminé offre la partie du joueur A, et celle du joueur B s'il était présent (duel direct).
         $sides = DB::table('duels')
             ->select('id as duel_id', 'player_a_id as player_id', 'finished_at')
-            ->where('state', 'finished')->whereIn('mode', ['live', 'async'])->whereNull('deleted_at')
+            ->where('state', 'finished')->whereIn('mode', ['live', 'async', 'challenge'])->whereNull('deleted_at')
             ->unionAll(DB::table('duels')
                 ->select('id as duel_id', 'player_b_id as player_id', 'finished_at')
                 ->where('state', 'finished')->where('mode', 'live')->whereNull('deleted_at'));

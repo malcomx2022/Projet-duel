@@ -23,7 +23,7 @@ Route::prefix('v1')->group(function () {
         Route::get('/cards', CardController::class);
         Route::get('/leaderboards/cities', [LeaderboardController::class, 'cities']);
         Route::get('/leaderboards/players', [LeaderboardController::class, 'players']);
-        Route::post('/question-reports', QuestionReportController::class);
+        Route::post('/question-reports', QuestionReportController::class)->middleware('throttle:question-reports');
         Route::get('/daily-challenge', DailyChallengeController::class);
         Route::post('/duels', [DuelController::class, 'store']);
         Route::get('/duels/{duel}', [DuelController::class, 'show']);

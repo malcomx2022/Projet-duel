@@ -4,7 +4,8 @@ import { api } from './api'
 
 export interface DuelState {
   id: string
-  mode: 'live' | 'async' | 'daily'
+  // challenge : défi relevé par lien, sans niveau, carte ni points de ville en jeu
+  mode: 'live' | 'async' | 'daily' | 'challenge'
   state: 'searching' | 'playing' | 'finished' | 'cancelled'
   side: 'a' | 'b'
   outcome: 'win' | 'lose' | 'draw' | null

@@ -11,6 +11,8 @@ use App\Models\Question;
 use App\Models\QuestionTranslation;
 use Carbon\CarbonInterface;
 use Illuminate\Support\Facades\DB;
+use Random\Engine\Xoshiro256StarStar;
+use Random\Randomizer;
 use Symfony\Component\HttpKernel\Exception\ConflictHttpException;
 use Symfony\Component\HttpKernel\Exception\ServiceUnavailableHttpException;
 
@@ -73,7 +75,10 @@ class DuelEngine
                 'question_id' => $question->id,
                 'theme' => $question->theme,
                 'prompt' => $this->translation($question, $player)->prompt,
-                'answers' => $this->translation($question, $player)->answers,
+                'answers' => array_map(
+                    fn (int $original) => $this->translation($question, $player)->answers[$original],
+                    $this->answerOrder($duel, $row->position),
+                ),
                 'seconds' => intdiv($limit, 1000),
                 'remaining_ms' => max(0, $limit - $this->elapsedMs($row)),
             ];
@@ -112,8 +117,13 @@ class DuelEngine
 
             $question = $this->questionAt($duel, $position);
             $timedOut = $answerIndex === null || $elapsed > $limit + $this->settings->int('duel.grace_ms');
-            $correct = ! $timedOut && $answerIndex === $question->correct_index;
-            $points = Scoring::points(
+            // Le joueur désigne une réponse par sa place à l'écran ; on la ramène à son indice d'origine.
+            $order = $this->answerOrder($duel, $position);
+            $chosen = $timedOut ? null : $order[$answerIndex];
+            $correct = $chosen === $question->correct_index;
+            $decisive = (bool) $question->pivot->decisive;
+            // La question décisive départage, elle ne s'ajoute pas au score.
+            $points = $decisive ? 0 : Scoring::points(
                 $correct,
                 $elapsed,
                 $this->settings->int('duel.points'),
@@ -123,7 +133,7 @@ class DuelEngine
             );
 
             $row->update([
-                'answer_index' => $timedOut ? null : $answerIndex,
+                'answer_index' => $chosen,
                 'is_correct' => $correct,
                 'elapsed_ms' => $elapsed,
                 'points' => $points,
@@ -144,7 +154,7 @@ class DuelEngine
                 'position' => $position,
                 'is_correct' => $correct,
                 'timed_out' => $timedOut,
-                'correct_index' => $question->correct_index,
+                'correct_index' => array_search($question->correct_index, $order, true),
                 'explanation' => $this->translation($question, $player)->explanation,
                 'points' => $points,
                 'elapsed_ms' => $elapsed,
@@ -158,6 +168,19 @@ class DuelEngine
     }
 
     /**
+     * Ordre dans lequel les quatre réponses d'une question sont montrées dans ce duel. Il change d'un duel
+     * et d'une question à l'autre : « toujours la première réponse » ne gagne rien, même si le fichier de
+     * contenu range souvent la bonne en tête. Il se déduit de la graine, donc deux joueurs d'un même duel
+     * voient le même ordre.
+     *
+     * @return list<int> Indices d'origine des réponses, dans l'ordre affiché
+     */
+    public function answerOrder(Duel $duel, int $position): array
+    {
+        return (new Randomizer(new Xoshiro256StarStar($duel->seed ^ ($position * 0x9E3779B1))))->shuffleArray([0, 1, 2, 3]);
+    }
+
+    /**
      * Score de l'adversaire tel que le joueur peut le voir après $answered réponses. En différé, la partie
      * enregistrée « avance » avec lui. Nul sans adversaire (défi du jour, partie jouée seul).
      */
@@ -165,7 +188,7 @@ class DuelEngine
     {
         return match (true) {
             $duel->mode === 'live' => $duel->{'score_'.($side === 'a' ? 'b' : 'a')},
-            $duel->mode === 'async' && $duel->source_duel_id !== null => $this->recordedScore($duel, $answered),
+            $duel->source_duel_id !== null => $this->recordedScore($duel, $answered),
             default => null,
         };
     }
@@ -212,7 +235,19 @@ class DuelEngine
             $lastActivity = $last === null ? $duel->updated_at : ($last->answered_at ?? $deadline);
             $finished = $rows->count() === $total && ! $open;
 
-            if (! $finished && $now->greaterThan($lastActivity->copy()->addSeconds($this->settings->int('duel.resume_seconds')))) {
+            $resume = $this->settings->int('duel.resume_seconds');
+            $idle = $now->greaterThan($lastActivity->copy()->addSeconds($resume));
+            // Une partie a aussi une durée maximale : laisser filer chaque question en revenant juste avant
+            // le délai de reprise tiendrait l'adversaire en attente un quart d'heure.
+            $overtime = $rows->isNotEmpty() && $now->greaterThan($rows->first()->served_at->copy()
+                ->addMilliseconds($total * ($limit + $this->settings->int('duel.grace_ms')))
+                ->addSeconds($resume));
+
+            if (! $finished && ($idle || $overtime)) {
+                if ($open) {
+                    $this->timeOut($duel, $last, $deadline);
+                }
+
                 for ($position = ($last->position ?? 0) + 1; $position <= $total; $position++) {
                     $duel->answers()->create([
                         'player_id' => $playerId, 'position' => $position, 'served_at' => $now, 'answered_at' => $now,
@@ -244,7 +279,10 @@ class DuelEngine
         $decisive = $duel->questions()->wherePivot('decisive', true)->first();
 
         // Égalité en duel direct : une question décisive, une seule fois. Le duel reste en cours.
-        if ($duel->mode === 'live' && $decisive === null && $duel->score_a === $duel->score_b && $this->addDecisive($duel, $total)) {
+        // Sauf si un joueur a abandonné : ses questions closes d'office portent la même heure d'envoi et de clôture.
+        $abandoned = $duel->answers()->whereColumn('served_at', 'answered_at')->exists();
+
+        if ($duel->mode === 'live' && $decisive === null && ! $abandoned && $duel->score_a === $duel->score_b && $this->addDecisive($duel, $total)) {
             return;
         }
 
@@ -272,9 +310,13 @@ class DuelEngine
 
     private function finalize(Duel $duel, ?Question $decisive): void
     {
-        if ($duel->mode === 'async' && $duel->source_duel_id !== null) {
+        if ($duel->source_duel_id !== null) {
             $duel->score_b = $this->recordedScore($duel);
         }
+
+        // Un défi relevé par lien est un jeu entre amis : il a un vainqueur, mais ne rapporte ni niveau, ni carte,
+        // ni points de ville. Sinon un second compte, qui perd exprès, offrirait des victoires à volonté.
+        $ranked = $duel->mode !== 'challenge';
 
         // 1 : A gagne ; 0.5 : égalité ; 0 : B gagne ; nul : pas d'adversaire (défi du jour, partie jouée seul)
         $resultA = match (true) {
@@ -286,7 +328,7 @@ class DuelEngine
         $playerA = $duel->playerA;
         $playerB = $duel->playerB;
 
-        if ($resultA !== null) {
+        if ($resultA !== null && $ranked) {
             [$deltaA, $deltaB] = Scoring::elo($playerA->elo, $playerB->elo, $resultA, $this->settings->int('duel.elo_k'));
 
             $playerA->increment('elo', $deltaA);
@@ -299,21 +341,25 @@ class DuelEngine
             }
         }
 
-        $duel->city_points_a = $this->creditCity($duel, $playerA, $duel->score_a);
+        $duel->city_points_a = $ranked ? $this->creditCity($duel, $playerA, $duel->score_a) : 0;
         if ($duel->mode === 'live') {
             $duel->city_points_b = $this->creditCity($duel, $playerB, $duel->score_b);
         }
 
         // Une victoire donne une carte au vainqueur, s'il était là pour jouer.
-        if ($resultA === 1.0) {
+        if (! $ranked) {
+            // défi par lien : pas de carte
+        } elseif ($resultA === 1.0) {
             $this->cards->award($duel, $playerA);
         } elseif ($resultA === 0.0 && $duel->mode === 'live') {
             $this->cards->award($duel, $playerB);
         }
 
         // Seul le défi du jour fait avancer la série, au jour du défi (pas à l'heure où il se termine).
-        if ($duel->dailyChallenge !== null) {
-            $day = $duel->dailyChallenge->played_on->toDateString();
+        // Un défi d'un jour passé, clos en retard, ne fait pas reculer la série.
+        $day = $duel->dailyChallenge?->played_on->toDateString();
+
+        if ($day !== null && ($playerA->last_played_on === null || $playerA->last_played_on->toDateString() <= $day)) {
             [$streak, $jokerUsedOn] = Streak::after(...$playerA->streak(), day: $day, jokersPerWeek: $this->settings->int('streak.jokers_per_week'));
 
             $playerA->forceFill(['streak_days' => $streak, 'streak_joker_used_on' => $jokerUsedOn, 'last_played_on' => $day])->save();
@@ -377,7 +423,8 @@ class DuelEngine
             ['season_id', 'city'],
             ['points' => DB::raw('city_scores.points + excluded.points'), 'updated_at'],
         );
-        $this->leaderboards->forgetCities($duel->season_id);
+        // Après validation : vidé plus tôt, une lecture simultanée remettrait l'ancien classement en cache.
+        DB::afterCommit(fn () => $this->leaderboards->forgetCities($duel->season_id));
 
         return $points;
     }

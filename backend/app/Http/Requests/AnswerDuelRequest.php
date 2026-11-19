@@ -14,7 +14,8 @@ class AnswerDuelRequest extends FormRequest
     public function rules(): array
     {
         return [
-            'position' => ['required', 'integer', 'min:1'],
+            // Bornée : la colonne est un petit entier, et aucun duel n'a cent questions.
+            'position' => ['required', 'integer', 'between:1,100'],
             // Nul : le client a constaté le temps écoulé. Le temps lui-même n'est jamais lu dans la requête.
             'answer_index' => ['present', 'nullable', 'integer', 'between:0,3'],
         ];
