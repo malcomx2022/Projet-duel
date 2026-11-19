@@ -2,7 +2,7 @@
 import { ref } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { useRouter } from 'vue-router'
-import { errorMessage } from '../api'
+import { ApiError, errorMessage } from '../api'
 import { cities } from '../cities'
 import Icone from '../components/Icone.vue'
 import { useSession } from '../stores/session'
@@ -15,16 +15,27 @@ const nickname = ref('')
 const city = ref(cities[0].name)
 const sending = ref(false)
 const error = ref('')
+const fieldErrors = ref<Record<string, string>>({})
 
 async function submit(): Promise<void> {
   if (sending.value) return
   sending.value = true
   error.value = ''
+  fieldErrors.value = {}
   try {
     await session.register(nickname.value.trim(), city.value)
-    await router.replace({ name: 'accueil' })
+    // Arrivé par un lien de défi : on y retourne maintenant qu'il a un compte.
+    const pending = sessionStorage.getItem('pending')
+    sessionStorage.removeItem('pending')
+    await router.replace(pending ?? { name: 'accueil' })
   } catch (e) {
-    error.value = errorMessage(e)
+    // Le serveur détaille l'erreur par champ, dans la langue du joueur.
+    if (e instanceof ApiError && e.code === 'validation_failed' && e.details) {
+      for (const [field, messages] of Object.entries(e.details)) {
+        if (Array.isArray(messages) && typeof messages[0] === 'string') fieldErrors.value[field] = messages[0]
+      }
+    }
+    if (Object.keys(fieldErrors.value).length === 0) error.value = errorMessage(e)
   } finally {
     sending.value = false
   }
@@ -50,9 +61,11 @@ async function submit(): Promise<void> {
       pattern="[\p{L}\p{N} _.\-]+"
       autocomplete="nickname"
       aria-describedby="nickname-hint"
+      :aria-invalid="fieldErrors.nickname ? 'true' : undefined"
       class="mt-1 w-full bg-nuit border-2 border-kaolin/30 rounded-lg px-3 py-2 font-semibold"
     />
-    <p id="nickname-hint" class="text-xs text-kaolin/60 mt-1">{{ t('arrival.nicknameHint') }}</p>
+    <p v-if="fieldErrors.nickname" id="nickname-hint" role="alert" class="text-xs text-rouge font-semibold mt-1">{{ fieldErrors.nickname }}</p>
+    <p v-else id="nickname-hint" class="text-xs text-kaolin/60 mt-1">{{ t('arrival.nicknameHint') }}</p>
 
     <label for="city" class="block mt-4 text-[11px] uppercase tracking-wider text-kaolin/70">{{ t('arrival.city') }}</label>
     <select id="city" v-model="city" class="mt-1 w-full bg-nuit border-2 border-kaolin/30 rounded-lg px-3 py-2 font-semibold">
@@ -60,6 +73,7 @@ async function submit(): Promise<void> {
         {{ c.name }}{{ c.diaspora ? ` · ${t('arrival.diaspora')}` : '' }}
       </option>
     </select>
+    <p v-if="fieldErrors.city" role="alert" class="text-xs text-rouge font-semibold mt-1">{{ fieldErrors.city }}</p>
 
     <p v-if="error" role="alert" class="mt-4 bg-rouge text-kaolin rounded-lg px-3 py-2 text-sm font-semibold">{{ error }}</p>
 

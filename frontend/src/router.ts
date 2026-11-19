@@ -2,6 +2,9 @@ import { createRouter, createWebHashHistory } from 'vue-router'
 import { getToken } from './api'
 import Accueil from './views/Accueil.vue'
 import Arrivee from './views/Arrivee.vue'
+import Carnet from './views/Carnet.vue'
+import Duel from './views/Duel.vue'
+import Ligues from './views/Ligues.vue'
 import Vide from './views/Vide.vue'
 
 // Les cinq entrées de la navigation basse, dans l'ordre de demo/jeu/index.html, avec leur icône.
@@ -19,8 +22,13 @@ export const router = createRouter({
   routes: [
     { path: '/bienvenue', name: 'arrivee', component: Arrivee },
     { path: '/', name: 'accueil', component: Accueil },
-    // Routes vides au lot 1 : leurs écrans arrivent avec le lot 2 (parcours : lot 6).
-    ...['duel', 'ligues', 'parcours', 'carnet'].map((name) => ({ path: `/${name}`, name, component: Vide })),
+    { path: '/duel', name: 'duel', component: Duel },
+    // Lien de défi partagé sur WhatsApp : même écran, avec la partie à affronter.
+    { path: '/defi/:challenge', name: 'defi', component: Duel },
+    { path: '/ligues', name: 'ligues', component: Ligues },
+    { path: '/carnet', name: 'carnet', component: Carnet },
+    // Décision du 19 novembre 2026 : l'onglet reste visible, « Bientôt disponible », jusqu'au lot 6.
+    { path: '/parcours', name: 'parcours', component: Vide },
     { path: '/:pathMatch(.*)*', redirect: '/' },
   ],
 })
@@ -28,6 +36,10 @@ export const router = createRouter({
 router.beforeEach((to) => {
   const connected = getToken() !== null
   if (to.name === 'arrivee') return connected ? { name: 'accueil' } : true
+  if (connected) return true
 
-  return connected ? true : { name: 'arrivee' }
+  // Un ami arrive par un lien de défi sans compte : on garde le lien pour après son inscription.
+  if (to.name === 'defi') sessionStorage.setItem('pending', to.fullPath)
+
+  return { name: 'arrivee' }
 })

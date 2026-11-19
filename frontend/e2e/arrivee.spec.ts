@@ -13,14 +13,16 @@ const player = {
 }
 const season = { name: 'Vodun', starts_on: '2026-12-28', ends_on: '2027-01-17' }
 const unauthenticated = { error: { code: 'unauthenticated', message: 'Connexion requise.', details: null } }
+const daily = { date: '2026-12-28', questions_count: 5, played: false, duel_id: null, streak_days: 0, joker_available: true, me: null, leaderboard: [] }
 
-async function mockApi(page: Page): Promise<{ created: unknown[] }> {
-  const calls = { created: [] as unknown[] }
+async function mockApi(page: Page): Promise<{ created: Record<string, unknown>[] }> {
+  const calls = { created: [] as Record<string, unknown>[] }
 
   await page.route('**/api/v1/players', async (route) => {
     calls.created.push(route.request().postDataJSON())
     await route.fulfill({ status: 201, json: { data: { player, token: 'jeton-de-test' } } })
   })
+  await page.route('**/api/v1/daily-challenge', (route) => route.fulfill({ status: 200, json: { data: daily } }))
   await page.route('**/api/v1/me', async (route) => {
     const authorized = route.request().headers().authorization === 'Bearer jeton-de-test'
     await route.fulfill(
@@ -51,7 +53,12 @@ test('arrivée, création du joueur, accueil au niveau 1200, changement de langu
   await expect(page.getByText('28 déc. – 17 janv.')).toBeVisible()
   await expect(page.getByText('0 jour', { exact: true })).toBeVisible()
   await expect(page.getByText('0/12')).toBeVisible()
-  expect(calls.created).toEqual([{ nickname: 'Koffi_229', city: 'Ouidah', locale: 'fr' }])
+
+  // L'identifiant d'appareil est aléatoire, créé par le navigateur, et part avec l'inscription.
+  expect(calls.created).toHaveLength(1)
+  expect(calls.created[0]).toMatchObject({ nickname: 'Koffi_229', city: 'Ouidah', locale: 'fr' })
+  expect(calls.created[0].device_hash).toMatch(/^[0-9a-f-]{36}$/)
+  expect(await page.evaluate(() => localStorage.getItem('device'))).toBe(calls.created[0].device_hash)
 
   // Navigation basse à cinq entrées.
   const nav = page.getByRole('navigation')
@@ -67,9 +74,10 @@ test('arrivée, création du joueur, accueil au niveau 1200, changement de langu
   await page.reload()
   await expect(page.getByText('Rating')).toBeVisible()
 
-  // Une route vide de la coquille.
-  await nav.getByRole('link', { name: 'Leagues' }).click()
-  await expect(page.getByRole('heading', { name: 'Leagues' })).toBeVisible()
+  // L'onglet Parcours reste une route vide jusqu'au lot 6.
+  await nav.getByRole('link', { name: 'Trails' }).click()
+  await expect(page.getByRole('heading', { name: 'Trails' })).toBeVisible()
+  await expect(page.getByText('Coming soon.')).toBeVisible()
 })
 
 test('une erreur 401 ramène à l\'écran d\'arrivée', async ({ page }) => {
@@ -99,4 +107,26 @@ test('l\'erreur du serveur s\'affiche sur l\'écran d\'arrivée', async ({ page 
   await page.getByRole('button', { name: 'Commencer' }).click()
 
   await expect(page.getByRole('alert')).toHaveText('Trop de demandes. Réessayez dans un moment.')
+})
+
+test('une erreur de validation s\'affiche sous le champ concerné', async ({ page }) => {
+  await page.route('**/api/v1/players', (route) =>
+    route.fulfill({
+      status: 422,
+      json: {
+        error: {
+          code: 'validation_failed',
+          message: 'Les données envoyées sont invalides.',
+          details: { nickname: ['Le format du champ pseudo est invalide.'] },
+        },
+      },
+    }),
+  )
+  await page.goto('/')
+
+  await page.getByLabel('Pseudo').fill('Koffi_229')
+  await page.getByRole('button', { name: 'Commencer' }).click()
+
+  await expect(page.getByRole('alert')).toHaveText('Le format du champ pseudo est invalide.')
+  await expect(page.getByLabel('Pseudo')).toHaveAttribute('aria-invalid', 'true')
 })

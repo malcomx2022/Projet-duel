@@ -311,6 +311,30 @@ Chaque tâche se termine par un test qui passe. Les valeurs attendues des tests 
 - `GET /duels/{id}` renvoie le côté du joueur (`side`), pour qu'il ignore ses propres événements de progression.
 - En production, `BROADCAST_CONNECTION` doit valoir `reverb` et le serveur Reverb doit tourner ; sinon le jeu fonctionne, sans temps réel.
 
+### Groupe H, terminé le 19 novembre 2026
+
+| Tâche | État | Preuve |
+| --- | --- | --- |
+| H1 | [x] | Playwright : duel complet, temps écoulé, double appui, coupure de réseau puis reprise, reprise d'un duel déjà en cours |
+| H2 | [x] en partie | Résultat et lien WhatsApp ; le lien de défi lance le duel attendu, y compris pour un ami sans compte. L'image de score n'est pas faite |
+| H3 | [x] | Accueil : série, défi du jour, changement de ville |
+| H4 | [x] | Ligues : ville du joueur mise en avant, bascule vers la diaspora ; carnet : douze cartes, exclusives marquées « Parcours » |
+| H5 | [x] | Chargement et erreur avec « Réessayer » sur chaque écran ; test hors connexion |
+| H6 | [x] | Identifiant d'appareil envoyé à l'inscription ; erreur de validation affichée sous le champ |
+
+Essai réel du 19 novembre : deux joueurs, de la PWA à la base, contre le vrai serveur sur une base jetable. Le premier a joué seul (653 points, partie enregistrée) ; le second a affronté sa partie et gagné 690 à 653, avec variation de niveau et carte. Carnet et ligues relus ensuite avec de vraies données.
+
+À savoir :
+
+- Les 17 tests Playwright tournent contre une API simulée (`frontend/e2e/mock.ts`). Seul l'essai réel ci-dessus a touché le serveur ; il n'est pas rejoué automatiquement.
+- La PWA suit le duel par requêtes courtes, toutes les deux secondes pendant la recherche et l'attente. Elle n'a pas de client WebSocket : le temps réel du groupe G n'est pas branché côté écran, et aucune connexion WebSocket n'a encore été établie.
+- L'image de score pour les statuts WhatsApp n'est pas faite (ligne de coupe du plan). Le partage envoie un texte et le lien de défi.
+- Aucun écran ne permet encore de signaler une question, bien que le serveur le permette.
+- Le duel direct entre deux joueurs présents n'a pas été joué dans deux navigateurs ; l'essai réel couvre le duel seul et le duel différé.
+- L'accueil n'a pas d'emplacement sponsor (lot 3). L'onglet Parcours reste « Bientôt disponible ».
+- Le serveur de développement met environ quatre secondes par requête sur ce poste (PHP en ligne de commande, sans cache de code) : jouer en local est lent. Ce n'est pas le cas d'un serveur de production.
+- JavaScript de la première page : 190 Ko, 69 Ko compressé. La cible de 200 Ko se mesure à la tâche I1.
+
 ## Contrats d'API du lot
 
 Jeton Sanctum du joueur sur tous. Erreurs communes : `401 unauthenticated`, `403 forbidden` (joueur suspendu), `503 maintenance`.

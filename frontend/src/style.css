@@ -67,6 +67,38 @@ h3 {
 .btn:active {
   transform: translateY(2px);
 }
+/* Losange porteur d'une lettre ou d'un rang (réponses du duel, classement). */
+.losange {
+  width: 30px;
+  height: 30px;
+  transform: rotate(45deg);
+  border-radius: 6px;
+  display: grid;
+  place-items: center;
+  flex: none;
+}
+.losange > span {
+  transform: rotate(-45deg);
+  font-family: var(--titre);
+  font-size: 14px;
+}
+/* Barre de temps : rayures dans le ton du jeton maïs, assombri par mélange. */
+.rayures {
+  background-image: repeating-linear-gradient(
+    115deg,
+    var(--mais) 0 10px,
+    color-mix(in srgb, var(--mais) 85%, var(--nuit)) 10px 20px
+  );
+}
+@keyframes tourne {
+  to {
+    transform: rotate(360deg);
+  }
+}
+.tourne {
+  animation: tourne 2.4s linear infinite;
+  transform-origin: 50% 50%;
+}
 @keyframes pose {
   from {
     transform: translateY(8px) rotate(-2deg);
@@ -79,7 +111,8 @@ h3 {
   animation: pose 0.28s ease-out;
 }
 @media (prefers-reduced-motion: reduce) {
-  .pose {
+  .pose,
+  .tourne {
     animation: none;
   }
   .btn {

@@ -2,26 +2,38 @@
 import { computed, onMounted, ref } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { errorMessage } from '../api'
+import { cities } from '../cities'
 import Icone from '../components/Icone.vue'
+import { getDaily, type DailyState } from '../game'
 import { useSession } from '../stores/session'
 
-// ponytail: total écrit ici tant que GET /cards n'existe pas (lot 2).
+// ponytail: total écrit ici ; GET /cards le donnerait, au prix d'une requête de plus sur l'accueil.
 const TOTAL_CARDS = 12
 
 const { t, locale } = useI18n()
 const session = useSession()
+const daily = ref<DailyState | null>(null)
 const error = ref('')
 
 async function load(): Promise<void> {
   error.value = ''
   try {
-    await session.loadMe()
+    ;[, daily.value] = await Promise.all([session.loadMe(), getDaily()])
   } catch (e) {
     error.value = errorMessage(e)
   }
 }
 
 onMounted(load)
+
+async function changeCity(event: Event): Promise<void> {
+  error.value = ''
+  try {
+    await session.update({ city: (event.target as HTMLSelectElement).value })
+  } catch (e) {
+    error.value = errorMessage(e)
+  }
+}
 
 const seasonDates = computed(() => {
   const season = session.me?.season
@@ -31,15 +43,24 @@ const seasonDates = computed(() => {
 
   return `${format.format(new Date(season.starts_on))} – ${format.format(new Date(season.ends_on))}`
 })
+
+// Défi joué et fini : plus rien à faire aujourd'hui. Commencé sans être fini : on y retourne.
+const dailyDone = computed(() => daily.value?.played === true && daily.value.me !== null)
+const dailyText = computed(() => {
+  if (!daily.value) return ''
+  if (dailyDone.value) return t('home.dailyDone')
+
+  return daily.value.played ? t('home.dailyResume') : t('home.dailyHint', daily.value.questions_count)
+})
 </script>
 
 <template>
-  <div v-if="error" class="text-center pt-10">
+  <div v-if="error && !session.me" class="text-center pt-10">
     <p role="alert" class="text-kaolin/90">{{ error }}</p>
-    <button type="button" class="btn bg-mais text-nuit px-6 py-3 mt-4" @click="load">{{ t('home.retry') }}</button>
+    <button type="button" class="btn bg-mais text-nuit px-6 py-3 mt-4" @click="load">{{ t('common.retry') }}</button>
   </div>
 
-  <p v-else-if="!session.me" class="text-center pt-10 text-kaolin/70" role="status">{{ t('home.loading') }}</p>
+  <p v-else-if="!session.me" class="text-center pt-10 text-kaolin/70" role="status">{{ t('common.loading') }}</p>
 
   <template v-else>
     <section v-if="session.me.season" class="cousu dents bg-rouge text-kaolin rounded-2xl px-5 pt-5 flex items-center gap-4 pose">
@@ -56,7 +77,7 @@ const seasonDates = computed(() => {
         <div class="text-[11px] uppercase tracking-wider text-kaolin/70">{{ t('home.elo') }}</div>
       </div>
       <div class="bg-indigo rounded-xl py-3">
-        <div class="font-titre text-lg num text-kaolin">{{ t('home.days', session.me.player.streak_days) }}</div>
+        <div class="font-titre text-lg num text-kaolin">{{ t('home.days', daily?.streak_days ?? session.me.player.streak_days) }}</div>
         <div class="text-[11px] uppercase tracking-wider text-kaolin/70">{{ t('home.streak') }}</div>
       </div>
       <div class="bg-indigo rounded-xl py-3">
@@ -70,9 +91,34 @@ const seasonDates = computed(() => {
       <span class="text-2xl leading-none">{{ t('home.play') }}</span>
     </RouterLink>
 
+    <component
+      :is="dailyDone ? 'div' : 'RouterLink'"
+      v-if="daily"
+      :to="dailyDone ? undefined : { name: 'duel', query: { mode: 'daily' } }"
+      class="w-full mt-3 bg-lagune text-kaolin rounded-2xl py-4 px-5 flex items-center gap-4 text-left"
+      :class="{ 'opacity-60': dailyDone }"
+      data-testid="daily"
+    >
+      <Icone nom="soleil" class="w-9 h-9 flex-none text-mais" />
+      <span>
+        <span class="block font-titre text-lg leading-none">{{ t('home.daily') }}</span>
+        <span class="block text-sm mt-1">{{ dailyText }}</span>
+      </span>
+    </component>
+
     <div class="mt-4 bg-indigo rounded-2xl p-4">
-      <div class="text-[11px] uppercase tracking-wider text-kaolin/70">{{ t('home.city') }}</div>
-      <div class="mt-1 font-semibold">{{ session.me.player.nickname }} · {{ session.me.player.city }}</div>
+      <label for="city" class="text-[11px] uppercase tracking-wider text-kaolin/70">{{ t('home.city') }}</label>
+      <select
+        id="city"
+        :value="session.me.player.city"
+        class="mt-1 w-full bg-nuit border-2 border-kaolin/30 rounded-lg px-3 py-2 font-semibold"
+        @change="changeCity"
+      >
+        <option v-for="c in cities" :key="c.name" :value="c.name">
+          {{ c.name }}{{ c.diaspora ? ` · ${t('arrival.diaspora')}` : '' }}
+        </option>
+      </select>
+      <p v-if="error" role="alert" class="text-sm text-rouge mt-2">{{ error }}</p>
     </div>
   </template>
 </template>

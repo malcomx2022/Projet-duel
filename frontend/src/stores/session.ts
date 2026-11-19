@@ -20,6 +20,17 @@ export interface Me {
   season: { name: string; starts_on: string; ends_on: string } | null
 }
 
+/** Identifiant aléatoire de cet appareil, gardé dans le navigateur. Il sert aux limites anti-abus du serveur. */
+function deviceHash(): string {
+  let hash = localStorage.getItem('device')
+  if (!hash) {
+    hash = crypto.randomUUID()
+    localStorage.setItem('device', hash)
+  }
+
+  return hash
+}
+
 export const useSession = defineStore('session', () => {
   const me = ref<Me | null>(null)
 
@@ -28,6 +39,7 @@ export const useSession = defineStore('session', () => {
       nickname,
       city,
       locale: i18n.global.locale.value,
+      device_hash: deviceHash(),
     })
     setToken(data.token)
   }
@@ -36,10 +48,15 @@ export const useSession = defineStore('session', () => {
     me.value = await api<Me>('/me')
   }
 
+  /** Le joueur ne change que sa ville et sa langue. */
+  async function update(changes: { city?: string; locale?: string }): Promise<void> {
+    me.value = await api<Me>('/me', changes, 'PATCH')
+  }
+
   function clear(): void {
     setToken(null)
     me.value = null
   }
 
-  return { me, register, loadMe, clear }
+  return { me, register, loadMe, update, clear }
 })

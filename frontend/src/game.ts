@@ -1,0 +1,91 @@
+import { api } from './api'
+
+// Appels de l'API du jeu, au contrat de backend/openapi.yaml. Le serveur fait foi : rien n'est calculé ici.
+
+export interface DuelState {
+  id: string
+  mode: 'live' | 'async' | 'daily'
+  state: 'searching' | 'playing' | 'finished' | 'cancelled'
+  side: 'a' | 'b'
+  outcome: 'win' | 'lose' | 'draw' | null
+  questions_count: number
+  seconds: number
+  me: { score: number; elo: number; elo_delta: number | null; city: string; city_points: number | null; answers: boolean[] }
+  opponent: { nickname: string; city: string; score: number } | null
+  card: { code: string; icon: string; name: string } | null
+  challenge_url: string | null
+}
+
+export interface DuelQuestion {
+  position: number
+  total: number
+  decisive: boolean
+  question_id: number
+  theme: string
+  prompt: string
+  answers: string[]
+  seconds: number
+  remaining_ms: number
+}
+
+export interface AnswerResult {
+  position: number
+  is_correct: boolean
+  timed_out: boolean
+  correct_index: number
+  explanation: string | null
+  points: number
+  score: number
+  opponent_score: number | null
+  finished: boolean
+}
+
+export interface DailyState {
+  date: string
+  questions_count: number
+  played: boolean
+  duel_id: string | null
+  streak_days: number
+  joker_available: boolean
+  me: { rank: number | null; score: number } | null
+}
+
+export interface CityRank {
+  rank: number
+  city: string
+  points: number
+  mine: boolean
+}
+
+export interface Card {
+  code: string
+  icon: string
+  name: string
+  exclusive: boolean
+  owned: boolean
+}
+
+/** Sans corps : cherche un adversaire. { mode: 'daily' } : défi du jour. { challenge } : défi par lien. */
+export const startDuel = (body: { mode?: 'daily'; challenge?: string } = {}) =>
+  api<{ duel: DuelState }>('/duels', body).then((data) => data.duel)
+
+export const getDuel = (id: string) => api<{ duel: DuelState }>(`/duels/${id}`).then((data) => data.duel)
+
+export const getQuestion = (id: string) => api<DuelQuestion>(`/duels/${id}/question`)
+
+/** answerIndex nul : le temps affiché est écoulé. C'est le serveur qui décide si la réponse compte. */
+export const sendAnswer = (id: string, position: number, answerIndex: number | null) =>
+  api<AnswerResult>(`/duels/${id}/answers`, { position, answer_index: answerIndex })
+
+export const getDaily = () => api<DailyState>('/daily-challenge')
+
+export const getCities = (kind: 'home' | 'diaspora') => api<CityRank[]>(`/leaderboards/cities?kind=${kind}`)
+
+export const getCards = () => api<Card[]>('/cards')
+
+/** Couleur de chaque carte, comme dans demo/jeu/index.html : une classe de jeton, jamais une teinte en dur. */
+export const cardColors: Record<string, string> = {
+  cauri: 'text-kaolin', pirogue: 'text-lagune', porte: 'text-mais', raphia: 'text-mais',
+  requin: 'text-lagune', tata: 'text-rouge', tambour: 'text-rouge', masque: 'text-feuille',
+  bouclier: 'text-kaolin', calebasse: 'text-feuille', arbre: 'text-feuille', ananas: 'text-mais',
+}

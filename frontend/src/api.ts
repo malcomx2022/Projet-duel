@@ -4,9 +4,10 @@ import { i18n } from './i18n'
 export class ApiError extends Error {
   status: number
   code: string
-  details: Record<string, string[]> | null
+  // Messages par champ pour validation_failed ; { duel_id } quand un duel est déjà en cours.
+  details: Record<string, unknown> | null
 
-  constructor(status: number, code: string, message: string, details: Record<string, string[]> | null = null) {
+  constructor(status: number, code: string, message: string, details: Record<string, unknown> | null = null) {
     super(message)
     this.status = status
     this.code = code
@@ -28,8 +29,8 @@ export function setUnauthenticatedHandler(handler: () => void): void {
   onUnauthenticated = handler
 }
 
-/** GET sans corps, POST avec corps. Renvoie le contenu de « data ». */
-export async function api<T>(path: string, body?: unknown): Promise<T> {
+/** GET sans corps, POST avec corps, sauf méthode précisée. Renvoie le contenu de « data ». */
+export async function api<T>(path: string, body?: unknown, method?: 'GET' | 'POST' | 'PATCH'): Promise<T> {
   const headers: Record<string, string> = {
     Accept: 'application/json',
     'Accept-Language': i18n.global.locale.value,
@@ -41,7 +42,7 @@ export async function api<T>(path: string, body?: unknown): Promise<T> {
   let response: Response
   try {
     response = await fetch(`/api/v1${path}`, {
-      method: body === undefined ? 'GET' : 'POST',
+      method: method ?? (body === undefined ? 'GET' : 'POST'),
       headers,
       body: body === undefined ? undefined : JSON.stringify(body),
     })

@@ -9,9 +9,14 @@
   "nav": {
     "accueil": "Home",
     "duel": "Duel",
+    "defi": "Duel",
     "ligues": "Leagues",
     "parcours": "Trails",
     "carnet": "Cards"
+  },
+  "common": {
+    "loading": "Loading…",
+    "retry": "Try again"
   },
   "arrival": {
     "title": "Welcome",
@@ -30,9 +35,68 @@
     "days": "{n} day | {n} days",
     "cards": "Cards",
     "play": "Start a duel",
-    "city": "My city",
-    "loading": "Loading…",
-    "retry": "Try again"
+    "daily": "Daily challenge",
+    "dailyHint": "{n} question, the same for everyone | {n} questions, the same for everyone",
+    "dailyDone": "Daily challenge done. Come back tomorrow.",
+    "dailyResume": "Challenge started: pick it up again.",
+    "city": "My city"
+  },
+  "duel": {
+    "lobby": "Ready for a duel?",
+    "rules": {
+      "points": "Points for every correct answer",
+      "speed": "A bonus for fast answers",
+      "city": "Every duel scores points for your city"
+    },
+    "searching": "Looking for an opponent…",
+    "waiting": "Waiting for your opponent…",
+    "you": "You",
+    "solo": "No opponent right now: your game will be played by the next player.",
+    "question": "Question {position}/{total}",
+    "decisive": "Tie-breaker",
+    "time": "Time left",
+    "timeUp": "Time is up",
+    "good": "Correct · +{points}",
+    "bad": "Wrong answer",
+    "next": "Next question",
+    "seeResult": "See the result",
+    "lost": "Connection lost. Your game goes on on the server."
+  },
+  "result": {
+    "win": "Victory",
+    "lose": "Defeat",
+    "draw": "Draw",
+    "pending": "Game recorded",
+    "pendingHint": "No opponent yet: the next player will face your game.",
+    "daily": "Challenge complete",
+    "points": "points",
+    "elo": "Rating",
+    "forCity": "for {city}",
+    "newCard": "New card",
+    "rematch": "Rematch",
+    "playAgain": "Start a duel",
+    "share": "Challenge a friend on WhatsApp",
+    "shareText": "I just scored {points} points on Duel Bénin. Beat me! {url}"
+  },
+  "leagues": {
+    "home": "Cities",
+    "diaspora": "Diaspora",
+    "hint": "Every duel adds points to your city, win or lose."
+  },
+  "cards": {
+    "title": "Card book",
+    "hint": "Win duels to reveal cards. Some can only be earned on a trail.",
+    "exclusive": "Trail",
+    "locked": "Card to discover"
+  },
+  "themes": {
+    "heritage": "Heritage",
+    "history": "History",
+    "public_rites": "Public rites",
+    "languages": "Languages",
+    "gastronomy": "Food",
+    "music_arts": "Music and arts",
+    "geography": "Geography"
   },
   "soon": "Coming soon.",
   "errors": {

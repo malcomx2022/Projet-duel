@@ -9,9 +9,14 @@
   "nav": {
     "accueil": "Accueil",
     "duel": "Duel",
+    "defi": "Duel",
     "ligues": "Ligues",
     "parcours": "Parcours",
     "carnet": "Carnet"
+  },
+  "common": {
+    "loading": "Chargement…",
+    "retry": "Réessayer"
   },
   "arrival": {
     "title": "Bienvenue",
@@ -30,9 +35,68 @@
     "days": "{n} jour | {n} jours",
     "cards": "Cartes",
     "play": "Lancer un duel",
-    "city": "Ma ville",
-    "loading": "Chargement…",
-    "retry": "Réessayer"
+    "daily": "Défi du jour",
+    "dailyHint": "{n} question, la même pour tous | {n} questions, les mêmes pour tous",
+    "dailyDone": "Défi du jour terminé. Reviens demain.",
+    "dailyResume": "Défi commencé : reprends-le.",
+    "city": "Ma ville"
+  },
+  "duel": {
+    "lobby": "Prêt pour un duel ?",
+    "rules": {
+      "points": "Des points pour chaque bonne réponse",
+      "speed": "Un bonus pour les réponses rapides",
+      "city": "Chaque duel fait gagner des points à ta ville"
+    },
+    "searching": "Recherche d'un adversaire…",
+    "waiting": "En attente de ton adversaire…",
+    "you": "Toi",
+    "solo": "Aucun adversaire pour l'instant : ta partie servira au prochain joueur.",
+    "question": "Question {position}/{total}",
+    "decisive": "Question décisive",
+    "time": "Temps restant",
+    "timeUp": "Temps écoulé",
+    "good": "Bonne réponse · +{points}",
+    "bad": "Mauvaise réponse",
+    "next": "Question suivante",
+    "seeResult": "Voir le résultat",
+    "lost": "Connexion perdue. Ta partie continue sur le serveur."
+  },
+  "result": {
+    "win": "Victoire",
+    "lose": "Défaite",
+    "draw": "Égalité",
+    "pending": "Partie enregistrée",
+    "pendingHint": "Pas encore d'adversaire : le prochain joueur affrontera ta partie.",
+    "daily": "Défi terminé",
+    "points": "points",
+    "elo": "Niveau",
+    "forCity": "pour {city}",
+    "newCard": "Nouvelle carte",
+    "rematch": "Revanche",
+    "playAgain": "Lancer un duel",
+    "share": "Défier un ami sur WhatsApp",
+    "shareText": "Je viens de marquer {points} points sur Duel Bénin. Bats-moi ! {url}"
+  },
+  "leagues": {
+    "home": "Villes",
+    "diaspora": "Diaspora",
+    "hint": "Chaque duel ajoute des points à ta ville, victoire ou défaite."
+  },
+  "cards": {
+    "title": "Carnet",
+    "hint": "Gagne des duels pour découvrir les cartes. Certaines ne s'obtiennent qu'en parcours.",
+    "exclusive": "Parcours",
+    "locked": "Carte à découvrir"
+  },
+  "themes": {
+    "heritage": "Patrimoine",
+    "history": "Histoire",
+    "public_rites": "Rites publics",
+    "languages": "Langues",
+    "gastronomy": "Gastronomie",
+    "music_arts": "Musique et arts",
+    "geography": "Géographie"
   },
   "soon": "Bientôt disponible.",
   "errors": {
