@@ -47,7 +47,8 @@ class DuelResource extends JsonResource
             'seconds' => app(Settings::class)->int('duel.seconds'),
             'channel' => "duel.{$duel->id}",
             'me' => [
-                'score' => $duel->{"score_{$side}"},
+                // (int) : un duel tout juste créé n'a pas encore relu le zéro posé par la base.
+                'score' => (int) $duel->{"score_{$side}"},
                 'elo' => Player::whereKey($me->id)->value('elo'),
                 'elo_delta' => $duel->{"elo_delta_{$side}"},
                 'city' => $me->city,
@@ -58,8 +59,8 @@ class DuelResource extends JsonResource
                 'nickname' => $opponent->nickname,
                 'city' => $opponent->city,
                 'score' => $finished
-                    ? $duel->{"score_{$other}"}
-                    : app(DuelEngine::class)->opponentScore($duel, $side, $answers->count()),
+                    ? (int) $duel->{"score_{$other}"}
+                    : (int) app(DuelEngine::class)->opponentScore($duel, $side, $answers->count()),
             ],
             'card' => $finished ? app(Cards::class)->wonIn($duel, $me) : null,
             'challenge_url' => $finished && $duel->mode !== 'daily'

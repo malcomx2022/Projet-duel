@@ -256,7 +256,8 @@ function answerClass(index: number): string {
       <div class="h-full rayures rounded-full" :style="{ width: `${timeShare}%` }"></div>
     </div>
 
-    <div class="cousu bg-kaolin text-nuit rounded-2xl px-5 py-6 mt-4 pose">
+    <!-- aria-live : un lecteur d'écran annonce chaque nouvelle question sans que le joueur ait à la chercher. -->
+    <div class="cousu bg-kaolin text-nuit rounded-2xl px-5 py-6 mt-4 pose" aria-live="polite">
       <div class="text-[11px] uppercase tracking-widest font-bold text-rouge">
         {{ question.decisive ? t('duel.decisive') : t('duel.question', { position: question.position, total: question.total }) }}
         · {{ t(`themes.${question.theme}`) }}

@@ -3,15 +3,37 @@ import vue from '@vitejs/plugin-vue'
 import { defineConfig } from 'vite'
 import { VitePWA } from 'vite-plugin-pwa'
 
+// Teinte du jeton « nuit » de design/tokens.css : un manifeste ne peut pas lire une variable CSS.
+const NUIT = '#12112B'
+
 // https://vite.dev/config/
 export default defineConfig({
   plugins: [
     vue(),
     tailwindcss(),
-    // Manifeste et icônes complétés au lot 2 (prompt 5.5) ; ici le greffon est seulement branché.
+    // Le service worker met en cache la coquille (pages, styles, scripts, polices, icônes) : l'application
+    // s'ouvre hors connexion. Les appels à l'API ne sont jamais mis en cache : le serveur fait foi, et une
+    // question ne quitte le serveur qu'au moment d'être jouée.
     VitePWA({
       registerType: 'autoUpdate',
-      manifest: { name: 'Duel Bénin', short_name: 'Duel Bénin', lang: 'fr', display: 'standalone' },
+      includeAssets: ['favicon.svg', 'icons/*.png'],
+      workbox: { globPatterns: ['**/*.{js,css,html,svg,woff2,png}'], navigateFallbackDenylist: [/^\/api\//, /^\/admin/] },
+      manifest: {
+        name: 'Duel Bénin',
+        short_name: 'Duel Bénin',
+        description: 'Duels de quiz sur la culture et le tourisme du Bénin.',
+        lang: 'fr',
+        start_url: '/',
+        display: 'standalone',
+        orientation: 'portrait',
+        background_color: NUIT,
+        theme_color: NUIT,
+        icons: [
+          { src: 'icons/icon-192.png', sizes: '192x192', type: 'image/png' },
+          { src: 'icons/icon-512.png', sizes: '512x512', type: 'image/png' },
+          { src: 'icons/icon-maskable-512.png', sizes: '512x512', type: 'image/png', purpose: 'maskable' },
+        ],
+      },
     }),
   ],
   server: {

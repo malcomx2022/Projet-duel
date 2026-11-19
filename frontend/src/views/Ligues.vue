@@ -47,7 +47,7 @@ const medal = (index: number): string =>
       type="button"
       role="tab"
       :aria-selected="kind === tab"
-      class="py-2 rounded-lg font-bold"
+      class="min-h-11 py-2 rounded-lg font-bold"
       :class="kind === tab ? 'bg-mais text-nuit' : 'bg-indigo text-kaolin'"
       @click="show(tab)"
     >

@@ -64,7 +64,7 @@ async function submit(): Promise<void> {
       :aria-invalid="fieldErrors.nickname ? 'true' : undefined"
       class="mt-1 w-full bg-nuit border-2 border-kaolin/30 rounded-lg px-3 py-2 font-semibold"
     />
-    <p v-if="fieldErrors.nickname" id="nickname-hint" role="alert" class="text-xs text-rouge font-semibold mt-1">{{ fieldErrors.nickname }}</p>
+    <p v-if="fieldErrors.nickname" id="nickname-hint" role="alert" class="text-xs font-semibold bg-rouge text-kaolin rounded px-2 py-1 mt-1">{{ fieldErrors.nickname }}</p>
     <p v-else id="nickname-hint" class="text-xs text-kaolin/60 mt-1">{{ t('arrival.nicknameHint') }}</p>
 
     <label for="city" class="block mt-4 text-[11px] uppercase tracking-wider text-kaolin/70">{{ t('arrival.city') }}</label>
@@ -73,7 +73,7 @@ async function submit(): Promise<void> {
         {{ c.name }}{{ c.diaspora ? ` · ${t('arrival.diaspora')}` : '' }}
       </option>
     </select>
-    <p v-if="fieldErrors.city" role="alert" class="text-xs text-rouge font-semibold mt-1">{{ fieldErrors.city }}</p>
+    <p v-if="fieldErrors.city" role="alert" class="text-xs font-semibold bg-rouge text-kaolin rounded px-2 py-1 mt-1">{{ fieldErrors.city }}</p>
 
     <p v-if="error" role="alert" class="mt-4 bg-rouge text-kaolin rounded-lg px-3 py-2 text-sm font-semibold">{{ error }}</p>
 

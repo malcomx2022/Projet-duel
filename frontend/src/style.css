@@ -2,6 +2,27 @@
 /* Source unique des couleurs et des polices : design/tokens.css (avec .tissu, .cousu, .dents). */
 @import '../../design/tokens.css';
 
+/*
+ * Polices hébergées avec l'application : pas d'appel à un service tiers, et elles restent là hors connexion.
+ * Jeu de caractères latin seulement (accents français compris). Les lettres à point souscrit du yoruba ou
+ * du fon (ẹ, ọ) retombent sur la police du système : ajouter le sous-ensemble latin-ext si le contenu en use.
+ */
+@font-face {
+  font-family: 'Bowlby One';
+  font-style: normal;
+  font-weight: 400;
+  font-display: swap;
+  src: url('../node_modules/@fontsource/bowlby-one/files/bowlby-one-latin-400-normal.woff2') format('woff2');
+}
+@font-face {
+  font-family: 'Schibsted Grotesk';
+  font-style: normal;
+  font-weight: 400 900;
+  font-display: swap;
+  src: url('../node_modules/@fontsource-variable/schibsted-grotesk/files/schibsted-grotesk-latin-wght-normal.woff2')
+    format('woff2-variations');
+}
+
 /* Tailwind lit les jetons : bg-nuit, text-mais, font-titre… Aucune valeur n'est recopiée ici. */
 @theme inline {
   --color-nuit: var(--nuit);

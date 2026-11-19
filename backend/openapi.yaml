@@ -124,6 +124,9 @@ paths:
       responses:
         '200':
           description: Le profil mis à jour, au format de GET /me.
+          content:
+            application/json:
+              schema: { $ref: '#/paths/~1me/get/responses/200/content/application~1json/schema' }
         '401': { $ref: '#/components/responses/Error' }
         '403': { $ref: '#/components/responses/Error' }
         '422': { $ref: '#/components/responses/Error' }

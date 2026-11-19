@@ -361,6 +361,55 @@ Non corrigé, à reprendre :
 - `PATCH /me` sans schéma de réponse dans `openapi.yaml` ; le test de contrat est au groupe I.
 - Aucun test de requêtes réellement simultanées.
 
+### Groupe I, terminé le 19 novembre 2026
+
+| Tâche | État | Preuve |
+| --- | --- | --- |
+| I1 | [x] en partie | Manifeste complet, trois icônes, polices hébergées avec l'application, service worker qui met la coquille en cache. Mesuré : 145 Ko transférés pour la première page, écran d'arrivée visible en 4,8 s en 3G lente (400 kbit/s, 400 ms de latence) |
+| I2 | [x] en partie | Corrections simples faites ; décisions de design listées ci-dessous |
+| I3 | [x] | `ContractTest` : la forme de chaque réponse est comparée à `openapi.yaml`, dans les deux sens |
+| I4 | [x] | Les attaques sont gardées en tests (tableau ci-dessous) |
+
+Le test de contrat a trouvé un défaut dès son premier passage : à la création d'un duel, `me.score` valait `null` au lieu de 0. Corrigé.
+
+I1, ce qui n'est pas fait :
+
+- Le service worker ne met pas en cache « les questions du duel en cours », comme le demandait le prompt 5.5 : une question ne quitte le serveur qu'au moment d'être jouée. Les garder d'avance dans le navigateur contredirait la règle « le serveur fait foi ». Hors connexion, l'application s'ouvre ; le duel, lui, a besoin du réseau.
+- Aucune image du jeu n'est en WebP : il n'y a pas d'image, seulement des icônes vectorielles.
+- L'installation réelle sur un téléphone n'a pas été essayée.
+- Les polices ne couvrent que le jeu de caractères latin : les lettres à point souscrit du yoruba ou du fon retombent sur la police du système.
+
+I2, corrigé :
+
+- Bouton de langue et onglets des ligues portés à 44 px de côté.
+- La carte de question est annoncée par les lecteurs d'écran à chaque nouvelle question.
+- Les messages d'erreur en rouge sur fond indigo, illisibles, passent en texte clair sur fond rouge.
+
+I2, décisions de design à prendre (contraste du texte clair « kaolin », calculé d'après les jetons) :
+
+| Fond | Rapport | Verdict pour un petit texte (4,5 attendu) |
+| --- | --- | --- |
+| Rouge (bandeau de saison, défaite, erreurs) | environ 4,2 | Insuffisant de peu |
+| Feuille (victoire) | environ 3,9 | Insuffisant |
+| Lagune (défi du jour, égalité) | environ 3,7 | Insuffisant |
+
+Les titres, plus gros, passent (3 attendu). Pour les petits textes sur ces fonds, il faut soit foncer les trois jetons, soit y écrire en « nuit ». C'est un choix de charte : je n'ai pas touché à `design/tokens.css`.
+
+Non vérifié en I2 : aucun passage réel avec un lecteur d'écran ; la navigation au clavier n'a pas été parcourue écran par écran.
+
+I4, attaques gardées en tests :
+
+| Attaque | Test |
+| --- | --- |
+| Rejouer une requête, répondre deux fois | `DuelEngineTest` : seconde réponse `409`, score inchangé |
+| Modifier le temps | `DuelEngineTest` : temps et score du client ignorés ; temps écoulé après 8 s |
+| Lire la réponse dans le réseau | `DuelEngineTest`, `DuelMatchTest`, `DuelRealtimeTest` : jamais dans une réponse, la ressource du duel ni un événement |
+| S'affronter soi-même | `DuelMatchTest` : même appareil non apparié, propre défi refusé ; `ReviewFixesLot2Test` : un défi par lien ne rapporte rien |
+| Créer des comptes en série | `PlayerApiTest` : limite par adresse ; `DuelMatchTest` : limite de duels par appareil |
+| Deviner sans savoir | `ReviewFixesLot2Test` : réponses mélangées, « toujours la première » ne gagne pas |
+
+Reste connu et accepté : deux joueurs complices, sur deux appareils, peuvent se souffler une correction. La détection des paires en boucle est au lot 4.
+
 ## Contrats d'API du lot
 
 Jeton Sanctum du joueur sur tous. Erreurs communes : `401 unauthenticated`, `403 forbidden` (joueur suspendu), `503 maintenance`.

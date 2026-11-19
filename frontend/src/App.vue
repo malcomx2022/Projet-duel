@@ -24,7 +24,7 @@ const otherLocale = computed<Locale>(() => (locale.value === 'fr' ? 'en' : 'fr')
         </RouterLink>
         <button
           type="button"
-          class="text-xs font-bold border-2 border-kaolin/40 rounded-lg px-2 py-1 hover:border-mais"
+          class="min-w-11 min-h-11 text-xs font-bold border-2 border-kaolin/40 rounded-lg px-2 py-1 hover:border-mais"
           :aria-label="t('shell.language')"
           @click="setLocale(otherLocale)"
         >
