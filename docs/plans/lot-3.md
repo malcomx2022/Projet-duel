@@ -359,6 +359,27 @@ Non vérifié, à savoir :
 - Sur une base déjà installée, les deux nouveaux réglages n'existent qu'après `php artisan db:seed` ; sans eux, la clôture d'un duel échoue.
 - Rien n'a été regardé dans un navigateur.
 
+### Groupe G, Sponsors (19 novembre 2026, branche `lot-3/socle`)
+
+Fait :
+
+- G1 : liste aux colonnes de la démo (Sponsor, Secteur, Formule, Montant, Saison, Statut), formulaire, filtre par statut, « Marquer signé » et « Marquer payé ». Un sponsor naît au statut Prospect ; le montant est un entier en FCFA ; la formule est Bronze, Argent ou Or.
+
+Droits : commercial et administrateur. Aucun sponsor ne se supprime. Chaque changement passe au journal.
+
+Testé : 19 tests dans `SponsorAdminTest`, tous verts (droits, sept saisies invalides, statuts, actions par statut, journal). Pint passe.
+
+Écarts avec la démo :
+
+- La saison se choisit dans les saisons enregistrées, au lieu d'un texte libre.
+- Marquer signé et Marquer payé demandent une confirmation.
+
+Non vérifié, à savoir :
+
+- « Marquer payé » constate un virement reçu ; rien ne le rapproche d'un relevé. Le montant reste modifiable après paiement, la modification est tracée.
+- Un sponsor porte une saison (`sponsors.season_id`) et une saison porte un sponsor principal (`seasons.sponsor_id`) : les deux liens sont indépendants, rien ne les accorde.
+- Rien n'a été regardé dans un navigateur.
+
 ## Définition de terminé
 
 - `php artisan test`, Pint, `npm run build` et `npm run test:e2e` passent.
