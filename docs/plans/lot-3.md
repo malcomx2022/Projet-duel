@@ -527,6 +527,8 @@ Laissé en l'état, à savoir :
 - « Joueurs actifs » compte aussi les comptes de l'équipe.
 - Le montant d'un sponsor n'est affiché qu'en FCFA, sans lire sa colonne de devise.
 
+Suite complète après les corrections : 722 tests, 721 verts et 1 échec. L'échec était un test du lot 2 (`GameFoundationTest`) qui supposait la table des réglages vide au départ ; la migration `…000007` y crée désormais trois réglages. Le test a été adapté et repasse avec son fichier (14 tests). La suite complète n'a pas été relancée après ce dernier changement, qui ne touche qu'une assertion de test. Pint passe ; côté PWA, `npm run build` et les 17 tests Playwright sont passés au groupe I et la PWA n'a pas changé depuis.
+
 Toujours non vérifié :
 
 - Aucun écran n'a été regardé dans un navigateur, sur aucun des dix modules.

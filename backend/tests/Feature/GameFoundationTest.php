@@ -86,7 +86,9 @@ it('pose les réglages du moteur sans toucher à ceux de la page Réglages', fun
 it('rend visibles les réglages ajoutés par le seeder, même cache déjà chargé', function () {
     $settings = app(Settings::class);
     DB::table('settings')->insert(['key' => 'duel.questions', 'value' => '7']);
-    expect($settings->all())->toHaveCount(1); // le cache est chargé, comme sur un serveur déjà en service
+    // Le cache est chargé, comme sur un serveur déjà en service, et il ne connaît pas encore ce réglage du seeder.
+    // (La table n'est pas vide au départ : la migration du lot 3 y crée trois réglages.)
+    expect($settings->all())->toHaveKey('duel.questions')->not->toHaveKey('duel.elo_k');
 
     $this->seed();
 
