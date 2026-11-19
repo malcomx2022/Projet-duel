@@ -6,6 +6,7 @@ use App\Models\AdminUser;
 use App\Models\AuditLog;
 use App\Models\Player;
 use App\Models\Question;
+use App\Models\QuestionReport;
 use App\Models\QuestionTranslation;
 use App\Models\Reward;
 use App\Models\Season;
@@ -34,6 +35,7 @@ class AppServiceProvider extends ServiceProvider
             'audit_log' => AuditLog::class,
             'question' => Question::class,
             'question_translation' => QuestionTranslation::class,
+            'question_report' => QuestionReport::class,
             'season' => Season::class,
             'sponsor' => Sponsor::class,
             'reward' => Reward::class,

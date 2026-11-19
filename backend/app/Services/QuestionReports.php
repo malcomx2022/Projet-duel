@@ -2,6 +2,7 @@
 
 namespace App\Services;
 
+use App\Models\AdminUser;
 use App\Models\Player;
 use App\Models\Question;
 use Illuminate\Database\UniqueConstraintViolationException;
@@ -16,6 +17,38 @@ use Symfony\Component\HttpKernel\Exception\ConflictHttpException;
 class QuestionReports
 {
     public function __construct(private Settings $settings) {}
+
+    /**
+     * Traite d'un coup tous les signalements ouverts d'une question (administration).
+     * Avec $retire, la question sort du jeu ; sinon elle garde son statut : remise « À valider » par le seuil,
+     * elle se republie dans le module Questions.
+     *
+     * @return int Nombre de signalements traités
+     */
+    public function handle(Question $question, AdminUser $by, bool $retire): int
+    {
+        return DB::transaction(function () use ($question, $by, $retire) {
+            $handled = DB::table('question_reports')
+                ->where('question_id', $question->id)
+                ->where('status', 'open')
+                ->update(['status' => 'handled', 'handled_by' => $by->id, 'handled_at' => now(), 'updated_at' => now()]);
+
+            if ($handled === 0) {
+                return 0;
+            }
+
+            if ($retire) {
+                app(QuestionWorkflow::class)->retire($question);
+            }
+
+            // Une ligne au journal pour le lot de signalements, pas une par joueur.
+            Audit::record('question_report.handled', $question, null, array_filter(['ref' => $question->ref]) + [
+                'reports' => $handled, 'decision' => $retire ? 'retired' : 'dismissed',
+            ]);
+
+            return $handled;
+        });
+    }
 
     /**
      * @throws AccessDeniedHttpException Le joueur n'a jamais répondu à cette question

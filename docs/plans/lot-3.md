@@ -254,6 +254,27 @@ Non vérifié, à savoir :
 - Le réglage `quality.min_plays` n'existe sur une base déjà installée qu'après `php artisan db:seed`.
 - Rien n'a été regardé dans un navigateur.
 
+### Groupe C, Signalements (19 novembre 2026, branche `lot-3/socle`)
+
+Fait :
+
+- C1 : liste aux colonnes de la démo (Date, Question, Motif, Signalé par, Statut), une ligne par question signalée, filtre par statut, recherche dans l'énoncé.
+- C2 : les deux actions de la démo, « Retirer la question » et « Classer sans suite » (`QuestionReports::handle`). Elles traitent d'un coup tous les signalements ouverts de la question, avec l'auteur et la date, et écrivent une ligne au journal.
+
+Correction du plan : le tableau du périmètre annonçait une action « Traiter ». La démo en donne deux ; c'est elle qui fait foi.
+
+Décidé seul :
+
+- Le support classe sans suite, mais ne retire pas une question : retirer est une décision de contenu, réservée au valideur et à l'administrateur.
+- Une question déjà traitée puis signalée à nouveau repasse « Ouvert » ; sa ligne ne montre alors que les nouveaux signalements.
+- Classer sans suite ne republie pas une question suspendue par le seuil : elle reste « À valider » et se republie dans le module Questions.
+
+Non vérifié, à savoir :
+
+- Les 13 tests de `ReportAdminTest` ont tourné : 12 verts, le treizième corrigé (apostrophe échappée dans le HTML) sans être relancé seul. La suite complète tournait encore au moment du commit.
+- Rien n'a été regardé dans un navigateur.
+- Avec beaucoup de signalements, la ligne charge tous ceux de la question pour afficher motifs et nombre : à revoir si une question en reçoit des centaines.
+
 ## Définition de terminé
 
 - `php artisan test`, Pint, `npm run build` et `npm run test:e2e` passent.

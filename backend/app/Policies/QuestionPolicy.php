@@ -53,6 +53,18 @@ class QuestionPolicy
         return $user->role->allows('questions') && $question->status === 'published';
     }
 
+    // Module « Signalements » : classer sans suite est ouvert au support aussi.
+    public function dismissReports(AdminUser $user, Question $question): bool
+    {
+        return $user->role->allows('reports') && $question->reports()->where('status', 'open')->exists();
+    }
+
+    // Retirer une question est une décision de contenu : il faut aussi le droit sur le module Questions.
+    public function retireReported(AdminUser $user, Question $question): bool
+    {
+        return $user->role->allows('questions') && $this->dismissReports($user, $question);
+    }
+
     public function delete(AdminUser $user, Question $question): bool
     {
         return false;

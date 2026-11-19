@@ -62,6 +62,12 @@ class Question extends Model
             && ($rate > $settings->int('quality.rate_high') || $rate < $settings->int('quality.rate_low'));
     }
 
+    /** @return HasMany<QuestionReport, $this> */
+    public function reports(): HasMany
+    {
+        return $this->hasMany(QuestionReport::class);
+    }
+
     /** @return HasOne<QuestionTranslation, $this> */
     public function fr(): HasOne
     {

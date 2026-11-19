@@ -77,6 +77,25 @@ return [
         'validate_confirm' => 'La question entre dans le tirage des duels dès maintenant.',
         'retire_confirm' => 'La question sort du tirage. Les duels en cours la gardent.',
     ],
+    'reports' => [
+        'label' => 'Signalements',
+        'description' => "Questions signalées par les joueurs. Trois signalements suspendent la question jusqu'à relecture.",
+        'date' => 'Date',
+        'question' => 'Question',
+        'reason' => 'Motif',
+        'by' => 'Signalé par',
+        'players' => '{1} :count joueur|[2,*] :count joueurs',
+        'status' => 'Statut',
+        'statuses' => [
+            'open' => 'Ouvert',
+            'handled' => 'Traité',
+        ],
+        'retire' => 'Retirer la question',
+        'retire_confirm' => 'La question sort du tirage et ses signalements ouverts sont traités.',
+        'retire_done' => 'Question retirée du jeu et signalement traité.',
+        'dismiss' => 'Classer sans suite',
+        'dismiss_done' => 'Signalement classé sans suite.',
+    ],
     'groups' => [
         'steering' => 'Pilotage',
         'content' => 'Contenu',
@@ -104,6 +123,9 @@ return [
                 'deleted' => 'Question supprimée',
                 'imported' => 'Questions importées',
                 'suspended' => 'Question remise à valider après signalements',
+            ],
+            'question_report' => [
+                'handled' => 'Signalements traités',
             ],
             'question_translation' => [
                 'created' => 'Texte de question créé',
