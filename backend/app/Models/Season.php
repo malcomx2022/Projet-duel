@@ -4,10 +4,20 @@ namespace App\Models;
 
 use App\Models\Concerns\Auditable;
 use Illuminate\Database\Eloquent\Model;
+use Illuminate\Database\Eloquent\Relations\BelongsTo;
 
 class Season extends Model
 {
     use Auditable;
+
+    // Le statut n'y est pas : il ne change que par App\Services\Seasons.
+    protected $fillable = ['name', 'starts_on', 'ends_on', 'event', 'sponsor_id'];
+
+    /** @return BelongsTo<Sponsor, $this> */
+    public function sponsor(): BelongsTo
+    {
+        return $this->belongsTo(Sponsor::class);
+    }
 
     protected function casts(): array
     {

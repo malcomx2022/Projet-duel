@@ -249,7 +249,6 @@ Testé : 44 tests dans `QuestionAdminTest`, tous verts (droits par rôle, saisie
 
 Non vérifié, à savoir :
 
-- La suite complète tournait encore au moment du commit : seuls `QuestionAdminTest` et les tests du groupe A ont été relancés après ces changements.
 - Un membre peut modifier la question « À valider » d'un autre, puis la valider : l'auteur d'origine reste l'auteur. À trancher à la relecture.
 - Le réglage `quality.min_plays` n'existe sur une base déjà installée qu'après `php artisan db:seed`.
 - Rien n'a été regardé dans un navigateur.
@@ -263,6 +262,8 @@ Fait :
 
 Correction du plan : le tableau du périmètre annonçait une action « Traiter ». La démo en donne deux ; c'est elle qui fait foi.
 
+Testé : 13 tests dans `ReportAdminTest`. Suite complète relancée après les groupes A, B et C : 542 tests verts, aucun échec (495 s). Pint passe.
+
 Décidé seul :
 
 - Le support classe sans suite, mais ne retire pas une question : retirer est une décision de contenu, réservée au valideur et à l'administrateur.
@@ -271,9 +272,34 @@ Décidé seul :
 
 Non vérifié, à savoir :
 
-- Les 13 tests de `ReportAdminTest` ont tourné : 12 verts, le treizième corrigé (apostrophe échappée dans le HTML) sans être relancé seul. La suite complète tournait encore au moment du commit.
 - Rien n'a été regardé dans un navigateur.
 - Avec beaucoup de signalements, la ligne charge tous ceux de la question pour afficher motifs et nombre : à revoir si une question en reçoit des centaines.
+
+### Groupe D, Saisons (19 novembre 2026, branche `lot-3/socle`)
+
+Fait :
+
+- D1 : liste aux colonnes de la démo (Saison, Début, Fin, Événement, Sponsor principal, Statut) et formulaire ; une saison naît au statut Brouillon ; deux saisons ne se chevauchent pas.
+- D2 : Programmer et Activer (`Seasons`). Une seule saison active : l'administration le vérifie, et un index unique partiel de la base le garantit (migration `…000006`).
+- D3 : Clore fige le classement dans `season_standings`, dans l'ordre du classement du jeu, puis remet tous les niveaux à 1200 et vide les classements en cache. Les comptes de l'équipe et les joueurs suspendus ne sont pas classés.
+- D4 : avant de clore, la fenêtre annonce le nombre de joueurs touchés et fait retaper le nom de la saison.
+
+Droits : module ouvert au commercial et à l'administrateur ; Activer et Clore à l'administrateur seul. Une saison terminée ne se modifie plus. Aucune saison ne se supprime.
+
+Testé : 26 tests dans `SeasonAdminTest`, tous verts (droits, saisies invalides, six cas de dates, actions par statut, classement figé ligne par ligne, cache du classement, journal). Pint passe.
+
+Écarts avec la démo :
+
+- L'événement d'appui se choisit dans la liste de `config/duel.php`, au lieu d'un texte libre : c'est son code qui relie la saison à ses questions. Les précisions de la démo (« Ouidah », « date à confirmer ») n'ont donc pas de champ.
+- Le sponsor principal se choisit parmi les sponsors enregistrés, au lieu d'un texte libre.
+- Programmer, Activer et Clore demandent une confirmation.
+
+Non vérifié, à savoir :
+
+- La saison ne passe pas seule à « Active » à sa date de début : quelqu'un doit cliquer sur Activer le 28 décembre. Ce point, relevé à la relecture du lot 2, n'est pas dans le plan validé ; à décider.
+- Clore pendant que des duels sont en cours : un duel qui se termine juste après applique son gain de niveau au niveau remis à 1200. Non testé.
+- La clôture n'a été essayée qu'avec six joueurs ; l'essai sur une copie de la base reste à faire avant le 17 janvier (voir « Risques »).
+- Rien n'a été regardé dans un navigateur.
 
 ## Définition de terminé
 
