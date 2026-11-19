@@ -18,6 +18,14 @@ Référence de travail condensée, à jour au 18 novembre 2026. Les deux PDF de 
 | 17 nov. 2026 | Aucune mise d'argent entre joueurs ; lots offerts par les sponsors. |
 | 18 nov. 2026 | Administration en 27 modules, 4 rôles ; API pilotées depuis l'administration. |
 | 18 nov. 2026 | MVP limité au jeu et à l'administration de base (lots 1 à 4). |
+| 19 nov. 2026 | Lot 1 terminé et fusionné dans `main`. Plan du lot 2 validé (`docs/plans/lot-2.md`). |
+| 19 nov. 2026 | Points de ville : chaque joueur crédite sa ville de son score divisé par 10 à chaque duel, victoire ou défaite. |
+| 19 nov. 2026 | Égalité : question décisive en duel direct seulement ; sinon le résultat est « Égalité ». |
+| 19 nov. 2026 | Trois signalements ouverts repassent la question au statut « À valider ». |
+| 19 nov. 2026 | Le joueur change de ville et de langue par `PATCH /me`. |
+| 19 nov. 2026 | Jamais d'adversaire simulé : l'équipe enregistre des parties avant le lancement, avec des comptes marqués et exclus des classements. |
+| 19 nov. 2026 | Commande `questions:import` : crée les questions « À valider » depuis `contenu/questions/`, sans jamais publier. L'import en lot de l'administration reste au lot 8. |
+| 19 nov. 2026 | La série de jours n'avance que par le défi du jour. L'onglet Parcours reste « Bientôt disponible » jusqu'au lot 6. |
 
 ## Questions ouvertes
 
@@ -104,6 +112,7 @@ Trois clients : le jeu (jeton Sanctum), l'administration (session et double auth
 | POST | /players | MVP |
 | POST | /players/verify-phone | MVP |
 | GET | /me | MVP |
+| PATCH | /me | MVP |
 | POST | /duels | MVP |
 | GET | /duels/{id}/question | MVP |
 | POST | /duels/{id}/answers | MVP |
@@ -133,7 +142,7 @@ Trois clients : le jeu (jeton Sanctum), l'administration (session et double auth
 | GET | /partner/trails | Lot 7 |
 | POST | /partner/webhooks | Lot 7 |
 
-Tous les chemins sont préfixés par `/api/v1`. Codes d'erreur stables : `unauthenticated`, `forbidden`, `not_found`, `validation_failed`, `rate_limited`, `endpoint_disabled`, `conflict`.
+Tous les chemins sont préfixés par `/api/v1`. Codes d'erreur stables : `unauthenticated`, `forbidden`, `not_found`, `validation_failed`, `rate_limited`, `endpoint_disabled`, `conflict`, `maintenance` (503 : jeu fermé par le réglage de maintenance, ou banque de questions insuffisante).
 
 Webhooks sortants : `duel.completed`, `season.closed`, `payment.succeeded`, `payment.refunded`, `trail.purchased`, `trail.completed`, `reward.assigned`, `question.published`. Signature HMAC-SHA256 dans `X-DuelBenin-Signature`, cinq tentatives sur 24 heures.
 

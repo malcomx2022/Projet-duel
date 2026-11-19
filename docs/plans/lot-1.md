@@ -1,6 +1,6 @@
 # Plan du lot 1 : socle
 
-Échéance : lundi 23 novembre 2026. Statut : à valider par Gislain avant de coder.
+Échéance : lundi 23 novembre 2026. Statut : tâches A à G terminées et relues le 19 novembre 2026 ; en attente de la validation de Gislain et de la fusion dans `main`. Voir le compte rendu en fin de document.
 
 À la fin du lot 1, le dépôt contient un backend Laravel et une PWA Vue qui démarrent, un schéma de base prêt pour le jeu, un joueur invité qui peut se créer et se retrouver, une administration où l'on se connecte avec un rôle, un journal d'audit qui trace les actions, et une intégration continue qui refuse un changement cassé.
 
@@ -222,3 +222,80 @@ Questions pour Gislain avant de coder :
 - Toute modification d'administration est au journal.
 - `CLAUDE.md` contient les commandes réelles.
 - Le compte rendu liste ce qui est testé, ce qui ne l'est pas, et les versions installées.
+
+## Compte rendu du 19 novembre 2026
+
+Sept commits, sur des branches `lot-1/…` empilées ; la dernière, `lot-1/review-fixes`, contient tout le lot. Rien n'est poussé ni fusionné dans `main`.
+
+### État des tâches
+
+| Tâche | État | Preuve |
+| --- | --- | --- |
+| A1 à A6 | [x] | Commit `d88694a` ; commandes de `CLAUDE.md` exécutées |
+| B (schéma, seeders) | [x] | Commit `0d55507` ; `SchemaTest` ; `migrate --seed` rejoué sur une base vide |
+| C1, C2, C3 | [x] | Commit `27e72ca` ; `PlayerApiTest` |
+| C4, C5, C7 | [x] | `AdminPanelTest`, `ReviewFixesTest` |
+| C6 | [x] | Test : mot de passe seul refusé, code faux refusé, bon code accepté. Pas joué dans un navigateur |
+| D1, D2, D3 | [x] | Commit `f4765b9` ; `AuditTest`, `SettingsTest` |
+| E1 à E6 | [x] | Commit `a482505` ; `ApiBaseTest` |
+| F1 à F6 | [x] | Commit `b327bde` ; 4 tests Playwright ; un essai manuel contre la vraie API |
+| G1, G2 | [x] écrits | Commit `bb78b38`. Jamais exécutés sur GitHub : pas de dépôt distant |
+| G3 | [x] | Procédure rejouée sur un clone propre, base jetable |
+| Relecture | [x] | Agent indépendant ; corrections au commit `4665f0a` |
+
+### Ce qui est testé et passe
+
+- Backend : 144 tests Pest, 512 assertions ; Pint.
+- Frontend : `npm run build` (contrôle de types compris) ; 4 tests Playwright, API simulée d'après `backend/openapi.yaml`.
+- Installation : `composer setup`, `npm install`, démarrage de l'API et construction de la PWA sur un clone neuf.
+
+### Ce qui n'est pas testé
+
+- Les deux flux GitHub Actions, et les versions des actions qu'ils appellent.
+- Le parcours de la double authentification dans un navigateur ; la fidélité visuelle de l'administration à `demo/admin/index.html` (seuls les libellés sont comparés).
+- La forme des réponses de l'API face à `openapi.yaml` (le test ne compare que chemins et méthodes) ; le fichier n'est pas passé par un validateur OpenAPI.
+- Le repli de la langue de l'API quand la base et le cache sont en panne.
+- La PWA hors connexion et sur réseau lent (prompt 5.5).
+
+### Versions installées
+
+PHP 8.4.0, Laravel 12.73, Filament 5.11, Pest 3.8, PostgreSQL 16, Redis 7 ; Node 24.19, Vue 3.5, Vite 8.3, Tailwind 4.3, vue-i18n 11.4, Pinia 4.1, vue-router 5.5, TypeScript 6.0, Playwright 1.65.1.
+
+### Décisions prises sans validation
+
+1. Code d'erreur `maintenance` pour le 503 du mode maintenance. Il manque à la liste des codes stables de `docs/contexte-projet.md`.
+2. `GET /health` répond 503 quand un service est en panne (le plan ne décrivait que le 200).
+3. Les tests Playwright simulent l'API : la limite de 30 créations par heure les ferait échouer contre la vraie.
+4. Adresses de la PWA en `#`, comme la démo.
+5. Liste des villes et total de 12 cartes recopiés dans le frontend, faute de point d'accès.
+6. Script `composer setup` pour tenir la procédure en cinq commandes.
+7. Redis ajouté au flux `backend` : sans lui les tests passent, mais huit fois plus lentement sur le poste.
+8. Un admin ne peut plus changer son propre rôle.
+9. La racine `/` du backend mène à `/admin` ; la page d'accueil du gabarit Laravel est retirée.
+
+### Écarts avec les démos
+
+- Jeu : pas de panneau de présentation ni de badge « Démo » ; accueil sans défi du jour, sponsor ni changement de ville (lot 2) ; la saison s'affiche sans la mention de l'événement.
+- Administration : aucun écart connu sur « Équipe et rôles », « Journal » et « Réglages » ; comparaison limitée aux libellés.
+
+### Reste à faire, hors lot 1
+
+| Sujet | Où |
+| --- | --- |
+| Proxys de confiance derrière Traefik (limite par IP, adresse au journal) | Lot 4, avant la production |
+| Joueur suspendu refusé par l'API | Début du lot 2 |
+| Mot de passe provisoire sans changement forcé | Décision de Gislain |
+| Écriture du journal dans la même transaction que la modification | À vérifier sur Filament 5 |
+| Test de contrat sur la forme des réponses | Prompt 7.3 |
+| Polices hébergées localement, manifeste et icônes de la PWA | Prompt 5.5 |
+| Détail des erreurs par champ sur l'écran d'arrivée | Lot 2 |
+| `device_hash` envoyé par la PWA | Lot 4 (anti-triche) |
+
+### Questions pour Gislain
+
+1. Fusionner le lot 1 dans `main` maintenant ?
+2. Créer le dépôt GitHub privé, pour faire tourner les deux flux une première fois ?
+3. Mot de passe provisoire : lien d'invitation à usage unique, ou changement obligatoire à la première connexion ?
+4. Garder le code d'erreur `maintenance` et l'ajouter à `docs/contexte-projet.md` ?
+5. Renommer `claude-a-installer/` en `.claude/` : les agents et les skills cités par `docs/prompts.md` ne sont pas installés.
+6. Contenu : 12 questions sur les 500 visées au lancement. Lancer la rédaction en parallèle du lot 2 ?

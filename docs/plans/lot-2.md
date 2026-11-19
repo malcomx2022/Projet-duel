@@ -1,0 +1,359 @@
+# Plan du lot 2 : le jeu
+
+Échéance : lundi 7 décembre 2026. Statut : validé par Gislain le 19 novembre 2026, avec les huit recommandations et les décisions notées en fin de document ; le code peut commencer. Écrit le 19 novembre 2026, à partir de `docs/contexte-projet.md`, de `demo/jeu/index.html`, du schéma livré au lot 1 et des prompts 3.1 à 3.10 et 5.1 à 5.6 de `docs/prompts.md`.
+
+À la fin du lot 2, un joueur lance un duel de sept questions depuis la PWA, joue contre un adversaire en direct ou contre une partie enregistrée, voit son résultat, fait gagner des points à sa ville, gagne une carte, joue le défi du jour et consulte les ligues et son carnet. Le serveur décide de tout : tirage, temps, score, niveau.
+
+## Périmètre
+
+Dans le lot :
+
+- Tirage des questions, moteur de duel (question, réponse, temps, score), question décisive.
+- Duel direct, duel différé, défi par lien, résultat, niveau Elo, points de ville.
+- Défi du jour et série de jours.
+- Classements des villes et des joueurs.
+- Cartes à collectionner.
+- Signalement d'une question par un joueur.
+- Temps réel du duel direct, repli par requêtes courtes, reprise après coupure.
+- Écrans du jeu : duel, résultat et partage, accueil complet, ligues, carnet.
+- PWA installable et légère, passe d'accessibilité (voir la ligne de coupe au calendrier).
+
+Hors du lot (ne pas commencer) :
+
+- Modules d'administration Questions, Saisons, Joueurs, Duels, Signalements, Sponsors, Lots, Tableau de bord ; page Réglages complète : lot 3.
+- Vérification du téléphone (`POST /players/verify-phone`), SMS, règles de détection de triche, mesure PostHog, test de charge, sauvegardes : lot 4.
+- Paiements, parcours, API partenaires, tournois, coupons, import en lot, notifications : lots 5 à 8. L'onglet Parcours reste une route vide.
+- Emplacement sponsor de l'accueil : il dépend du module Sponsors (lot 3) et d'un logo que le schéma ne stocke pas.
+
+## Contradictions et trous relevés
+
+Chaque ligne porte une recommandation. Gislain les a toutes acceptées le 19 novembre 2026 : elles font foi.
+
+| N° | Constat | Sources | Recommandation |
+| --- | --- | --- | --- |
+| 1 | Points de ville : « chaque duel rapporte des points à la ville du joueur » d'un côté, « les points de la ville du gagnant » de l'autre. La démo crédite la ville à chaque duel, même perdu (score divisé par 10). | `contexte-projet.md`, démo du jeu ; prompt 3.4 | Suivre le contexte et la démo : chaque joueur crédite sa ville de son score divisé par 10, victoire ou défaite. |
+| 2 | Égalité : « question décisive », mais la démo affiche un résultat « Égalité ». Et une partie enregistrée n'a pas de huitième réponse. | `contexte-projet.md` ; démo du jeu | Question décisive en duel direct seulement ; si les deux se trompent, ou en duel différé, le résultat est « Égalité ». |
+| 3 | « Trois signalements suspendent la question », mais aucun statut « Suspendue » n'existe. | Démo d'administration ; statuts de référence | La question repasse au statut « À valider » : elle sort du tirage et attend le valideur. |
+| 4 | Changer de ville depuis l'accueil (démo, prompt 5.4) : aucun point d'accès ne le permet. | Démo du jeu ; catalogue d'API | Ajouter `PATCH /me` (ville, langue). Les points déjà donnés restent à l'ancienne ville. |
+| 5 | Le format de `contenu/questions/` ne porte ni thème, ni difficulté, ni événement, que le tirage exige. Les 12 questions existantes sont « à valider ». | `contenu/questions/README.md` ; table `questions` | Ajouter `theme`, `difficulte`, `evenement` au format. Voir aussi la question 2 en fin de document. |
+| 6 | Le lot 1 annonçait un schéma que le lot 2 ne toucherait plus. Cinq manques sont apparus en écrivant les contrats (voir « Migrations »). | `lot-1.md`, tâche B | Une migration d'ajout, sans rien réécrire. |
+| 7 | La saison Vodun est « Programmée » jusqu'au 28 décembre : aucune saison active d'ici là, donc aucun point de ville possible en recette. Le passage à « Active » appartient au lot 3. | Seeder ; `city_scores.season_id` obligatoire | Hors saison active, le duel se joue et le niveau bouge, sans point de ville. Une saison « Pré-saison » est créée à la main en recette. |
+| 8 | Rien ne dit qui affronter quand la base est vide : au lancement, aucune partie enregistrée n'existe. La démo utilise un adversaire simulé. | Démo du jeu ; règles du duel | Voir la question 1 en fin de document. Jamais d'adversaire simulé présenté comme un joueur. |
+
+## Règles retenues
+
+Toutes les valeurs chiffrées viennent de `settings`.
+
+- **Tirage** : 7 questions publiées, valides à la date du jour, traduites dans la langue de chaque joueur du duel, dans au moins 4 des 7 thèmes (Patrimoine, Histoire, Rites publics, Langues, Gastronomie, Musique et arts, Géographie), avec 2 faciles, 3 moyennes, 2 difficiles, en visant 40 % de questions de l'événement de la saison active. Reproductible depuis la graine du duel.
+- **Repli du tirage** quand la banque est trop petite : on relâche dans l'ordre la part d'événement, puis le nombre de thèmes, puis la répartition des difficultés. Moins de 7 questions servables : `503 maintenance` et une alerte au journal applicatif.
+- **Rythme** : chaque joueur avance à son rythme sur les mêmes questions. Un duel direct, ce sont deux parties jouées en parallèle ; l'écran montre le score de l'adversaire à mesure. Le moteur est donc le même en direct et en différé.
+- **Temps** : le serveur note l'heure d'envoi de chaque question et l'heure de réception de la réponse. Au-delà de 8 secondes, plus une tolérance de réseau, la réponse compte comme temps écoulé.
+- **Score** : 100 points par bonne réponse ; bonus de 0 à 50, proportionnel au temps restant, arrondi à l'entier inférieur ; aucun bonus sous 400 ms.
+- **Niveau** : Elo classique, facteur K en réglage. En duel différé, seul le joueur présent voit son niveau bouger : la partie enregistrée ne rapporte et ne coûte rien à son auteur.
+- **Abandon** : 2 minutes sans réponse closent la partie du joueur ; ses questions restantes comptent comme temps écoulé.
+- **Carte** : une victoire donne une carte non exclusive que le joueur n'a pas, choisie d'après la graine du duel. Rien à acheter, rien à miser.
+- **Joueur suspendu** : refusé sur tous les points d'accès du jeu (`403 forbidden`). Défaut relevé à la relecture du lot 1.
+
+## Migrations
+
+Un fichier d'ajout, `…_add_game_engine_columns.php`. Aucune table existante n'est recréée.
+
+| Table | Changement | Pourquoi |
+| --- | --- | --- |
+| `duel_answers` | `served_at` (horodatage à la milliseconde), `answered_at` (nul), `elapsed_ms` devient nul | La ligne se crée à l'envoi de la question : c'est elle qui horodate. L'unicité (`duel_id`, `player_id`, `position`) interdit déjà la seconde réponse. |
+| `duels` | `source_duel_id` (nul, vers `duels`) | Duel différé et défi par lien : la partie enregistrée rejouée. |
+| `duels` | `daily_challenge_id` (nul) ; unique sur (`daily_challenge_id`, `player_a_id`) | Défi du jour : une tentative par joueur. |
+| `duels` | `elo_delta_a`, `elo_delta_b`, `city_points_a`, `city_points_b` (entiers, nuls) | Écran de résultat, et restitution quand un duel suspect est annulé (lot 3). |
+| `duels` | index sur `player_a_id` et sur `player_b_id` | Mes duels, limite par heure, paires en boucle (lot 4). PostgreSQL n'indexe pas les clés étrangères. |
+| `daily_challenges` (nouvelle) | `played_on` (date de Cotonou), `country`, `question_ids` (JSON de 5 identifiants) ; unique sur (`played_on`, `country`) | Fige le tirage du jour : une question publiée ou retirée à midi ne doit pas changer le défi. |
+| `players` | `streak_joker_used_on` (date, nul) | Un joker par semaine. |
+| `player_cards` | `duel_id` (nul) | Carte débloquée à afficher sur le résultat. |
+| `players` | `is_staff` (booléen, faux par défaut) | Comptes de l'équipe qui enregistrent des parties avant le lancement : exclus des classements et, au lot 3, des lots. |
+
+| `questions` | `ref` (nul, unique) | Référence du fichier de contenu : la commande d'import s'en sert pour ne pas créer de doublon. Ajouté au groupe A. |
+
+Réglages ajoutés par le seeder, sans écraser l'existant : `duel.search_seconds` 10, `duel.resume_seconds` 120, `duel.grace_ms` 1000, `duel.elo_k` 32, `duel.elo_window` 200, `duel.per_hour` 20, `duel.min_themes` 4, `duel.mix` [2, 3, 2], `duel.event_share` 40, `duel.city_divisor` 10, `daily.questions` 5, `streak.jokers_per_week` 1, `reports.suspend_after` 3. Ils sont dans `Settings::ENGINE_KEYS`, à part de `Settings::KEYS` : la page Réglages enregistre toutes les clés de `KEYS` et aurait remis ces valeurs à zéro. Leur saisie dans la page est au lot 3.
+
+## Tâches
+
+Chaque tâche se termine par un test qui passe. Les valeurs attendues des tests de score sont calculées à la main dans le test.
+
+### A. Schéma et garde
+
+| N° | Tâche | Critère d'acceptation |
+| --- | --- | --- |
+| A1 | Migration d'ajout et réglages | `migrate` réussit sur la base du lot 1 ; test des nouvelles contraintes d'unicité |
+| A2 | Modèles `Duel`, `Question`, `Card`, `DailyChallenge` et leurs fabriques | Une fabrique produit une banque jouable (thèmes, difficultés, traductions) |
+| A3 | Intergiciel « joueur actif » sur les routes du jeu | Test : jeton d'un joueur suspendu, 403 partout sauf `/health` |
+| A4 | Seeder local des 12 questions de la démo, publiées en environnement `local` seulement | Refuse de tourner hors `local` |
+| A5 | Commande `questions:import {fichier}` : lit un fichier de `contenu/questions/`, crée les questions au statut « À valider » avec leurs traductions, sans jamais publier | Tests : statut « À valider » ; relance sans doublon (clé `ref`) ; ligne invalide refusée avec son numéro ; question sans source refusée ; une entrée au journal d'audit par import |
+| A6 | Commande `players:staff {pseudo}` : marque ou démarque un compte de l'équipe | Test : un compte marqué n'apparaît dans aucun classement |
+
+### B. Tirage (prompt 3.1)
+
+| N° | Tâche | Critère d'acceptation |
+| --- | --- | --- |
+| B1 | Service de tirage | Tests : 7 questions, 4 thèmes au moins, répartition 2/3/2, dates de validité, part d'événement |
+| B2 | Reproductibilité | Test : même graine, même tirage, même ordre |
+| B3 | Langues | Test : aucune question non traduite servie ; duel entre un joueur `fr` et un joueur `en` |
+| B4 | Repli | Tests : chaque niveau de repli ; `503` sous 7 questions |
+
+### C. Moteur (prompts 3.3 et 3.4)
+
+| N° | Tâche | Critère d'acceptation |
+| --- | --- | --- |
+| C1 | `GET /duels/{id}/question` | Test : la réponse ne contient ni `correct_index` ni explication ; un second appel renvoie la même question et un temps restant plus court |
+| C2 | `POST /duels/{id}/answers` | Tests : bonne et mauvaise réponse ; temps du client ignoré ; après 8 s, temps écoulé ; seconde réponse `409 conflict` ; mauvaise position `409` |
+| C3 | Calcul du score | Un test par règle : 100 points, bonus à 0 s, à 4 s, à 8 s, aucun bonus sous 400 ms |
+| C4 | Clôture | Tests : fin quand les deux ont fini ; abandon après 2 minutes |
+| C5 | Question décisive | Tests : égalité en direct, huitième question ; le plus rapide des deux justes gagne ; deux erreurs, égalité |
+| C6 | Niveau Elo et points de ville | Tests : victoire, défaite, égalité, valeurs calculées à la main ; duel différé, l'auteur de la partie enregistrée n'est pas touché ; hors saison active, aucun point de ville |
+
+### D. Appariement et résultat (prompts 3.2 et 3.5)
+
+| N° | Tâche | Critère d'acceptation |
+| --- | --- | --- |
+| D1 | `POST /duels`, duel direct | Test : deux joueurs de niveau proche se retrouvent dans le même duel |
+| D2 | Bascule en différé après 10 s | Test : sans adversaire, le duel devient différé à la première requête passé le délai ; aucune tâche de fond requise |
+| D3 | Choix de la partie enregistrée | Tests : jamais soi-même ; niveau proche ; questions que le joueur n'a pas déjà vues |
+| D4 | Défi par lien | Test : `POST /duels` avec `challenge` crée un duel différé contre la partie désignée |
+| D5 | Limites | Tests : un seul duel en cours par joueur (`409`) ; limite par heure, par joueur et par appareil (`429`) |
+| D7 | Aucune partie enregistrée disponible | Test : le joueur joue seul, son résultat reste « en attente d'adversaire » (`outcome` nul) et sa partie devient une partie enregistrée pour le suivant |
+| D6 | `GET /duels/{id}` | Tests : victoire, défaite, égalité, en attente de l'adversaire ; duel d'un autre joueur `403` ; la réponse suffit à l'écran de résultat sans autre appel |
+
+### E. Défi du jour (prompt 3.6)
+
+| N° | Tâche | Critère d'acceptation |
+| --- | --- | --- |
+| E1 | Tirage figé du jour, heure de Cotonou | Test : deux joueurs reçoivent les 5 mêmes questions ; une question retirée dans la journée ne change rien |
+| E2 | Une tentative par joueur | Test : seconde tentative `409 conflict` |
+| E3 | `GET /daily-challenge` et classement du jour | Test : rang, score, état « déjà joué » |
+| E4 | Série et joker | Tests : série qui continue, série qui casse, joker utilisé, un seul joker par semaine |
+
+### F. Classements, cartes, signalements (prompts 3.7, 3.8, 3.10)
+
+| N° | Tâche | Critère d'acceptation |
+| --- | --- | --- |
+| F1 | `GET /leaderboards/cities` | Tests : Bénin et diaspora séparés ; ordre ; saison active ; ville du joueur signalée ; curseur |
+| F2 | `GET /leaderboards/players` | Tests : ordre par niveau ; rang du joueur ; curseur |
+| F3 | Lecture par Redis, PostgreSQL comme source | Test : le classement Redis se reconstruit depuis la base par une commande |
+| F4 | Attribution d'une carte | Tests : après victoire ; pas de doublon ; plus de carte disponible ; exclusives exclues |
+| F5 | `GET /cards` | Test : 12 cartes, état possédée ou non, nom dans la langue du joueur |
+| F6 | `POST /question-reports` | Tests : question jouée par le joueur seulement ; pas de doublon ; au troisième signalement ouvert, statut « À valider » et entrée au journal d'audit, auteur « Système » |
+| F7 | `PATCH /me` (si le constat 4 est accepté) | Tests : ville hors liste refusée ; pays et ligue recalculés |
+
+### G. Temps réel (prompt 3.9)
+
+| N° | Tâche | Critère d'acceptation |
+| --- | --- | --- |
+| G1 | Canal privé `duel.{id}` | Tests : un participant est autorisé, un autre joueur refusé |
+| G2 | Événements : adversaire trouvé, progression de l'adversaire, fin du duel | Test : l'événement de progression porte le score, jamais la réponse choisie ni la bonne réponse |
+| G3 | Repli par requêtes courtes | Test : tout le duel se joue sans WebSocket |
+| G4 | Reprise | Tests : reprise dans les 2 minutes, le temps de la question a continué de courir ; abandon au-delà |
+
+### H. Écrans du jeu (prompts 5.1 à 5.4)
+
+| N° | Tâche | Critère d'acceptation |
+| --- | --- | --- |
+| H1 | Écran de duel : recherche, scores, losanges, barre de temps, question, quatre réponses, explication | Playwright : duel complet ; temps écoulé ; double appui ; reprise après coupure |
+| H2 | Résultat et partage : issue, points, niveau, ville, carte, revanche, défi WhatsApp | Playwright : le lien de défi crée le duel attendu |
+| H3 | Accueil complet : défi du jour, série, changement de ville | Playwright : changement de ville |
+| H4 | Ligues et Carnet | Playwright : bascule entre les deux ligues ; exclusives marquées « Parcours » |
+| H5 | États de chargement, vide, erreur, hors connexion sur chaque écran | Liste des écarts avec la démo |
+| H6 | `device_hash` envoyé à la création du joueur ; détail des erreurs par champ à l'arrivée | Test Playwright mis à jour |
+
+### I. Finition (prompts 5.5, 5.6, 7.3, 7.5)
+
+| N° | Tâche | Critère d'acceptation |
+| --- | --- | --- |
+| I1 | PWA : manifeste, icônes, service worker, polices hébergées localement | Première page sous 200 Ko, mesurée ; temps rapportés en 3G lente |
+| I2 | Accessibilité : contraste, focus, cibles de 44 px, lecteur d'écran sur le duel, mouvement réduit | Corrections simples faites ; liste de ce qui demande une décision |
+| I3 | Test de contrat : forme des réponses face à `openapi.yaml` | Un test échoue si une réponse s'écarte du fichier |
+| I4 | Chasse à la triche | Cinq tests d'attaque : requête rejouée, temps modifié, lecture de la réponse dans le réseau, duel contre soi-même, comptes en série |
+
+## Avancement
+
+### Groupe A, terminé le 19 novembre 2026
+
+| Tâche | État | Preuve |
+| --- | --- | --- |
+| A1 | [x] | `GameFoundationTest` : unicités, horodatage, réglages du moteur |
+| A2 | [x] en partie | Modèles `Question` et `QuestionTranslation`, fabrique de banque jouable (21 questions). `Duel`, `Card` et `DailyChallenge` seront créés avec le groupe qui s'en sert |
+| A3 | [x] | Jeton d'un joueur suspendu : 403 sur `/me`, `/health` ouvert |
+| A4 | [x] | `DemoQuestionsSeeder` : refuse hors `local`, publie les 12 questions en `local` |
+| A5 | [x] | `QuestionImportTest` : statut « À valider », pas de doublon, fichier refusé en entier avec le numéro de la question fautive, une ligne au journal |
+| A6 | [x] en partie | Commande `players:staff` et journal. L'exclusion des classements se teste au groupe F, quand ils existeront |
+
+Écarts avec le plan :
+
+- `players:staff` prend l'identifiant du joueur, ou son pseudo s'il est seul à le porter : les pseudos ne sont pas uniques.
+- `questions:import` exige `--author` : la table impose un auteur, et l'auteur d'une question ne peut pas la valider. Il faut donc que le valideur soit un autre membre de l'équipe.
+- Le champ `evenement` du fichier porte l'identifiant de l'événement de la saison (`vodun_days`), pas un libellé.
+- Les 12 questions de `saison-vodun.json` ont reçu thème, difficulté et événement. Leurs sources restent « À compléter » : l'import normal les refuse, seul le seeder local les accepte.
+
+## Contrats d'API du lot
+
+Jeton Sanctum du joueur sur tous. Erreurs communes : `401 unauthenticated`, `403 forbidden` (joueur suspendu), `503 maintenance`.
+
+### POST /api/v1/duels
+
+Corps, tous les champs facultatifs : `{ "mode": "daily" }` ou `{ "challenge": "01J…" }`.
+
+Réponse 201 :
+
+```json
+{ "data": { "duel": {
+  "id": "01J…", "mode": "live", "state": "searching",
+  "questions_count": 7, "seconds": 8, "channel": "duel.01J…",
+  "opponent": null
+} } }
+```
+
+`mode` vaut `live`, `async` ou `daily` ; `state` vaut `searching` ou `playing`. `opponent`, une fois connu : `{ "nickname": "Adjoa.B", "city": "Porto-Novo" }`.
+
+Erreurs : `409 conflict` (un duel en cours, avec `details.duel_id` ; défi du jour déjà joué), `429 rate_limited`, `404 not_found` (partie défiée introuvable), `422 validation_failed`.
+
+### GET /api/v1/duels/{id}/question
+
+Réponse 200 :
+
+```json
+{ "data": {
+  "position": 3, "total": 7, "decisive": false,
+  "question_id": 412, "theme": "Histoire",
+  "prompt": "Quel roi d'Abomey a pour emblème le requin ?",
+  "answers": ["Béhanzin", "Glèlè", "Guézo", "Houégbadja"],
+  "seconds": 8, "remaining_ms": 7420
+} }
+```
+
+Jamais de `correct_index` ni d'explication. Erreurs : `403 forbidden` (pas mon duel), `409 conflict` (duel en recherche ou terminé).
+
+### POST /api/v1/duels/{id}/answers
+
+Corps : `{ "position": 3, "answer_index": 0 }` ; `answer_index` nul pour un temps écoulé constaté par le client.
+
+Réponse 200 :
+
+```json
+{ "data": {
+  "position": 3, "is_correct": true, "timed_out": false,
+  "correct_index": 0, "explanation": "Le requin est l'emblème de Béhanzin…",
+  "points": 131, "elapsed_ms": 3040,
+  "score": 362, "opponent_score": 250, "finished": false
+} }
+```
+
+Erreurs : `409 conflict` (déjà répondu, mauvaise position), `422 validation_failed`, `403 forbidden`.
+
+### GET /api/v1/duels/{id}
+
+Réponse 200 :
+
+```json
+{ "data": { "duel": {
+  "id": "01J…", "mode": "async", "state": "finished", "outcome": "win",
+  "me": { "score": 812, "elo_delta": 18, "elo": 1218, "city": "Ouidah", "city_points": 81, "answers": [true, true, false, true, true, true, false] },
+  "opponent": { "nickname": "Adjoa.B", "city": "Porto-Novo", "score": 640 },
+  "card": { "code": "requin", "icon": "requin", "name": "Requin de Béhanzin" },
+  "challenge_url": "https://…/#/defi/01J…"
+} } }
+```
+
+`outcome` vaut `win`, `lose`, `draw`, ou `null` tant que l'adversaire n'a pas fini. `card` est nul sans carte gagnée.
+
+### GET /api/v1/daily-challenge
+
+```json
+{ "data": {
+  "date": "2026-12-28", "questions_count": 5, "played": false, "duel_id": null,
+  "streak_days": 3, "joker_available": true,
+  "me": null,
+  "leaderboard": [ { "rank": 1, "nickname": "Sèna_Calavi", "city": "Abomey-Calavi", "score": 702 } ]
+} }
+```
+
+Le défi se joue par `POST /duels` avec `mode: daily`, puis par les deux points d'accès du moteur.
+
+### GET /api/v1/leaderboards/cities et /players
+
+Paramètres : `kind=home|diaspora` (villes), `cursor`.
+
+```json
+{ "data": [ { "rank": 1, "city": "Cotonou", "country": "BJ", "points": 48200, "mine": false } ],
+  "meta": { "season": { "name": "Vodun" }, "next_cursor": null } }
+```
+
+Joueurs : `{ "rank", "nickname", "city", "elo", "me" }`, et `meta.me` avec le rang du joueur.
+
+### GET /api/v1/cards
+
+`{ "data": [ { "code": "cauri", "icon": "cauri", "name": "Cauri", "exclusive": false, "owned": true, "earned_at": "2026-12-28T10:02:11Z" } ] }`
+
+### POST /api/v1/question-reports
+
+Corps : `{ "question_id": 412, "reason": "Orthographe contestée" }`, motif libre de 5 à 200 caractères. Réponse 201. Erreurs : `409 conflict` (déjà signalée), `403 forbidden` (question jamais jouée par ce joueur), `422`.
+
+### PATCH /api/v1/me (proposé)
+
+Corps : `{ "city": "Paris", "locale": "en" }`. Réponse 200, au format de `GET /me`.
+
+## Tests attendus
+
+- Un test Pest par règle de score et par règle anti-triche du lot.
+- Chaque point d'accès : succès, chaque code d'erreur, joueur suspendu, duel d'un autre joueur.
+- Aucune réponse de l'API ne contient la bonne réponse avant celle du joueur : test dédié, sur les réponses et sur les événements.
+- Playwright : duel complet, temps écoulé, double appui, reprise, lien de défi, changement de ville, ligues.
+- `openapi.yaml` mis à jour avec chaque point d'accès ; test de contrat sur la forme des réponses.
+
+## Calendrier proposé
+
+| Jour | Travail |
+| --- | --- |
+| Vendredi 20 novembre | Validation du plan et des huit constats ; A |
+| Samedi 21 et dimanche 22 | B, puis C1 à C3 |
+| Lundi 23 et mardi 24 | C4 à C6, D |
+| Mercredi 25 | E |
+| Jeudi 26 | F |
+| Vendredi 27 | G |
+| Samedi 28 au lundi 30 | H1, H2 |
+| Mardi 1er et mercredi 2 décembre | H3 à H6 |
+| Jeudi 3 et vendredi 4 | I1, I2 |
+| Samedi 5 | I3, I4 |
+| Dimanche 6 | Relecture par l'agent `qualite`, corrections |
+| Lundi 7 | Compte rendu |
+
+Ligne de coupe : si H n'est pas fini le mercredi 2 décembre au soir, I1 et I2 passent au lot 4, et l'image de score du partage est retirée. Le duel, le résultat, les ligues et le carnet ne se coupent pas.
+
+## Risques
+
+| Risque | Parade |
+| --- | --- |
+| Banque de questions vide ou trop petite : 12 questions aujourd'hui, toutes « à valider » | Fabriques pour les tests, seeder local pour le développement, commande `questions:import` pour la recette et le lancement. La validation de 500 questions reste le chemin critique du lancement |
+| Aucun adversaire au lancement | Parties enregistrées par l'équipe ; repli « en attente d'adversaire » (D7) |
+| Réseau lent : le temps mesuré par le serveur compte l'aller-retour, ce qui ampute les 8 secondes et le bonus | Tolérance `duel.grace_ms` sur l'échéance, pas sur le bonus ; mesure en 3G lente à la tâche I1 |
+| Deux comptes complices : le premier lit la correction et la souffle au second | Accepté au lot 2 ; les paires en boucle se détectent au lot 4 |
+| `device_hash` est fourni par le client, donc falsifiable | La limite par heure s'applique aussi par joueur ; la limite de création par adresse reste en place |
+| Horizon ne tourne pas sous Windows | La bascule en différé se fait à la requête, sans tâche de fond ; les événements passent par `queue:listen` en développement |
+| Reverb indisponible ou coupé | Tout le duel se joue par requêtes courtes (G3) |
+| Les parties de l'équipe ne sont pas jouées à temps | À inscrire à la liste de contrôle du lancement (prompt 8.4) |
+
+## Décisions de Gislain, 19 novembre 2026
+
+1. **Adversaire au lancement** : l'équipe joue une cinquantaine de duels avant le 28 décembre avec des comptes marqués (`is_staff`). En dernier recours, le joueur joue seul et son résultat reste « en attente d'adversaire ». Jamais d'adversaire simulé présenté comme un joueur.
+2. **Entrée des questions en base** : une commande `questions:import` crée les questions au statut « À valider », sans jamais publier. La publication reste l'affaire du valideur. Ce n'est pas le module « Import en lot » du lot 8, qui reste exclu du MVP.
+3. **Série de jours** : seul le défi du jour la fait avancer.
+4. **Onglet Parcours** : il reste visible, « Bientôt disponible », jusqu'au lot 6.
+5. **Les huit constats** : toutes les recommandations sont acceptées.
+
+Reste ouvert : le facteur K de l'Elo (32) et la fenêtre d'appariement (200 points) partent sur ces valeurs, modifiables dans `settings` ; à revoir après les premières parties réelles.
+
+## Définition de terminé
+
+- `php artisan test`, Pint, `npm run build` et `npm run test:e2e` passent.
+- Un duel complet se joue de la PWA à la base, en direct et en différé, sans WebSocket aussi.
+- Aucune réponse du serveur ne contient la bonne réponse avant celle du joueur ; le test dédié passe.
+- Chaque valeur de règle vient de `settings` ; aucune n'est écrite dans le code.
+- `backend/openapi.yaml` décrit tous les points d'accès du lot ; le test de contrat passe.
+- La liste des écarts avec `demo/jeu/index.html` est écrite.
+- Le compte rendu liste ce qui est testé, ce qui ne l'est pas, les décisions prises seul et les questions ouvertes.
