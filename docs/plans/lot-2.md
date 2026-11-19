@@ -191,6 +191,22 @@ Chaque tâche se termine par un test qui passe. Les valeurs attendues des tests 
 - Le champ `evenement` du fichier porte l'identifiant de l'événement de la saison (`vodun_days`), pas un libellé.
 - Les 12 questions de `saison-vodun.json` ont reçu thème, difficulté et événement. Leurs sources restent « À compléter » : l'import normal les refuse, seul le seeder local les accepte.
 
+### Groupe B, terminé le 19 novembre 2026
+
+| Tâche | État | Preuve |
+| --- | --- | --- |
+| B1 | [x] | `QuestionDrawTest` : 7 questions, 4 thèmes, répartition 2/3/2, validité au jour de Cotonou, part d'événement, valeurs lues dans les réglages |
+| B2 | [x] | Même graine, même tirage, même ordre ; graines différentes, tirages différents |
+| B3 | [x] | Aucune question non traduite servie ; duel `fr` contre `en` : les deux langues exigées |
+| B4 | [x] | Un test par niveau de repli ; 503 sous 7 questions servables |
+
+À savoir :
+
+- Le service `QuestionDraw` n'est encore appelé par aucun point d'accès : il le sera au groupe D.
+- La part d'événement est visée, pas garantie : 3 questions sur 7 quand la banque le permet.
+- Le choix se fait case par case, sans retour arrière. Il peut manquer un tirage à 4 thèmes qui existait ; le repli suivant le rattrape avec moins de thèmes, et l'écrit au journal applicatif.
+- Deux réglages de configuration ajoutés à `config/duel.php` : le pays de l'édition (`BJ`) et le fuseau de Cotonou.
+
 ## Contrats d'API du lot
 
 Jeton Sanctum du joueur sur tous. Erreurs communes : `401 unauthenticated`, `403 forbidden` (joueur suspendu), `503 maintenance`.

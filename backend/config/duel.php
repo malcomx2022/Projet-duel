@@ -17,6 +17,12 @@ return [
         'Montréal' => ['country' => 'CA', 'kind' => 'diaspora'],
     ],
 
+    // Édition du jeu : seules les questions de ce pays sont tirées. Les éditions pays (Duel Togo…) le changeront.
+    'country' => 'BJ',
+
+    // Les jours du jeu (validité d'une question, défi du jour) se comptent à l'heure de Cotonou.
+    'timezone' => 'Africa/Porto-Novo',
+
     'locales' => ['fr', 'en'],
 
     // Thèmes des questions, ceux de demo/admin/index.html. Libellés dans lang/fr/admin.php (themes).
