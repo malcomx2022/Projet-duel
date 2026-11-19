@@ -6,7 +6,11 @@ use App\Models\AdminUser;
 use App\Models\AuditLog;
 use App\Models\Player;
 use App\Models\Question;
+use App\Models\QuestionTranslation;
+use App\Models\Reward;
+use App\Models\Season;
 use App\Models\Setting;
+use App\Models\Sponsor;
 use Illuminate\Cache\RateLimiting\Limit;
 use Illuminate\Database\Eloquent\Relations\Relation;
 use Illuminate\Http\Request;
@@ -29,6 +33,10 @@ class AppServiceProvider extends ServiceProvider
             'setting' => Setting::class,
             'audit_log' => AuditLog::class,
             'question' => Question::class,
+            'question_translation' => QuestionTranslation::class,
+            'season' => Season::class,
+            'sponsor' => Sponsor::class,
+            'reward' => Reward::class,
         ]);
 
         // Par joueur et par jour : sans plafond, quelques comptes feraient repasser toute la banque « À valider ».

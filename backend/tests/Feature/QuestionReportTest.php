@@ -98,7 +98,8 @@ it('remet la question à valider au troisième signalement ouvert, et l\'écrit 
         ->and($entry->only(['actor_id', 'subject_type', 'subject_id', 'before']))->toBe([
             'actor_id' => null, 'subject_type' => 'question', 'subject_id' => (string) $questionId, 'before' => ['status' => 'published'],
         ])
-        ->and($entry->after)->toMatchArray(['status' => 'pending', 'open_reports' => 3]);
+        ->and($entry->after)->toMatchArray(['status' => 'pending', 'open_reports' => 3])
+        ->and(AuditLog::where('action', 'question.updated')->count())->toBe(0);
 });
 
 it('ne compte pas les signalements déjà traités', function () {

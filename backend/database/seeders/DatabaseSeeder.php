@@ -24,6 +24,7 @@ class DatabaseSeeder extends Seeder
             'duel.min_ms' => 400,
             'quality.rate_high' => 95,
             'quality.rate_low' => 10,
+            'quality.min_plays' => 30,     // sous ce nombre de parties, le taux de réussite ne s'affiche pas
             'notifications.per_day' => 1,
             'locales' => ['fr', 'en'],
             'maintenance' => false,

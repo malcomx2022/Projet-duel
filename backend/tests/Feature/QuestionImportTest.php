@@ -117,6 +117,7 @@ it('écrit une seule ligne au journal par import', function () {
 
     expect(AuditLog::where('action', 'question.imported')->sole()->after)
         ->toMatchArray(['author' => 'auteur@example.test', 'created' => 2, 'skipped' => 0]);
+    expect(AuditLog::whereIn('action', ['question.created', 'question_translation.created'])->count())->toBe(0);
 });
 
 it('exige un auteur connu et un fichier présent', function (array $arguments) {

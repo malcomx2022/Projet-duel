@@ -1,0 +1,242 @@
+<?php
+
+namespace App\Filament\Resources\Questions;
+
+use App\Filament\Resources\Questions\Pages\ManageQuestions;
+use App\Models\Question;
+use App\Services\QuestionWorkflow;
+use Closure;
+use DomainException;
+use Filament\Actions\Action;
+use Filament\Actions\EditAction;
+use Filament\Forms\Components\Select;
+use Filament\Forms\Components\Textarea;
+use Filament\Forms\Components\TextInput;
+use Filament\Notifications\Notification;
+use Filament\Resources\Resource;
+use Filament\Schemas\Components\Section;
+use Filament\Schemas\Schema;
+use Filament\Support\Enums\FontWeight;
+use Filament\Tables\Columns\IconColumn;
+use Filament\Tables\Columns\TextColumn;
+use Filament\Tables\Filters\SelectFilter;
+use Filament\Tables\Table;
+use Illuminate\Database\Eloquent\Builder;
+
+/**
+ * Module « Questions » de demo/admin/index.html. Les droits sont dans QuestionPolicy, les statuts dans QuestionWorkflow.
+ * Écarts avec la démo : quatre champs de réponse au lieu d'un champ à points-virgules (une réponse peut en contenir un),
+ * et l'anglais demande aussi ses quatre réponses (la table question_translations les exige).
+ */
+class QuestionResource extends Resource
+{
+    protected static ?string $model = Question::class;
+
+    protected static ?string $slug = 'questions';
+
+    private const STATUSES = ['draft', 'pending', 'published', 'retired'];
+
+    public static function getNavigationGroup(): ?string
+    {
+        return __('admin.groups.content');
+    }
+
+    public static function getNavigationLabel(): string
+    {
+        return __('admin.questions.label');
+    }
+
+    public static function getModelLabel(): string
+    {
+        return __('admin.questions.question');
+    }
+
+    public static function getPluralModelLabel(): string
+    {
+        return __('admin.questions.label');
+    }
+
+    public static function getEloquentQuery(): Builder
+    {
+        return parent::getEloquentQuery()->with(['fr', 'en']);
+    }
+
+    /** Libellé d'un événement ; « Permanent » sans événement. Un code inconnu (venu d'un import) s'affiche tel quel. */
+    public static function eventLabel(?string $event): string
+    {
+        $event ??= 'permanent';
+
+        return trans()->has("admin.events.{$event}") ? __("admin.events.{$event}") : $event;
+    }
+
+    /**
+     * Valeurs du formulaire pour une question existante.
+     *
+     * @return array<string, mixed>
+     */
+    public static function formData(Question $question): array
+    {
+        $text = fn (string $locale): array => [
+            'prompt' => $question->{$locale}?->prompt,
+            'answers' => $question->{$locale}?->answers ?? [null, null, null, null],
+            'explanation' => $question->{$locale}?->explanation,
+        ];
+
+        return [
+            'fr' => $text('fr'),
+            'en' => $text('en'),
+            'correct_number' => $question->correct_index + 1,
+            'theme' => $question->theme,
+            'event' => $question->event,
+            'difficulty' => $question->difficulty,
+            'source' => $question->source,
+        ];
+    }
+
+    public static function form(Schema $schema): Schema
+    {
+        $answers = fn (string $locale): array => array_map(function (int $index) use ($locale) {
+            $field = TextInput::make("{$locale}.answers.{$index}")
+                ->label(__('admin.questions.answer', ['number' => $index + 1]))
+                ->maxLength(120);
+
+            // En anglais, les réponses ne sont exigées que si l'énoncé est saisi.
+            return $locale === 'fr' ? $field->required() : $field->requiredWith('en.prompt');
+        }, range(0, 3));
+
+        return $schema
+            ->columns(2)
+            ->components([
+                Textarea::make('fr.prompt')
+                    ->label(__('admin.questions.prompt_fr'))
+                    ->required()
+                    ->maxLength(300)
+                    ->columnSpanFull(),
+                ...$answers('fr'),
+                Select::make('correct_number')
+                    ->label(__('admin.questions.correct_number'))
+                    ->options([1 => '1', 2 => '2', 3 => '3', 4 => '4'])
+                    ->required(),
+                Select::make('difficulty')
+                    ->label(__('admin.questions.difficulty'))
+                    ->options([1 => '1', 2 => '2', 3 => '3'])
+                    ->required(),
+                Textarea::make('fr.explanation')
+                    ->label(__('admin.questions.explanation'))
+                    ->maxLength(500)
+                    ->columnSpanFull(),
+                Select::make('theme')
+                    ->label(__('admin.questions.theme'))
+                    ->options(collect(config('duel.themes'))->mapWithKeys(fn (string $theme) => [$theme => __("admin.themes.{$theme}")])->all())
+                    ->required(),
+                Select::make('event')
+                    ->label(__('admin.questions.event'))
+                    ->options(collect(config('duel.events'))->mapWithKeys(fn (string $event) => [$event => __("admin.events.{$event}")])->all())
+                    ->placeholder(__('admin.events.permanent')),
+                TextInput::make('source')
+                    ->label(__('admin.questions.source'))
+                    ->helperText(__('admin.questions.source_help'))
+                    ->maxLength(500)
+                    ->columnSpanFull(),
+                Section::make(__('admin.questions.english'))
+                    ->columns(2)
+                    ->columnSpanFull()
+                    ->schema([
+                        Textarea::make('en.prompt')
+                            ->label(__('admin.questions.prompt_en'))
+                            ->maxLength(300)
+                            ->columnSpanFull(),
+                        ...$answers('en'),
+                        Textarea::make('en.explanation')
+                            ->label(__('admin.questions.explanation'))
+                            ->maxLength(500)
+                            ->columnSpanFull(),
+                    ]),
+            ]);
+    }
+
+    public static function table(Table $table): Table
+    {
+        // Une action de changement de statut : visible si la politique l'accorde, et un refus métier s'affiche en clair.
+        $step = fn (string $name, string $color, bool $confirm, Closure $do) => Action::make($name)
+            ->label(__("admin.questions.actions.{$name}"))
+            ->color($color)
+            ->visible(fn (Question $record): bool => auth('admin')->user()->can($name, $record))
+            ->requiresConfirmation($confirm)
+            ->action(function (Question $record) use ($name, $do): void {
+                try {
+                    $do(app(QuestionWorkflow::class), $record);
+                } catch (DomainException $refusal) {
+                    Notification::make()->title($refusal->getMessage())->danger()->send();
+
+                    return;
+                }
+
+                Notification::make()->title(__("admin.questions.done.{$name}"))->success()->send();
+            });
+
+        return $table
+            ->defaultSort('id', 'desc')
+            ->columns([
+                TextColumn::make('fr.prompt')
+                    ->label(__('admin.questions.prompt'))
+                    ->weight(FontWeight::Bold)
+                    ->wrap()
+                    ->searchable(),
+                TextColumn::make('theme')
+                    ->label(__('admin.questions.theme'))
+                    ->formatStateUsing(fn (string $state): string => __("admin.themes.{$state}")),
+                TextColumn::make('event')
+                    ->label(__('admin.questions.event'))
+                    ->state(fn (Question $record): string => self::eventLabel($record->event)),
+                TextColumn::make('difficulty')
+                    ->label(__('admin.questions.difficulty_short')),
+                TextColumn::make('success_rate')
+                    ->label(__('admin.questions.rate'))
+                    ->state(fn (Question $record): ?int => $record->successRate())
+                    ->formatStateUsing(fn (int $state): string => "{$state} %")
+                    ->placeholder('—')
+                    ->color(fn (Question $record): ?string => $record->toRetire() ? 'danger' : null)
+                    ->description(fn (Question $record): ?string => $record->toRetire() ? __('admin.questions.to_retire') : null),
+                IconColumn::make('has_english')
+                    ->label(__('admin.questions.english_short'))
+                    ->state(fn (Question $record): bool => $record->en !== null)
+                    ->boolean(),
+                TextColumn::make('status')
+                    ->label(__('admin.questions.status'))
+                    ->badge()
+                    ->formatStateUsing(fn (string $state): string => __("admin.questions.statuses.{$state}"))
+                    ->color(fn (string $state): string => match ($state) {
+                        'published' => 'success',
+                        'pending' => 'warning',
+                        'retired' => 'danger',
+                        default => 'gray',
+                    }),
+            ])
+            ->filters([
+                SelectFilter::make('status')
+                    ->label(__('admin.questions.status'))
+                    ->options(collect(self::STATUSES)->mapWithKeys(fn (string $status) => [$status => __("admin.questions.statuses.{$status}")])->all()),
+            ])
+            ->recordActions([
+                EditAction::make()
+                    ->visible(fn (Question $record): bool => auth('admin')->user()->can('update', $record))
+                    ->mutateRecordDataUsing(fn (Question $record): array => self::formData($record))
+                    ->using(fn (Question $record, array $data): Question => app(QuestionWorkflow::class)->save($record, $data, auth('admin')->user())),
+                $step('submit', 'primary', false, fn (QuestionWorkflow $workflow, Question $question) => $workflow->submit($question))
+                    ->label(fn (Question $record): string => __('admin.questions.actions.'.($record->status === 'retired' ? 'resubmit' : 'submit'))),
+                $step('validate', 'success', true, fn (QuestionWorkflow $workflow, Question $question) => $workflow->publish($question, auth('admin')->user()))
+                    ->modalDescription(__('admin.questions.validate_confirm')),
+                $step('reject', 'gray', false, fn (QuestionWorkflow $workflow, Question $question) => $workflow->reject($question)),
+                $step('retire', 'danger', true, fn (QuestionWorkflow $workflow, Question $question) => $workflow->retire($question))
+                    ->modalDescription(__('admin.questions.retire_confirm')),
+            ]);
+    }
+
+    public static function getPages(): array
+    {
+        return [
+            'index' => ManageQuestions::route('/'),
+        ];
+    }
+}

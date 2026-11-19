@@ -18,7 +18,14 @@ class AdminUserFactory extends Factory
             'password' => 'mot-de-passe-de-test',
             'role' => AdminRole::Admin,
             'status' => AdminStatus::Active,
+            'password_changed_at' => now(),
         ];
+    }
+
+    /** Compte qui vient d'être activé : le mot de passe est provisoire. */
+    public function temporaryPassword(): static
+    {
+        return $this->state(['password_changed_at' => null]);
     }
 
     public function role(AdminRole $role): static

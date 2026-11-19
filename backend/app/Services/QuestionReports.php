@@ -54,7 +54,8 @@ class QuestionReports
             $open = DB::table('question_reports')->where('question_id', $questionId)->where('status', 'open')->count();
 
             if ($question->status === 'published' && $open >= $this->settings->int('reports.suspend_after')) {
-                $question->update(['status' => 'pending']);
+                // Sans événement de modèle : la ligne « question.suspended » ci-dessous suffit au journal.
+                $question->updateQuietly(['status' => 'pending']);
 
                 // Aucun membre de l'équipe n'est connecté : le journal note l'auteur « Système ».
                 Audit::record('question.suspended', $question, ['status' => 'published'], [

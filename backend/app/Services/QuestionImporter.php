@@ -56,35 +56,38 @@ class QuestionImporter
             $existing = Question::withTrashed()->whereIn('ref', $refs)->pluck('ref')->all();
             $created = 0;
 
-            foreach ($entries as $entry) {
-                if (in_array($entry['ref'], $existing, true)) {
-                    continue;
-                }
-
-                $question = Question::create([
-                    'ref' => $entry['ref'],
-                    'theme' => $themes[$entry['theme']],
-                    'event' => $entry['evenement'] ?? null,
-                    'difficulty' => $entry['difficulte'],
-                    'correct_index' => $entry['bonne_reponse'] - 1,
-                    'source' => $entry['source'] ?? null,
-                    'status' => 'pending',
-                    'author_id' => $author->id,
-                ]);
-
-                foreach (['fr', 'en'] as $locale) {
-                    if (isset($entry[$locale])) {
-                        $question->translations()->create([
-                            'locale' => $locale,
-                            'prompt' => $entry[$locale]['enonce'],
-                            'answers' => $entry[$locale]['reponses'],
-                            'explanation' => $entry[$locale]['explication'] ?? null,
-                        ]);
+            // Sans événement de modèle : l'import écrit sa propre ligne au journal, plus bas, pas une par question.
+            Question::withoutEvents(function () use ($entries, $existing, $themes, $author, &$created) {
+                foreach ($entries as $entry) {
+                    if (in_array($entry['ref'], $existing, true)) {
+                        continue;
                     }
-                }
 
-                $created++;
-            }
+                    $question = Question::create([
+                        'ref' => $entry['ref'],
+                        'theme' => $themes[$entry['theme']],
+                        'event' => $entry['evenement'] ?? null,
+                        'difficulty' => $entry['difficulte'],
+                        'correct_index' => $entry['bonne_reponse'] - 1,
+                        'source' => $entry['source'] ?? null,
+                        'status' => 'pending',
+                        'author_id' => $author->id,
+                    ]);
+
+                    foreach (['fr', 'en'] as $locale) {
+                        if (isset($entry[$locale])) {
+                            $question->translations()->create([
+                                'locale' => $locale,
+                                'prompt' => $entry[$locale]['enonce'],
+                                'answers' => $entry[$locale]['reponses'],
+                                'explanation' => $entry[$locale]['explication'] ?? null,
+                            ]);
+                        }
+                    }
+
+                    $created++;
+                }
+            });
 
             $result = ['created' => $created, 'skipped' => count($entries) - $created];
 

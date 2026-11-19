@@ -21,7 +21,7 @@ class AdminUser extends Authenticatable implements FilamentUser, HasAppAuthentic
     /** @use HasFactory<AdminUserFactory> */
     use Auditable, HasFactory, InteractsWithAppAuthentication, InteractsWithAppAuthenticationRecovery;
 
-    protected $fillable = ['name', 'email', 'password', 'role', 'status'];
+    protected $fillable = ['name', 'email', 'password', 'role', 'status', 'password_changed_at'];
 
     protected $hidden = ['password', 'remember_token'];
 
@@ -31,7 +31,18 @@ class AdminUser extends Authenticatable implements FilamentUser, HasAppAuthentic
             'password' => 'hashed',
             'role' => AdminRole::class,
             'status' => AdminStatus::class,
+            'password_changed_at' => 'datetime',
         ];
+    }
+
+    protected static function booted(): void
+    {
+        // Seul le membre lui-même lève l'obligation : un mot de passe posé par un autre (activation) reste provisoire.
+        static::saving(function (self $user) {
+            if ($user->isDirty('password') && $user->is(auth('admin')->user())) {
+                $user->password_changed_at = now();
+            }
+        });
     }
 
     public function auditIdentity(): array

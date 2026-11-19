@@ -107,7 +107,7 @@ class AdminUserResource extends Resource
                         // Un invité reçoit un mot de passe provisoire ; un compte suspendu garde le sien.
                         $password = $record->status === AdminStatus::Invited ? Str::password(16, symbols: false) : null;
 
-                        $record->update(['status' => AdminStatus::Active] + ($password ? ['password' => $password] : []));
+                        $record->update(['status' => AdminStatus::Active] + ($password ? ['password' => $password, 'password_changed_at' => null] : []));
 
                         $notification = Notification::make()->title(__('admin.team.activated'))->success();
 

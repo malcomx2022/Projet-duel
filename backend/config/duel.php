@@ -31,6 +31,10 @@ return [
     // Thèmes des questions, ceux de demo/admin/index.html. Libellés dans lang/fr/admin.php (themes).
     'themes' => ['heritage', 'history', 'public_rites', 'languages', 'gastronomy', 'music_arts', 'geography'],
 
+    // Événements d'une question ou d'une saison, ceux de demo/admin/index.html. Sans événement : « Permanent ».
+    // Libellés dans lang/fr/admin.php (events).
+    'events' => ['vodun_days', 'masks_festival', 'gaani', 'national_day', 'nonvitcha'],
+
     // Créations de comptes par adresse IP et par heure. Large exprès : les opérateurs mobiles
     // font sortir beaucoup de joueurs par la même adresse.
     // Signalements de questions par joueur et par jour.

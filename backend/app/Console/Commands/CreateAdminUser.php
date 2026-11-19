@@ -45,6 +45,7 @@ class CreateAdminUser extends Command
             'password' => $password,
             'role' => AdminRole::Admin,
             'status' => AdminStatus::Active,
+            'password_changed_at' => now(), // mot de passe choisi par son titulaire : rien à changer
         ]);
 
         $this->info("Compte créé : {$email}. La double authentification s'active à la première connexion.");

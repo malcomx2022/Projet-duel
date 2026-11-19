@@ -81,6 +81,7 @@ class ManageSettings extends Page
                 Section::make(__('admin.settings.sections.quality'))->schema([
                     $number('quality.rate_high', 'percent', 0, 100)->gt('quality.rate_low'),
                     $number('quality.rate_low', 'percent', 0, 100),
+                    $number('quality.min_plays', 'plays', 1),
                     $number('duel.min_ms', 'milliseconds'),
                     $number('notifications.per_day', 'per_day'),
                 ]),

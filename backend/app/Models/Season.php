@@ -2,13 +2,21 @@
 
 namespace App\Models;
 
+use App\Models\Concerns\Auditable;
 use Illuminate\Database\Eloquent\Model;
 
 class Season extends Model
 {
+    use Auditable;
+
     protected function casts(): array
     {
         return ['starts_on' => 'date:Y-m-d', 'ends_on' => 'date:Y-m-d'];
+    }
+
+    public function auditIdentity(): array
+    {
+        return ['name' => $this->name];
     }
 
     /** La saison en cours de jeu : c'est elle qui reçoit les points des villes. Nul hors saison. */
