@@ -1,0 +1,171 @@
+openapi: 3.1.0
+info:
+  title: Duel Bénin API
+  version: 0.1.0
+  description: >
+    API du jeu Duel Bénin. Réponses JSON uniquement. Dates ISO 8601 en UTC.
+    La langue des messages suit l'en-tête Accept-Language (fr ou en, repli sur fr).
+servers:
+  - url: http://localhost:8001/api/v1
+    description: Développement
+paths:
+  /health:
+    get:
+      summary: État des services
+      description: Reste ouvert en maintenance.
+      operationId: getHealth
+      responses:
+        '200':
+          description: Tous les services répondent.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Health' }
+        '503':
+          description: Au moins un service est en panne.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Health' }
+  /players:
+    post:
+      summary: Créer un joueur invité
+      operationId: createPlayer
+      parameters:
+        - $ref: '#/components/parameters/AcceptLanguage'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [nickname, city]
+              properties:
+                nickname:
+                  type: string
+                  minLength: 3
+                  maxLength: 20
+                  description: Lettres, chiffres, espace, point, tiret, souligné.
+                  examples: [Koffi_229]
+                city: { $ref: '#/components/schemas/City' }
+                locale: { $ref: '#/components/schemas/Locale' }
+                device_hash:
+                  type: [string, 'null']
+                  maxLength: 128
+      responses:
+        '201':
+          description: Joueur créé, avec son jeton Sanctum.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [data]
+                properties:
+                  data:
+                    type: object
+                    required: [player, token]
+                    properties:
+                      player: { $ref: '#/components/schemas/Player' }
+                      token: { type: string }
+        '422': { $ref: '#/components/responses/Error' }
+        '429': { $ref: '#/components/responses/Error' }
+        '503': { $ref: '#/components/responses/Error' }
+  /me:
+    get:
+      summary: Profil du joueur connecté
+      operationId: getMe
+      security:
+        - bearer: []
+      parameters:
+        - $ref: '#/components/parameters/AcceptLanguage'
+      responses:
+        '200':
+          description: Profil, nombre de cartes et saison en cours.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [data]
+                properties:
+                  data:
+                    type: object
+                    required: [player, cards_count, season]
+                    properties:
+                      player: { $ref: '#/components/schemas/Player' }
+                      cards_count: { type: integer, minimum: 0 }
+                      season:
+                        oneOf:
+                          - { $ref: '#/components/schemas/Season' }
+                          - { type: 'null' }
+        '401': { $ref: '#/components/responses/Error' }
+        '503': { $ref: '#/components/responses/Error' }
+components:
+  securitySchemes:
+    bearer:
+      type: http
+      scheme: bearer
+  parameters:
+    AcceptLanguage:
+      name: Accept-Language
+      in: header
+      schema: { $ref: '#/components/schemas/Locale' }
+  responses:
+    Error:
+      description: Erreur au format du projet.
+      content:
+        application/json:
+          schema: { $ref: '#/components/schemas/Error' }
+  schemas:
+    Locale:
+      type: string
+      enum: [fr, en]
+      default: fr
+    City:
+      type: string
+      enum: [Cotonou, Ouidah, Porto-Novo, Abomey-Calavi, Abomey, Parakou, Lagos, Abidjan, Paris, Montréal]
+    Player:
+      type: object
+      required: [id, nickname, city, country, locale, elo, streak_days, phone_verified]
+      properties:
+        id: { type: string, description: ULID, minLength: 26, maxLength: 26 }
+        nickname: { type: string }
+        city: { $ref: '#/components/schemas/City' }
+        country: { type: string, description: Code ISO 3166-1 alpha-2, examples: [BJ] }
+        locale: { $ref: '#/components/schemas/Locale' }
+        elo: { type: integer, examples: [1200] }
+        streak_days: { type: integer, minimum: 0 }
+        phone_verified: { type: boolean }
+    Season:
+      type: object
+      required: [name, starts_on, ends_on]
+      properties:
+        name: { type: string, examples: [Vodun] }
+        starts_on: { type: string, format: date }
+        ends_on: { type: string, format: date }
+    Health:
+      type: object
+      required: [data]
+      properties:
+        data:
+          type: object
+          required: [database, cache, queue]
+          properties:
+            database: { $ref: '#/components/schemas/ServiceState' }
+            cache: { $ref: '#/components/schemas/ServiceState' }
+            queue: { $ref: '#/components/schemas/ServiceState' }
+    ServiceState:
+      type: string
+      enum: [ok, down]
+    Error:
+      type: object
+      required: [error]
+      properties:
+        error:
+          type: object
+          required: [code, message, details]
+          properties:
+            code:
+              type: string
+              enum: [unauthenticated, forbidden, not_found, method_not_allowed, conflict, validation_failed, rate_limited, maintenance, http_error, server_error]
+            message: { type: string }
+            details:
+              type: [object, 'null']
+              description: Pour validation_failed, les messages par champ.

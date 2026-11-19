@@ -18,6 +18,7 @@ class ApiExceptionRenderer
         405 => 'method_not_allowed',
         409 => 'conflict',
         429 => 'rate_limited',
+        503 => 'maintenance',
     ];
 
     public static function render(Throwable $e): ?JsonResponse

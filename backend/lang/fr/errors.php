@@ -8,6 +8,7 @@ return [
     'conflict' => "Cette action a déjà été faite ou n'est plus possible.",
     'validation_failed' => 'Les données envoyées sont invalides.',
     'rate_limited' => 'Trop de demandes. Réessayez dans un moment.',
+    'maintenance' => 'Le jeu est en maintenance. Revenez dans un moment.',
     'http_error' => "La demande n'a pas pu être traitée.",
     'server_error' => 'Erreur du serveur. Réessayez dans un moment.',
 ];
