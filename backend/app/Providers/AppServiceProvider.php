@@ -4,6 +4,8 @@ namespace App\Providers;
 
 use App\Models\AdminUser;
 use App\Models\AuditLog;
+use App\Models\CheatFlag;
+use App\Models\Duel;
 use App\Models\Player;
 use App\Models\Question;
 use App\Models\QuestionReport;
@@ -33,6 +35,8 @@ class AppServiceProvider extends ServiceProvider
             'admin_user' => AdminUser::class,
             'setting' => Setting::class,
             'audit_log' => AuditLog::class,
+            'duel' => Duel::class,
+            'cheat_flag' => CheatFlag::class,
             'question' => Question::class,
             'question_translation' => QuestionTranslation::class,
             'question_report' => QuestionReport::class,

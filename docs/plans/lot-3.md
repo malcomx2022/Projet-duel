@@ -301,6 +301,64 @@ Non vérifié, à savoir :
 - La clôture n'a été essayée qu'avec six joueurs ; l'essai sur une copie de la base reste à faire avant le 17 janvier (voir « Risques »).
 - Rien n'a été regardé dans un navigateur.
 
+Suite complète relancée après le groupe D : 568 tests verts, aucun échec.
+
+### Groupe E, Joueurs (19 novembre 2026, branche `lot-3/socle`)
+
+Fait :
+
+- E1 : liste aux colonnes de la démo (Pseudo, Ville, Niveau, Duels, Tél. vérifié, Inscrit le, Statut), recherche par pseudo ou ville, filtre par statut, fiche en lecture seule.
+- E2 : Suspendre et Réactiver (`Players`). Suspendre révoque les jetons du joueur, le sort des classements (cache vidé aussitôt) et écrit au journal.
+- E3 : marquer ou démarquer un compte de l'équipe ; la commande `players:staff` passe désormais par le même service.
+
+Testé : 14 tests dans `PlayerAdminTest`, tous verts, et `GameFoundationTest` (commande `players:staff`) repassé. « Ses parties ne sont plus servies » était déjà testé au lot 2 (`DuelMatchTest`). Pint passe.
+
+Décidé seul :
+
+- La marque d'équipe est réservée à l'administrateur : elle écarte des classements et des lots, ce n'est pas un geste de support.
+- La colonne Duels compte les duels finis que le joueur a lancés et les duels directs où il était l'adversaire. Le défi du jour n'y entre pas, ni les fois où sa partie enregistrée a été rejouée par un autre.
+
+Écart avec la démo : la fiche ne se modifie pas (constat 1, validé).
+
+Non vérifié, à savoir :
+
+- Réactiver ne rend pas son compte au joueur : ses jetons sont révoqués et il n'a pas de mot de passe (constat 8, validé). Tant que la vérification du téléphone n'existe pas (lot 4), « Réactiver » ne sert qu'à remettre ses parties et son rang en circulation. À revoir au lot 4, qui pourrait rendre le compte par le téléphone.
+- Suspendre un joueur au milieu d'un duel en direct : son adversaire attend l'abandon (120 s). Non testé ici.
+- Rien n'a été regardé dans un navigateur.
+
+Suite complète relancée après le groupe E : 582 tests verts, aucun échec.
+
+### Groupe F, Duels et anti-triche (19 novembre 2026, branche `lot-3/socle`)
+
+Fait :
+
+- F1 : règle « comptes en boucle ». Alerte quand les deux mêmes comptes finissent, dans un sens ou dans l'autre, au moins `anticheat.pair_per_hour` duels classés en une heure (5).
+- F2 : règle « réponses trop rapides ». Alerte quand un joueur présent répond au moins `anticheat.fast_answers` fois (3) sous `duel.min_ms` (400 ms) dans un duel.
+- Le moteur inspecte chaque duel à sa clôture (`AntiCheat::inspect`, appelé par `DuelEngine`) et écrit les alertes dans `cheat_flags`. Une alerte ne bloque rien et ne punit personne.
+- F3 : liste aux colonnes de la démo (Date, Joueur A, Joueur B, Mode, Score, Alerte, Statut), en lecture seule, duels clos seulement, filtre par statut.
+- F4 : « Annuler le duel » rend les niveaux et les points de ville, retire la carte gagnée, clôt les alertes, écrit au journal.
+- F5 : « Classer normal » clôt les alertes sans rien changer d'autre.
+
+Les deux seuils sont des réglages, ajoutés à la page Réglages.
+
+Testé : 22 tests dans `DuelAdminTest`, tous verts. Le test principal fait clore un duel par le moteur, vérifie l'alerte, annule, et compare l'état d'après à l'état d'avant (niveaux, villes, cartes) : identiques. Pint passe.
+
+Décidé seul :
+
+- Un défi par lien ne compte pas dans les comptes en boucle : il ne rapporte rien (décision du lot 2).
+- Un temps écoulé n'est pas une réponse rapide.
+- Si une saison a été close depuis le duel, l'annulation ne touche pas aux niveaux, déjà remis à 1200 ; elle rend quand même les points de ville de la saison close.
+- La liste ne montre pas les duels en cours.
+
+Non vérifié, à savoir :
+
+- Les points de ville sont rendus à la ville actuelle du joueur : la ville créditée n'est pas notée sur le duel. Si le joueur a changé de ville depuis, la mauvaise ville est débitée. À corriger en notant la ville sur le duel si le cas se présente.
+- Annuler un défi du jour ne défait pas la série du joueur.
+- Annuler un duel ne touche pas aux duels différés que d'autres ont déjà joués contre sa partie enregistrée.
+- Les seuils (5 et 3) sont des valeurs de départ, jamais confrontées à de vraies parties : à ajuster après le lancement.
+- Sur une base déjà installée, les deux nouveaux réglages n'existent qu'après `php artisan db:seed` ; sans eux, la clôture d'un duel échoue.
+- Rien n'a été regardé dans un navigateur.
+
 ## Définition de terminé
 
 - `php artisan test`, Pint, `npm run build` et `npm run test:e2e` passent.

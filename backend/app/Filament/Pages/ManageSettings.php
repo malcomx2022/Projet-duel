@@ -83,6 +83,8 @@ class ManageSettings extends Page
                     $number('quality.rate_low', 'percent', 0, 100),
                     $number('quality.min_plays', 'plays', 1),
                     $number('duel.min_ms', 'milliseconds'),
+                    $number('anticheat.fast_answers', 'answers', 1),
+                    $number('anticheat.pair_per_hour', 'duels_per_hour', 2),
                     $number('notifications.per_day', 'per_day'),
                 ]),
                 Section::make(__('admin.settings.sections.locales'))->schema([

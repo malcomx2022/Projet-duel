@@ -3,7 +3,7 @@
 namespace App\Console\Commands;
 
 use App\Models\Player;
-use App\Services\Audit;
+use App\Services\Players;
 use Illuminate\Console\Command;
 
 class MarkStaffPlayer extends Command
@@ -36,12 +36,8 @@ class MarkStaffPlayer extends Command
         $player = $players->first();
         $staff = ! $this->option('remove');
 
-        if ($player->is_staff !== $staff) {
-            $player->is_staff = $staff;
-            $player->save();
-
-            Audit::record('player.staff_changed', $player, ['is_staff' => ! $staff], ['nickname' => $player->nickname, 'is_staff' => $staff]);
-        }
+        // Même action que dans le module Joueurs de l'administration.
+        app(Players::class)->setStaff($player, $staff);
 
         $this->info($staff
             ? "{$player->nickname} est marqué comme compte de l'équipe."

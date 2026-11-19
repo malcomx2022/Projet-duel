@@ -12,6 +12,7 @@ class Settings
     public const KEYS = [
         'duel.questions', 'duel.seconds', 'duel.points', 'duel.bonus_max', 'duel.min_ms',
         'quality.rate_high', 'quality.rate_low', 'quality.min_plays', 'notifications.per_day',
+        'anticheat.pair_per_hour', 'anticheat.fast_answers',
         'locales', 'maintenance', 'features',
     ];
 

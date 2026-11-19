@@ -47,6 +47,12 @@ class Duel extends Model
         return $this->hasMany(DuelAnswer::class);
     }
 
+    /** @return HasMany<CheatFlag, $this> */
+    public function flags(): HasMany
+    {
+        return $this->hasMany(CheatFlag::class);
+    }
+
     /** @return BelongsTo<Player, $this> */
     public function playerA(): BelongsTo
     {

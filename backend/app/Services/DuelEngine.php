@@ -34,6 +34,7 @@ class DuelEngine
         private QuestionDraw $draw,
         private Cards $cards,
         private Leaderboards $leaderboards,
+        private AntiCheat $antiCheat,
     ) {}
 
     /**
@@ -373,6 +374,9 @@ class DuelEngine
             default => null,
         };
         $duel->save();
+
+        // Le duel est clos : une alerte éventuelle attend la décision de l'équipe, sans rien bloquer.
+        $this->antiCheat->inspect($duel);
 
         if ($duel->mode === 'live') {
             $this->announce(new DuelFinished($duel->id));
