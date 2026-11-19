@@ -28,6 +28,9 @@ class DuelResource extends Resource
 
     protected static ?int $navigationSort = 2; // Joueurs puis Duels, comme la démo
 
+    // Sans cela, Filament titre la page « Duels Et Anti-triche ».
+    protected static bool $hasTitleCaseModelLabel = false;
+
     public static function getNavigationGroup(): ?string
     {
         return __('admin.groups.community');

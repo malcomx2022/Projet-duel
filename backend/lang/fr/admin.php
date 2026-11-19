@@ -159,8 +159,9 @@ return [
         'suspend_confirm' => 'Le joueur est déconnecté de tous ses appareils, sort des classements et ses parties ne sont plus servies. Joueur invité, il ne pourra pas retrouver ce compte, même réactivé.',
         'reactivate' => 'Réactiver',
         'reactivate_confirm' => 'Le joueur revient dans les classements et ses parties sont de nouveau servies. Ses appareils restent déconnectés.',
-        'mark_staff' => "Marquer compte de l'équipe",
-        'unmark_staff' => "Retirer la marque d'équipe",
+        // Libellés courts : plus longs, ils étaient coupés et le tableau défilait de côté.
+        'mark_staff' => 'Marquer équipe',
+        'unmark_staff' => 'Démarquer équipe',
         'staff_confirm' => "Un compte de l'équipe sert d'adversaire, mais sort des classements et des lots.",
         'done' => [
             'suspend' => 'Joueur suspendu',

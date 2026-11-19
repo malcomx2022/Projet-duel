@@ -26,6 +26,11 @@ class AdminUserResource extends Resource
 
     protected static ?string $recordTitleAttribute = 'name';
 
+    protected static ?int $navigationSort = 1; // Équipe et rôles puis Réglages, comme la démo
+
+    // Sans cela, Filament titre la page « Équipe Et Rôles ».
+    protected static bool $hasTitleCaseModelLabel = false;
+
     public static function getNavigationGroup(): ?string
     {
         return __('admin.groups.technical');

@@ -529,9 +529,16 @@ Laissé en l'état, à savoir :
 
 Suite complète après les corrections : 722 tests, 721 verts et 1 échec. L'échec était un test du lot 2 (`GameFoundationTest`) qui supposait la table des réglages vide au départ ; la migration `…000007` y crée désormais trois réglages. Le test a été adapté et repasse avec son fichier (14 tests). La suite complète n'a pas été relancée après ce dernier changement, qui ne touche qu'une assertion de test. Pint passe ; côté PWA, `npm run build` et les 17 tests Playwright sont passés au groupe I et la PWA n'a pas changé depuis.
 
+Vu dans un navigateur, après la fusion (compte de test administrateur, base jetable `duel_benin_e2e` avec des données de démonstration) :
+
+- La connexion avec le second facteur, le tableau de bord (quatre chiffres, « À traiter », revenus, graphique sur 14 jours), Questions, Saisons, Signalements, Joueurs, Duels et anti-triche, Sponsors, Lots, Journal, Réglages, Équipe et rôles. Aucune erreur dans la console du navigateur.
+- Le formulaire d'une question, avec son bloc « Anglais (facultatif) ».
+- La fenêtre de clôture d'une saison : elle annonce le nombre de joueurs, demande le nom de la saison, puis refuse en clair tant que des duels suspects attendent (« 2 duels suspects attendent une décision… »).
+- Trois défauts que les tests ne voyaient pas, corrigés : les titres « Duels Et Anti-triche » et « Équipe Et Rôles » (une majuscule à chaque mot) ; dans Joueurs, des libellés d'action coupés qui faisaient défiler le tableau de côté ; « Réglages » placé avant « Équipe et rôles » dans le menu, à l'inverse de la démo.
+
 Toujours non vérifié :
 
-- Aucun écran n'a été regardé dans un navigateur, sur aucun des dix modules.
+- Seul le rôle administrateur a été regardé dans un navigateur : le menu réduit du valideur, du commercial et du support n'est connu que par les tests. Les autres fenêtres (attribuer un lot, annuler un duel, suspendre un joueur) n'ont pas été ouvertes à l'écran, ni l'affichage sur téléphone.
 - Le comportement sous concurrence (clôture pendant des duels, clics simultanés) repose sur les verrous lus dans le code, sans essai.
 - La migration sur une vraie base du lot 2.
 

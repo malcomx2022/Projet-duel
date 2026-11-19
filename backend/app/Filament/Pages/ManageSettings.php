@@ -24,6 +24,8 @@ class ManageSettings extends Page
 {
     protected static ?string $slug = 'settings';
 
+    protected static ?int $navigationSort = 2; // Équipe et rôles puis Réglages, comme la démo
+
     /** @var array<string, mixed> */
     public ?array $data = [];
 
