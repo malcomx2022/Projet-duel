@@ -1,0 +1,52 @@
+name: frontend
+
+on:
+  push:
+    branches: [main]
+    # design/ : les jetons et la planche d'icônes sont lus par la PWA.
+    paths: ['frontend/**', 'design/**', '.github/workflows/frontend.yml']
+  pull_request:
+    paths: ['frontend/**', 'design/**', '.github/workflows/frontend.yml']
+
+concurrency:
+  group: frontend-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+
+    defaults:
+      run:
+        working-directory: frontend
+
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: npm
+          cache-dependency-path: frontend/package-lock.json
+
+      - name: Dépendances
+        run: npm ci
+
+      # vue-tsc (contrôle de types) puis vite build.
+      - name: Types et construction
+        run: npm run build
+
+      - name: Navigateur de test
+        run: npx playwright install --with-deps chromium
+
+      # L'API est simulée d'après backend/openapi.yaml : pas de backend à démarrer.
+      - name: Playwright
+        run: npm run test:e2e
+
+      - uses: actions/upload-artifact@v4
+        if: failure()
+        with:
+          name: playwright-traces
+          path: frontend/test-results
+          retention-days: 7

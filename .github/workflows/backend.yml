@@ -1,0 +1,66 @@
+name: backend
+
+on:
+  push:
+    branches: [main]
+    paths: ['backend/**', '.github/workflows/backend.yml']
+  pull_request:
+    paths: ['backend/**', '.github/workflows/backend.yml']
+
+concurrency:
+  group: backend-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  tests:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+
+    defaults:
+      run:
+        working-directory: backend
+
+    # Base et Redis jetables, propres à cette exécution ; aucun secret. Les tests passent aussi sans
+    # Redis (cache en mémoire, file synchrone : voir phpunit.xml), mais attendent alors sa connexion.
+    services:
+      redis:
+        image: redis:7-alpine
+        ports: ['6379:6379']
+        options: --health-cmd "redis-cli ping" --health-interval 5s --health-timeout 3s --health-retries 10
+      postgres:
+        image: postgres:16-alpine
+        env:
+          POSTGRES_DB: duel_benin_test
+          POSTGRES_USER: duel
+          POSTGRES_PASSWORD: duel_dev
+        ports: ['5432:5432']
+        options: >-
+          --health-cmd "pg_isready -U duel -d duel_benin_test"
+          --health-interval 5s --health-timeout 3s --health-retries 10
+
+    # Ces variables passent avant celles du fichier .env copié plus bas.
+    env:
+      DB_HOST: 127.0.0.1
+      DB_PORT: 5432
+      REDIS_PORT: 6379
+
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: shivammathur/setup-php@v2
+        with:
+          php-version: '8.4'
+          extensions: pdo_pgsql, pgsql, intl, mbstring, zip, pcntl, posix
+          coverage: none
+
+      - name: Dépendances
+        run: composer install --no-interaction --prefer-dist --no-progress
+
+      - name: Environnement
+        run: cp .env.example .env && php artisan key:generate
+
+      - name: Pint
+        run: ./vendor/bin/pint --test
+
+      - name: Pest
+        run: php artisan test
