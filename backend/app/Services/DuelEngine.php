@@ -2,6 +2,8 @@
 
 namespace App\Services;
 
+use App\Events\DuelFinished;
+use App\Events\OpponentProgressed;
 use App\Models\Duel;
 use App\Models\DuelAnswer;
 use App\Models\Player;
@@ -131,6 +133,10 @@ class DuelEngine
             $side = $duel->sideOf($player->id);
             $duel->increment("score_{$side}", $points);
             Question::whereKey($question->id)->incrementEach(['plays_count' => 1, 'correct_count' => (int) $correct]);
+
+            if ($duel->mode === 'live') {
+                $this->announce(new OpponentProgressed($duel->id, $side, $position, $duel->{"score_{$side}"}));
+            }
 
             $this->settle($duel);
 
@@ -321,6 +327,20 @@ class DuelEngine
             default => null,
         };
         $duel->save();
+
+        if ($duel->mode === 'live') {
+            $this->announce(new DuelFinished($duel->id));
+        }
+    }
+
+    /**
+     * Diffuse un événement du duel une fois la transaction validée. Le temps réel est un confort : si la
+     * diffusion échoue (serveur WebSocket arrêté), l'erreur est notée et la requête du joueur aboutit quand
+     * même. La PWA retombe alors sur GET /duels/{id}.
+     */
+    private function announce(object $event): void
+    {
+        DB::afterCommit(fn () => rescue(fn () => event($event)));
     }
 
     /** Question décisive : la bonne réponse l'emporte ; à deux bonnes réponses, la plus rapide ; sinon égalité. */

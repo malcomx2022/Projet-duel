@@ -128,6 +128,53 @@ paths:
         '403': { $ref: '#/components/responses/Error' }
         '422': { $ref: '#/components/responses/Error' }
         '503': { $ref: '#/components/responses/Error' }
+  /broadcasting/auth:
+    get:
+      summary: Autoriser un canal privé du temps réel (variante GET)
+      description: Même réponse que la variante POST, que le client WebSocket utilise.
+      operationId: authorizeChannelGet
+      security:
+        - bearer: []
+      responses:
+        '200': { description: Signature du canal. }
+        '401': { $ref: '#/components/responses/Error' }
+        '403': { $ref: '#/components/responses/Error' }
+    post:
+      summary: Autoriser un canal privé du temps réel
+      description: >
+        Appelé par le client WebSocket avant de rejoindre le canal « private-duel.{id} » d'un duel direct.
+        Réservé aux joueurs présents dans ce duel. Le canal diffuse trois événements : opponent.found,
+        opponent.progressed (side, answered, score) et duel.finished. Aucun ne porte de réponse.
+        Le jeu fonctionne aussi sans temps réel : GET /duels/{duel} donne le même état.
+      operationId: authorizeChannel
+      security:
+        - bearer: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [socket_id, channel_name]
+              properties:
+                socket_id: { type: string }
+                channel_name: { type: string, examples: [private-duel.01jd0000000000000000000000] }
+      responses:
+        '200':
+          description: Signature à présenter au serveur WebSocket.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [auth]
+                properties:
+                  auth: { type: string }
+        '401': { $ref: '#/components/responses/Error' }
+        '403':
+          description: Le joueur ne joue pas ce duel, ou il est suspendu.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Error' }
   /cards:
     get:
       summary: Carnet de cartes
@@ -568,9 +615,10 @@ components:
             duel: { $ref: '#/components/schemas/Duel' }
     Duel:
       type: object
-      required: [id, mode, state, outcome, questions_count, seconds, channel, me, opponent, card, challenge_url]
+      required: [id, mode, state, side, outcome, questions_count, seconds, channel, me, opponent, card, challenge_url]
       properties:
         id: { type: string, minLength: 26, maxLength: 26 }
+        side: { type: string, enum: [a, b], description: Côté du joueur connecté dans les événements du temps réel }
         mode: { type: string, enum: [live, async, daily] }
         state: { type: string, enum: [searching, playing, finished, cancelled] }
         outcome:

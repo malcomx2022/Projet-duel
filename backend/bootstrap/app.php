@@ -2,6 +2,7 @@
 
 use App\Exceptions\ApiExceptionRenderer;
 use App\Http\Middleware\CheckMaintenance;
+use App\Http\Middleware\EnsurePlayerActive;
 use App\Http\Middleware\SetApiLocale;
 use Illuminate\Foundation\Application;
 use Illuminate\Foundation\Configuration\Exceptions;
@@ -13,9 +14,13 @@ return Application::configure(basePath: dirname(__DIR__))
         web: __DIR__.'/../routes/web.php',
         api: __DIR__.'/../routes/api.php',
         commands: __DIR__.'/../routes/console.php',
-        channels: __DIR__.'/../routes/channels.php',
         health: '/up',
     )
+    // Autorisation des canaux privés : /api/v1/broadcasting/auth, avec le jeton du joueur, comme le reste du jeu.
+    ->withBroadcasting(__DIR__.'/../routes/channels.php', [
+        'prefix' => 'api/v1',
+        'middleware' => ['api', 'auth:sanctum', EnsurePlayerActive::class],
+    ])
     ->withMiddleware(function (Middleware $middleware) {
         // Sans jeton, l'API répond 401 en JSON, même si le client n'envoie pas Accept: application/json.
         // Par défaut Laravel chercherait une route « login », qui n'existe pas ici.

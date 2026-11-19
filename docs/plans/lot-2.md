@@ -293,6 +293,24 @@ Chaque tâche se termine par un test qui passe. Les valeurs attendues des tests 
 - Une migration de plus : un index sur `players.elo`.
 - La suite de tests dure maintenant quatre minutes sur le poste.
 
+### Groupe G, terminé le 19 novembre 2026
+
+| Tâche | État | Preuve |
+| --- | --- | --- |
+| G1 | [x] | `DuelRealtimeTest` : canal ouvert aux deux joueurs ; fermé à un autre joueur, à l'auteur d'une partie enregistrée, à un visiteur, à un joueur suspendu |
+| G2 | [x] | Adversaire trouvé, progression, fin du duel : contenu exact de chaque événement ; aucun ne porte de réponse ; rien n'est diffusé pour une réponse refusée ni pour un joueur seul |
+| G3 | [x] | Diffusion en échec à chaque tentative (16 sur un duel) : le duel se joue en entier et le résultat se lit par requête |
+| G4 | [x] | Reprise après une coupure d'une minute ; l'abandon au-delà de deux minutes est testé avec le moteur (C4) |
+
+À savoir :
+
+- Aucune connexion WebSocket réelle n'a été établie : les tests vérifient l'autorisation du canal et le contenu des événements, pas leur arrivée dans un navigateur. À vérifier avec l'écran de duel (groupe H), serveur Reverb lancé.
+- L'autorisation d'un canal passe par `POST /api/v1/broadcasting/auth`, avec le jeton du joueur.
+- Les événements sont diffusés tout de suite, sans file d'attente : le temps réel ne dépend pas d'un processus de plus. Un échec de diffusion est noté au journal et n'empêche pas la requête du joueur d'aboutir.
+- L'ajout de la question décisive n'a pas d'événement à lui : le joueur qui attend son adversaire le voit en relisant le duel (`questions_count` passe à 8).
+- `GET /duels/{id}` renvoie le côté du joueur (`side`), pour qu'il ignore ses propres événements de progression.
+- En production, `BROADCAST_CONNECTION` doit valoir `reverb` et le serveur Reverb doit tourner ; sinon le jeu fonctionne, sans temps réel.
+
 ## Contrats d'API du lot
 
 Jeton Sanctum du joueur sur tous. Erreurs communes : `401 unauthenticated`, `403 forbidden` (joueur suspendu), `503 maintenance`.

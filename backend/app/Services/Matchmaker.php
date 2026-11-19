@@ -2,6 +2,7 @@
 
 namespace App\Services;
 
+use App\Events\OpponentFound;
 use App\Exceptions\DuelInProgress;
 use App\Models\Duel;
 use App\Models\Player;
@@ -159,6 +160,10 @@ class Matchmaker
 
         $duel->player_b_id = $player->id;
         $this->begin($duel, [$duel->playerA->locale, $player->locale]);
+
+        // Prévient le joueur qui attendait, une fois la transaction validée. Sans WebSocket, il le verra
+        // à sa prochaine lecture du duel : l'échec de la diffusion ne fait pas échouer la requête.
+        DB::afterCommit(fn () => rescue(fn () => event(new OpponentFound($duel->id))));
 
         return $duel;
     }

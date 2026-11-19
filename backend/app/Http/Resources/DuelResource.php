@@ -34,6 +34,8 @@ class DuelResource extends JsonResource
             'id' => $duel->id,
             'mode' => $duel->mode,
             'state' => $duel->state,
+            // Côté du joueur connecté : il ignore les événements du temps réel qui portent ce côté.
+            'side' => $side,
             // Nul tant que le duel n'est pas clos, et pour une partie jouée sans adversaire.
             'outcome' => match (true) {
                 ! $finished || $opponent === null => null,
