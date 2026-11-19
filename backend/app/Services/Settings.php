@@ -14,6 +14,16 @@ class Settings
         'locales', 'maintenance', 'features',
     ];
 
+    /**
+     * Réglages du moteur de duel (lot 2), posés par le seeder. Ils ne sont pas encore dans la page Réglages,
+     * qui n'enregistre que KEYS : leur saisie arrive au lot 3.
+     */
+    public const ENGINE_KEYS = [
+        'duel.search_seconds', 'duel.resume_seconds', 'duel.grace_ms', 'duel.elo_k', 'duel.elo_window',
+        'duel.per_hour', 'duel.min_themes', 'duel.mix', 'duel.event_share', 'duel.city_divisor',
+        'daily.questions', 'streak.jokers_per_week', 'reports.suspend_after',
+    ];
+
     private const CACHE_KEY = 'settings';
 
     /** @return array<string, mixed> */
@@ -25,6 +35,12 @@ class Settings
     public function get(string $key, mixed $default = null): mixed
     {
         return $this->all()[$key] ?? $default;
+    }
+
+    /** À appeler après toute écriture qui ne passe pas par set() : le seeder, par exemple. */
+    public function flush(): void
+    {
+        Cache::forget(self::CACHE_KEY);
     }
 
     public function set(string $key, mixed $value): void
@@ -40,6 +56,6 @@ class Settings
         $setting->updated_by = auth('admin')->id();
         $setting->save();
 
-        Cache::forget(self::CACHE_KEY);
+        $this->flush();
     }
 }

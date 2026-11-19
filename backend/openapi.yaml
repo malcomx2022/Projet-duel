@@ -96,6 +96,11 @@ paths:
                           - { $ref: '#/components/schemas/Season' }
                           - { type: 'null' }
         '401': { $ref: '#/components/responses/Error' }
+        '403':
+          description: Joueur suspendu.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Error' }
         '503': { $ref: '#/components/responses/Error' }
 components:
   securitySchemes:

@@ -13,12 +13,35 @@ Une question n'entre dans le jeu qu'avec une source et l'accord du valideur cult
   "ref": "vodun-001",
   "statut": "a_valider",
   "bonne_reponse": 2,
+  "theme": "Histoire",
+  "difficulte": 2,
+  "evenement": null,
   "theme_parcours": null,
   "source": "Lien ou référence vérifiable",
   "fr": { "enonce": "", "reponses": ["", "", "", ""], "explication": "" },
   "en": { "enonce": "", "reponses": ["", "", "", ""], "explication": "" }
 }
 ```
+
+Trois champs servent au tirage du duel (ajoutés le 19 novembre 2026) :
+
+- `theme` : Patrimoine, Histoire, Rites publics, Langues, Gastronomie, Musique et arts ou Géographie.
+- `difficulte` : 1 facile, 2 moyenne, 3 difficile.
+- `evenement` : `null` pour une question permanente, sinon l'identifiant de l'événement de la saison, en minuscules et tirets bas (par exemple `vodun_days`).
+
+`ref` est unique : la commande d'import s'en sert pour ne pas créer de doublon.
+
+## Import en base
+
+```
+php artisan questions:import ../contenu/questions/saison-vodun.json --author=adresse@exemple.bj
+```
+
+- Les questions entrent au statut « À valider ». La commande ne publie jamais : c'est le rôle du valideur culturel, dans l'administration.
+- `--author` désigne le membre de l'équipe inscrit comme auteur. L'auteur d'une question ne peut pas la valider.
+- Tout ou rien : une seule question invalide et rien n'est importé. La commande donne le numéro et la référence de chaque question fautive.
+- Une source vide, ou qui commence par « À compléter », est refusée.
+- Une question déjà importée n'est ni recréée ni modifiée.
 
 `bonne_reponse` va de 1 à 4. `en` est facultatif : une question non traduite n'est pas servie en anglais.
 

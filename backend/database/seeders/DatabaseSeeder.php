@@ -2,6 +2,7 @@
 
 namespace Database\Seeders;
 
+use App\Services\Settings;
 use Illuminate\Database\Seeder;
 use Illuminate\Support\Facades\DB;
 
@@ -27,6 +28,20 @@ class DatabaseSeeder extends Seeder
             'locales' => ['fr', 'en'],
             'maintenance' => false,
             'features' => ['trails' => false, 'purchases' => false, 'tournaments' => false, 'whatsapp_bot' => false],
+            // Moteur de duel (lot 2) : mêmes clés que Settings::ENGINE_KEYS
+            'duel.search_seconds' => 10,   // recherche d'un adversaire avant le duel différé
+            'duel.resume_seconds' => 120,  // reprise d'un duel interrompu
+            'duel.grace_ms' => 1000,       // tolérance de réseau sur l'échéance, pas sur le bonus
+            'duel.elo_k' => 32,
+            'duel.elo_window' => 200,      // écart de niveau accepté à l'appariement
+            'duel.per_hour' => 20,         // duels par joueur et par appareil
+            'duel.min_themes' => 4,
+            'duel.mix' => [2, 3, 2],       // faciles, moyennes, difficiles
+            'duel.event_share' => 40,      // % de questions de l'événement de la saison
+            'duel.city_divisor' => 10,     // points de ville = score / 10
+            'daily.questions' => 5,
+            'streak.jokers_per_week' => 1,
+            'reports.suspend_after' => 3,
         ];
 
         // Seules les clés absentes sont créées : un réglage modifié dans l'administration n'est pas écrasé.
@@ -35,6 +50,9 @@ class DatabaseSeeder extends Seeder
             array_keys($settings),
             $settings,
         ));
+
+        // Le cache des réglages n'expire jamais : sans cela, les clés ajoutées resteraient invisibles du jeu.
+        app(Settings::class)->flush();
 
         // Les 12 cartes de demo/jeu/index.html : code, exclusive (parcours), nom fr, nom en. L'icône porte le même nom que le code.
         $cards = [

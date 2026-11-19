@@ -22,6 +22,8 @@ class Player extends Authenticatable
         return [
             'phone_verified_at' => 'datetime',
             'last_played_on' => 'date',
+            'streak_joker_used_on' => 'date',
+            'is_staff' => 'boolean',
         ];
     }
 }

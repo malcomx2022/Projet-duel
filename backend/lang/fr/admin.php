@@ -13,6 +13,16 @@ return [
         'active' => 'Actif',
         'suspended' => 'Suspendu',
     ],
+    // Thèmes des questions : codes de config/duel.php, libellés de la démo.
+    'themes' => [
+        'heritage' => 'Patrimoine',
+        'history' => 'Histoire',
+        'public_rites' => 'Rites publics',
+        'languages' => 'Langues',
+        'gastronomy' => 'Gastronomie',
+        'music_arts' => 'Musique et arts',
+        'geography' => 'Géographie',
+    ],
     'groups' => [
         'steering' => 'Pilotage',
         'technical' => 'Technique',
@@ -30,6 +40,12 @@ return [
                 'created' => "Membre de l'équipe créé",
                 'updated' => "Membre de l'équipe modifié",
                 'deleted' => "Membre de l'équipe supprimé",
+            ],
+            'question' => [
+                'imported' => 'Questions importées',
+            ],
+            'player' => [
+                'staff_changed' => "Compte de l'équipe marqué ou démarqué",
             ],
             'setting' => [
                 'created' => 'Réglage créé',

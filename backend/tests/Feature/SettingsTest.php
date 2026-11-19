@@ -26,7 +26,7 @@ it('lit les réglages de départ, avec une valeur de repli pour une clé absente
         ->and($settings->get('maintenance'))->toBeFalse()
         ->and($settings->get('features'))->toMatchArray(['trails' => false])
         ->and($settings->get('inconnu', 'repli'))->toBe('repli')
-        ->and(array_keys($settings->all()))->toEqualCanonicalizing(Settings::KEYS);
+        ->and(array_keys($settings->all()))->toEqualCanonicalizing([...Settings::KEYS, ...Settings::ENGINE_KEYS]);
 });
 
 it('relit une valeur modifiée : le cache est vidé à l\'écriture', function () {

@@ -145,7 +145,7 @@ it('charge les données de départ sans doublon', function () {
     expect(DB::table('cards')->count())->toBe(12)
         ->and(DB::table('cards')->where('exclusive', true)->pluck('code')->sort()->values()->all())->toBe(['ananas', 'arbre'])
         ->and(DB::table('card_translations')->count())->toBe(24)
-        ->and(DB::table('settings')->count())->toBe(11);
+        ->and(DB::table('settings')->count())->toBe(24);
 
     $setting = fn (string $key) => json_decode(DB::table('settings')->where('key', $key)->value('value'), true);
     expect($setting('duel.questions'))->toBe(7)

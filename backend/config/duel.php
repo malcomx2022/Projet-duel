@@ -19,6 +19,9 @@ return [
 
     'locales' => ['fr', 'en'],
 
+    // Thèmes des questions, ceux de demo/admin/index.html. Libellés dans lang/fr/admin.php (themes).
+    'themes' => ['heritage', 'history', 'public_rites', 'languages', 'gastronomy', 'music_arts', 'geography'],
+
     // Créations de comptes par adresse IP et par heure. Large exprès : les opérateurs mobiles
     // font sortir beaucoup de joueurs par la même adresse.
     'player_creation_per_hour' => (int) env('DUEL_PLAYER_CREATION_PER_HOUR', 30),
