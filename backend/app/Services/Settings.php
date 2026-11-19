@@ -4,6 +4,7 @@ namespace App\Services;
 
 use App\Models\Setting;
 use Illuminate\Support\Facades\Cache;
+use LogicException;
 
 /** Réglages du jeu, lus depuis le cache. Toute écriture vide le cache et passe au journal d'audit. */
 class Settings
@@ -35,6 +36,21 @@ class Settings
     public function get(string $key, mixed $default = null): mixed
     {
         return $this->all()[$key] ?? $default;
+    }
+
+    /**
+     * Un réglage entier dont le moteur ne peut pas se passer. Un réglage absent s'arrête ici, bruyamment,
+     * plutôt que de valoir zéro dans un calcul de score.
+     */
+    public function int(string $key): int
+    {
+        $value = $this->get($key);
+
+        if (! is_numeric($value)) {
+            throw new LogicException("Réglage manquant ou invalide : {$key}. Lancez « php artisan db:seed ».");
+        }
+
+        return (int) $value;
     }
 
     /** À appeler après toute écriture qui ne passe pas par set() : le seeder, par exemple. */

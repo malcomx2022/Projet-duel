@@ -38,9 +38,10 @@ class QuestionDraw
      * @param  list<string>  $locales  Langues de tous les joueurs du duel
      * @param  string|null  $event  Événement de la saison active (seasons.event)
      * @param  list<int>|null  $mix  Nombre de questions faciles, moyennes, difficiles ; duel.mix par défaut
+     * @param  list<int>  $exclude  Questions à écarter (celles déjà dans le duel, pour la question décisive)
      * @return list<int> Identifiants des questions, dans l'ordre du duel
      */
-    public function draw(int $seed, array $locales, ?string $event = null, ?int $count = null, ?array $mix = null): array
+    public function draw(int $seed, array $locales, ?string $event = null, ?int $count = null, ?array $mix = null, array $exclude = []): array
     {
         $count ??= (int) $this->settings->get('duel.questions', 7);
         $mix ??= $this->settings->get('duel.mix', [2, 3, 2]);
@@ -48,7 +49,7 @@ class QuestionDraw
         $eventTarget = $event === null ? 0 : (int) round($count * $this->settings->get('duel.event_share', 40) / 100);
 
         $random = new Randomizer(new Xoshiro256StarStar($seed));
-        $pool = $random->shuffleArray($this->candidates($locales));
+        $pool = $random->shuffleArray($this->candidates($locales, $exclude));
 
         if (count($pool) < $count) {
             Log::alert('Banque de questions insuffisante pour un tirage.', ['servables' => count($pool), 'demandées' => $count, 'langues' => $locales]);
@@ -99,7 +100,7 @@ class QuestionDraw
      * @param  list<string>  $locales
      * @return list<array{id: int, theme: string, difficulty: int, event: ?string}>
      */
-    private function candidates(array $locales): array
+    private function candidates(array $locales, array $exclude = []): array
     {
         $today = now(config('duel.timezone'))->toDateString();
         $locales = array_values(array_unique($locales));
@@ -107,6 +108,7 @@ class QuestionDraw
         return Question::query()
             ->where('status', 'published')
             ->where('country', config('duel.country'))
+            ->whereNotIn('id', $exclude)
             ->where(fn ($query) => $query->whereNull('valid_from')->orWhereDate('valid_from', '<=', $today))
             ->where(fn ($query) => $query->whereNull('valid_until')->orWhereDate('valid_until', '>=', $today))
             ->whereIn('id', QuestionTranslation::query()

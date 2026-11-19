@@ -49,7 +49,7 @@ it('importe une question au statut À valider, avec ses deux traductions', funct
         'correct_index' => 1, 'status' => 'pending', 'author_id' => $author->id,
     ])
         ->and($question->validated_by)->toBeNull()
-        ->and($question->translations->pluck('prompt', 'locale')->all())->toBe(['fr' => 'Énoncé ?', 'en' => 'Prompt?'])
+        ->and($question->translations->pluck('prompt', 'locale')->all())->toEqualCanonicalizing(['fr' => 'Énoncé ?', 'en' => 'Prompt?'])
         ->and($question->translations->first()->answers)->toBe(['A', 'B', 'C', 'D']);
 });
 

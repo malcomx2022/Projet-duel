@@ -1,7 +1,7 @@
 openapi: 3.1.0
 info:
   title: Duel Bénin API
-  version: 0.1.0
+  version: 0.2.0
   description: >
     API du jeu Duel Bénin. Réponses JSON uniquement. Dates ISO 8601 en UTC.
     La langue des messages suit l'en-tête Accept-Language (fr ou en, repli sur fr).
@@ -102,12 +102,94 @@ paths:
             application/json:
               schema: { $ref: '#/components/schemas/Error' }
         '503': { $ref: '#/components/responses/Error' }
+  /duels/{duel}/question:
+    get:
+      summary: Question courante du duel
+      description: >
+        Envoie la question sans sa bonne réponse ni son explication. Le serveur note l'heure d'envoi :
+        rappeler ce point d'accès renvoie la même question, avec un temps restant plus court.
+      operationId: getDuelQuestion
+      security:
+        - bearer: []
+      parameters:
+        - $ref: '#/components/parameters/DuelId'
+        - $ref: '#/components/parameters/AcceptLanguage'
+      responses:
+        '200':
+          description: La question à jouer.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [data]
+                properties:
+                  data: { $ref: '#/components/schemas/DuelQuestion' }
+        '401': { $ref: '#/components/responses/Error' }
+        '403': { $ref: '#/components/responses/Error' }
+        '404': { $ref: '#/components/responses/Error' }
+        '409':
+          description: Le duel n'est pas en cours, ou le joueur a fini ses questions.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Error' }
+        '503': { $ref: '#/components/responses/Error' }
+  /duels/{duel}/answers:
+    post:
+      summary: Répondre à la question courante
+      description: >
+        Le temps de réponse est mesuré par le serveur ; aucun temps envoyé par le client n'est lu.
+        La bonne réponse et l'explication ne sont renvoyées qu'ici, après la réponse du joueur.
+      operationId: answerDuelQuestion
+      security:
+        - bearer: []
+      parameters:
+        - $ref: '#/components/parameters/DuelId'
+        - $ref: '#/components/parameters/AcceptLanguage'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [position, answer_index]
+              properties:
+                position: { type: integer, minimum: 1 }
+                answer_index:
+                  type: [integer, 'null']
+                  minimum: 0
+                  maximum: 3
+                  description: Nul quand le client a constaté le temps écoulé.
+      responses:
+        '200':
+          description: Correction de la question et scores.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [data]
+                properties:
+                  data: { $ref: '#/components/schemas/DuelAnswerResult' }
+        '401': { $ref: '#/components/responses/Error' }
+        '403': { $ref: '#/components/responses/Error' }
+        '404': { $ref: '#/components/responses/Error' }
+        '409':
+          description: Déjà répondu, question jamais envoyée, duel clos ou partie abandonnée.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Error' }
+        '422': { $ref: '#/components/responses/Error' }
+        '503': { $ref: '#/components/responses/Error' }
 components:
   securitySchemes:
     bearer:
       type: http
       scheme: bearer
   parameters:
+    DuelId:
+      name: duel
+      in: path
+      required: true
+      schema: { type: string, description: ULID du duel, minLength: 26, maxLength: 26 }
     AcceptLanguage:
       name: Accept-Language
       in: header
@@ -145,6 +227,40 @@ components:
         name: { type: string, examples: [Vodun] }
         starts_on: { type: string, format: date }
         ends_on: { type: string, format: date }
+    DuelQuestion:
+      type: object
+      required: [position, total, decisive, question_id, theme, prompt, answers, seconds, remaining_ms]
+      additionalProperties: false
+      properties:
+        position: { type: integer, minimum: 1 }
+        total: { type: integer, description: 'Nombre de questions du duel, question décisive comprise' }
+        decisive: { type: boolean }
+        question_id: { type: integer }
+        theme:
+          type: string
+          enum: [heritage, history, public_rites, languages, gastronomy, music_arts, geography]
+        prompt: { type: string }
+        answers:
+          type: array
+          minItems: 4
+          maxItems: 4
+          items: { type: string }
+        seconds: { type: integer, examples: [8] }
+        remaining_ms: { type: integer, minimum: 0 }
+    DuelAnswerResult:
+      type: object
+      required: [position, is_correct, timed_out, correct_index, explanation, points, elapsed_ms, score, opponent_score, finished]
+      properties:
+        position: { type: integer }
+        is_correct: { type: boolean }
+        timed_out: { type: boolean }
+        correct_index: { type: integer, minimum: 0, maximum: 3 }
+        explanation: { type: [string, 'null'] }
+        points: { type: integer, minimum: 0 }
+        elapsed_ms: { type: integer, description: Temps mesuré par le serveur }
+        score: { type: integer }
+        opponent_score: { type: [integer, 'null'], description: Nul pour le défi du jour }
+        finished: { type: boolean, description: Vrai quand le duel est clos }
     Health:
       type: object
       required: [data]

@@ -207,6 +207,26 @@ Chaque tâche se termine par un test qui passe. Les valeurs attendues des tests 
 - Le choix se fait case par case, sans retour arrière. Il peut manquer un tirage à 4 thèmes qui existait ; le repli suivant le rattrape avec moins de thèmes, et l'écrit au journal applicatif.
 - Deux réglages de configuration ajoutés à `config/duel.php` : le pays de l'édition (`BJ`) et le fuseau de Cotonou.
 
+### Groupe C, terminé le 19 novembre 2026
+
+| Tâche | État | Preuve |
+| --- | --- | --- |
+| C1 | [x] | `DuelEngineTest` : question sans réponse ni explication ; second appel, même question et temps restant plus court ; langue du joueur ; 401, 403, 404, 409 |
+| C2 | [x] | Bonne et mauvaise réponse ; temps et score du client ignorés ; temps écoulé après 8 s ; tolérance de réseau ; seconde réponse `409` ; question non envoyée `409` ; `422` |
+| C3 | [x] | `ScoringTest` : dix cas de points et sept cas d'Elo, calculés à la main |
+| C4 | [x] | Clôture quand les deux ont fini ; abandon après 2 minutes ; reprise avant 2 minutes |
+| C5 | [x] | Huitième question en duel direct à égalité ; six issues de la question décisive ; pas de question décisive en différé |
+| C6 | [x] | Elo à niveaux égaux, favori, outsider ; partie enregistrée intacte ; points de ville avec et sans saison active, compte de l'équipe, défi du jour |
+
+À savoir :
+
+- Les deux points d'accès existent, mais aucun ne crée encore de duel : `POST /duels` est au groupe D. Les tests fabriquent leurs duels.
+- Une migration de plus : `duel_questions.decisive`. La question décisive se reconnaît à cette marque, pas à sa position.
+- `theme` est renvoyé sous forme de code (`history`), pas de libellé : la PWA le traduit. Le contrat ci-dessous est corrigé.
+- Rien ne tourne en tâche de fond : une échéance dépassée ou un abandon se constate à la requête suivante sur le duel. Un duel que personne ne rouvre reste donc « en cours » ; `GET /duels/{id}` (groupe D) le clôturera à la lecture.
+- La clôture ne distribue pas encore de carte (groupe F) et ne touche pas à la série de jours (groupe E).
+- Le défi du jour crédite la ville, comme un duel : c'est mon choix, à confirmer.
+
 ## Contrats d'API du lot
 
 Jeton Sanctum du joueur sur tous. Erreurs communes : `401 unauthenticated`, `403 forbidden` (joueur suspendu), `503 maintenance`.
@@ -236,7 +256,7 @@ Réponse 200 :
 ```json
 { "data": {
   "position": 3, "total": 7, "decisive": false,
-  "question_id": 412, "theme": "Histoire",
+  "question_id": 412, "theme": "history",
   "prompt": "Quel roi d'Abomey a pour emblème le requin ?",
   "answers": ["Béhanzin", "Glèlè", "Guézo", "Houégbadja"],
   "seconds": 8, "remaining_ms": 7420
