@@ -19,6 +19,7 @@ use Filament\Schemas\Components\Utilities\Get;
 use Filament\Schemas\Schema;
 use Filament\Support\Enums\FontWeight;
 use Filament\Tables\Columns\TextColumn;
+use Filament\Tables\Filters\SelectFilter;
 use Filament\Tables\Table;
 
 /**
@@ -33,6 +34,8 @@ class SeasonResource extends Resource
     protected static ?string $slug = 'seasons';
 
     protected static ?string $recordTitleAttribute = 'name';
+
+    protected static ?int $navigationSort = 2; // Questions, Saisons, Signalements : l'ordre de la démo
 
     public static function getNavigationGroup(): ?string
     {
@@ -82,7 +85,7 @@ class SeasonResource extends Resource
                 Select::make('sponsor_id')
                     ->label(__('admin.seasons.sponsor'))
                     ->relationship('sponsor', 'name')
-                    ->placeholder('—'),
+                    ->placeholder(__('admin.none')),
             ]);
     }
 
@@ -124,7 +127,7 @@ class SeasonResource extends Resource
                     ->state(fn (Season $record): string => $record->event ? QuestionResource::eventLabel($record->event) : __('admin.seasons.no_event')),
                 TextColumn::make('sponsor.name')
                     ->label(__('admin.seasons.sponsor'))
-                    ->placeholder('—'),
+                    ->placeholder(__('admin.none')),
                 TextColumn::make('status')
                     ->label(__('admin.seasons.status'))
                     ->badge()
@@ -134,6 +137,11 @@ class SeasonResource extends Resource
                         'scheduled' => 'warning',
                         default => 'gray',
                     }),
+            ])
+            ->filters([
+                SelectFilter::make('status')
+                    ->label(__('admin.seasons.status'))
+                    ->options(collect(['draft', 'scheduled', 'active', 'closed'])->mapWithKeys(fn (string $status) => [$status => __("admin.seasons.statuses.{$status}")])->all()),
             ])
             ->recordActions([
                 EditAction::make()

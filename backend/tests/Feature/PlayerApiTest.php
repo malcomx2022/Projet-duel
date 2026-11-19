@@ -89,6 +89,7 @@ it('renvoie le profil, le nombre de cartes et la saison', function () {
             ],
             'cards_count' => 1,
             'season' => ['name' => 'Vodun', 'starts_on' => '2026-12-28', 'ends_on' => '2027-01-17'],
+            'features' => [], // toutes coupées au départ (lot 3)
         ]]);
 });
 

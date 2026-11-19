@@ -28,6 +28,8 @@ class QuestionReportResource extends Resource
 
     protected static ?string $slug = 'reports';
 
+    protected static ?int $navigationSort = 3; // Questions, Saisons, Signalements : l'ordre de la démo
+
     public static function getNavigationGroup(): ?string
     {
         return __('admin.groups.content');

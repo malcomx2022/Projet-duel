@@ -13,7 +13,7 @@ Dans le lot, neuf modules Filament, chacun fidèle à la démo (colonnes, statut
 | Pilotage | Tableau de bord | | |
 | Contenu | Questions | Brouillon, À valider, Publiée, Retirée | Soumettre, Valider, Rejeter, Retirer, Resoumettre |
 | Contenu | Saisons | Brouillon, Programmée, Active, Terminée | Programmer, Activer, Clore |
-| Contenu | Signalements | Ouvert, Traité | Traiter |
+| Contenu | Signalements | Ouvert, Traité | Retirer la question, Classer sans suite |
 | Communauté | Joueurs | Actif, Suspendu | Suspendre, Réactiver |
 | Communauté | Duels et anti-triche | Terminé, Suspect, Annulé | Annuler le duel, Classer normal |
 | Revenus | Sponsors | Prospect, Signé, Payé | Marquer signé, Marquer payé |
@@ -72,6 +72,10 @@ Règles propres :
 | `admin_users` | `password_changed_at` (nul) | Changement forcé du mot de passe provisoire (constat 9) |
 | `question_reports` | `handled_at` (nul) | Date de traitement, pour le tableau de bord |
 | `duel_questions`, `duel_answers` | index sur `question_id` et sur `player_id` | Relecture du lot 2 : signalements et recherche d'une partie enregistrée |
+
+| `seasons` | index unique partiel : une seule saison active par pays (migration `…000006`, groupe D) | Garantie de la base, en plus du contrôle de l'administration |
+| `seasons` | `closed_at` (nul) (migration `…000007`, relecture) | Savoir si les niveaux ont été remis à zéro depuis un duel |
+| `settings` | trois réglages créés s'ils manquent (migration `…000007`, relecture) | Le moteur les lit à chaque clôture de duel : ils ne doivent pas dépendre du seeder |
 
 Aucune table existante n'est recréée. Pas de logo de sponsor (constat 7).
 
@@ -249,7 +253,7 @@ Testé : 44 tests dans `QuestionAdminTest`, tous verts (droits par rôle, saisie
 
 Non vérifié, à savoir :
 
-- Un membre peut modifier la question « À valider » d'un autre, puis la valider : l'auteur d'origine reste l'auteur. À trancher à la relecture.
+- Un membre pouvait modifier la question « À valider » d'un autre, puis la valider. Tranché à la relecture : une question « À valider » que l'on modifie repart en Brouillon (groupe K).
 - Le réglage `quality.min_plays` n'existe sur une base déjà installée qu'après `php artisan db:seed`.
 - Rien n'a été regardé dans un navigateur.
 
@@ -395,7 +399,7 @@ Testé : 20 tests dans `RewardAdminTest`, tous verts. Sont écartés, un par un 
 
 Décidé seul :
 
-- Saison close : le classement suivi est celui figé dans `season_standings`, puisque les niveaux ont été remis à 1200. Saison encore ouverte : le classement en cours, et la fenêtre de confirmation prévient qu'il peut encore changer.
+- Saison close : le classement suivi est celui figé dans `season_standings`, puisque les niveaux ont été remis à 1200. (À l'origine, une saison encore ouverte suivait le classement en cours ; la relecture a retiré ce cas : voir le groupe K.)
 - « Un lot par numéro » se compare sur le numéro, pas sur le compte : deux comptes au même téléphone ne gagnent pas deux lots dans la saison.
 
 Écarts avec la démo : la saison et le sponsor se choisissent dans des listes au lieu de textes libres ; les deux actions demandent une confirmation.
@@ -416,7 +420,7 @@ Fait :
 - I1 : les treize réglages du moteur (`Settings::ENGINE_KEYS`) entrent dans la page Réglages, dans un bloc « Moteur du duel » placé après ceux de la démo. La répartition faciles, moyennes, difficiles doit faire le total des questions par duel ; le diviseur des points de ville ne peut pas valoir zéro.
 - I2 : une fonctionnalité coupée dans les réglages ferme ses points d'accès (`503`, code `endpoint_disabled`, middleware `feature:<nom>`) et disparaît de `GET /me`, qui renvoie désormais `features`, la liste des fonctionnalités actives. `openapi.yaml` est à jour, ainsi que le type et les réponses simulées de la PWA.
 
-Testé : 25 tests dans `FeaturesAndSettingsTest`, tous verts : enregistrer sans rien changer ne modifie aucun réglage et n'écrit rien au journal ; un test par interrupteur, dans les deux sens. `SettingsTest` et `ApiBaseTest` repassés. Côté PWA : `npm run build` réussi, 17 tests Playwright verts. Pint passe.
+Testé : 20 tests dans `FeaturesAndSettingsTest` (et non 25, chiffre écrit sans compter et corrigé à la relecture), tous verts : enregistrer sans rien changer ne modifie aucun réglage et n'écrit rien au journal ; un test par interrupteur, dans les deux sens. `SettingsTest` et `ApiBaseTest` repassés. Côté PWA : `npm run build` réussi, 17 tests Playwright verts. Pint passe.
 
 Constat : les quatre fonctionnalités (parcours payants, achats, tournois, robot WhatsApp) n'ont aucun point d'accès dans le MVP ; ils arrivent aux lots 5 à 8. Le mécanisme est donc testé sur des routes d'essai posées par les tests. Les vraies routes s'y brancheront par `->middleware('feature:trails')`.
 
@@ -432,6 +436,102 @@ Non vérifié, à savoir :
 
 - Le test de contrat (`ContractTest`) ne tourne que dans la suite complète : son résultat sur le nouveau champ `features` est celui de la suite complète ci-dessous.
 - Rien n'a été regardé dans un navigateur.
+
+Suite complète relancée après le groupe I : 661 tests verts et 2 échecs, dans deux tests existants (`PlayerApiTest`, `ProfileUpdateTest`) qui vérifiaient la forme exacte de `GET /me` sans le nouveau champ `features`. Les deux tests ont été mis à jour ; le test de contrat passait.
+
+### Groupe J, Tableau de bord (19 novembre 2026, branche `lot-3/socle`)
+
+Fait :
+
+- J1 : quatre chiffres d'activité (joueurs actifs sur 7 jours, duels hier, retour à J+7, défis par lien relevés sur 7 jours) et le graphique des duels par jour sur 14 jours. Les jours se comptent à l'heure de Cotonou. Ces chiffres sont gardés cinq minutes en cache.
+- J2 : liste « À traiter », un compteur par module que le rôle peut ouvrir, avec le lien vers le module : questions à valider, signalements ouverts, duels suspects, lots à attribuer, sponsors signés non payés. Sans cache : un compteur baisse dès que la ligne est traitée.
+- J3 : « Revenus de la saison », somme des sponsors payés de la saison en cours, pour les rôles qui ouvrent le module Sponsors.
+- Le tableau de bord est rangé dans « Pilotage » et ouvert aux quatre rôles (constat 6).
+
+Aucun chiffre n'est écrit en dur : tout vient de `App\Services\Dashboard`.
+
+Testé : 22 tests dans `DashboardTest` (et non 24, même erreur), tous verts : base vide, chaque chiffre sur des données construites, bornes de jour à l'heure de Cotonou, cache de cinq minutes, compteurs par rôle, revenus. Pint passe.
+
+Définitions retenues, décidées seul :
+
+- Joueur actif : il a reçu au moins une question dans les sept derniers jours.
+- Duels : duels finis, hors défi du jour.
+- Retour à J+7 : parmi les joueurs inscrits sept jours avant hier (hors comptes de l'équipe), la part de ceux qui ont joué hier. Sans inscrit ce jour-là, le chiffre affiche « — ».
+- Duels par jour : les quatorze derniers jours complets, jusqu'à hier.
+- Les chiffres d'activité sont montrés à tous les rôles ; seuls « À traiter » et les revenus dépendent du rôle.
+
+Écarts avec la démo :
+
+- « Défis envoyés par WhatsApp » ne se mesure pas : le partage se fait dans le téléphone du joueur, le serveur n'en voit rien. Le quatrième chiffre compte à la place les défis par lien effectivement relevés.
+- Les revenus n'ont qu'une ligne, les sponsors (constat 5) ; pas de barres comparant quatre sources.
+- « À traiter » ne compte ni les paiements en attente, ni les intégrations en erreur, ni les questions à traduire : ces modules sont des lots 5 à 8.
+- La présentation est celle des widgets de Filament (cartes de chiffres, graphique en barres), pas la mise en page de la démo.
+
+Non vérifié, à savoir :
+
+- Aucun rendu n'a été regardé dans un navigateur : le graphique, en particulier, n'est testé que sur ses données et son titre.
+- Le coût des requêtes d'activité sur une grosse base : à mesurer au test de charge du lot 4 (`duel_answers.served_at` n'est pas indexé).
+
+Suite complète relancée après le groupe J : 685 tests verts, aucun échec.
+
+### Groupe K, relecture et corrections (19 novembre 2026, branche `lot-3/socle`)
+
+Deux relecteurs indépendants ont lu tout le lot, sans rien modifier ni lancer : l'un sur les droits, la sécurité et les règles métier, l'autre sur la fidélité à la démo, le respect du plan et la qualité des tests. Verdict commun : aucun constat bloquant. Aucun chemin où un rôle fait ou voit ce que la matrice lui interdit ; une action masquée ne peut pas être appelée (vérifié dans le code de Filament 5.11).
+
+Constats majeurs, tous corrigés avec l'accord de Gislain :
+
+| N° | Constat | Correction |
+| --- | --- | --- |
+| 1 | La détection de triche tournait dans la transaction de la dernière réponse : un réglage manquant faisait échouer la clôture de chaque duel classé. | La détection tourne dans son propre point de sauvegarde ; une erreur est notée, le duel se clôt. Les trois réglages du lot sont créés par la migration `…000007`. |
+| 2 | « Attribuer au 1er » marchait sur une saison non close ; juste après une clôture, le lot partait au compte le plus ancien. | Un lot ne s'attribue que sur une saison close, d'après le classement figé. « Retirer l'attribution » est ajouté, réservé à l'administrateur et tracé. |
+| 3 | Un duel annulé après la clôture ne corrigeait pas le classement figé. | La clôture est refusée tant qu'un duel suspect attend une décision. |
+| 4 | Un membre pouvait réécrire la question « À valider » d'un autre, puis la publier lui-même. | Toute modification d'une question « À valider » la renvoie en Brouillon. |
+| 5 | Les changements de statut ne revérifiaient pas le statut de départ. | Chaque étape (questions, saisons, sponsors, lots) relit le statut sous verrou et refuse en clair ; un test par transition interdite. |
+| 6 | La liste des écarts avec la démo était incomplète. | Complétée ci-dessous ; « Pas encore jouée », le filtre des saisons et l'ordre des modules dans le menu sont corrigés. |
+| 7 | Deux nombres de tests étaient faux dans ce plan (groupes I et J). | Corrigés : 20 et 22. |
+
+Corrections mineures faites dans la foulée :
+
+- Le nouveau mot de passe doit différer de l'actuel : le mot de passe provisoire ne se « change » plus pour lui-même.
+- Le contact d'un sponsor n'est plus écrit en clair au journal.
+- Deux lots de la même saison s'attribuent l'un après l'autre (verrou sur la saison).
+- L'attribution d'un lot écrit une ligne propre au journal, avec le rang et le niveau du gagnant au classement figé.
+- L'annulation d'un duel ne note des points de ville « rendus » que si une ville a été débitée.
+- « Saison close depuis le duel » se lit dans `seasons.closed_at`, plus dans une date de modification.
+- Une alerte anti-triche écrit une ligne au journal, au nom du système, comme dans la démo.
+- Modifier une saison active est réservé à l'administrateur, comme l'activer ou la clore.
+- L'autorisation stricte de Filament est activée : un droit oublié lève une erreur au lieu d'être accordé.
+- Les statuts d'un sponsor passent par un service (`Sponsors`) ; « FCFA » et le tiret des valeurs absentes viennent de `lang/`.
+- Le widget de compte de Filament quitte le tableau de bord.
+
+Écarts avec la démo, liste complétée :
+
+- Aucune suppression sur Questions, Saisons, Sponsors et Lots, là où la démo affiche « Supprimer » : une question se retire, une saison se clôt, rien ne disparaît du journal.
+- Confirmations ajoutées sur Suspendre, Réactiver, Annuler le duel, Classer normal et Retirer la question (en plus de celles déjà notées).
+- Les colonnes « Anglais » et « Tél. vérifié » montrent une icône, pas « Oui » ou « Non ».
+- La colonne « Réussite » est un texte, sans barre ; sous le nombre minimal de parties elle montre un tiret.
+- Joueurs : action « Marquer compte de l'équipe », mention sous le pseudo, et deux champs de plus dans la fiche (série, identifiant).
+- Réglages : trois champs ajoutés au bloc « Qualité et anti-triche » (nombre minimal de parties, deux seuils d'alerte), en plus du sixième bloc.
+- Lots : « Attribuer au 1er » ne marche que sur une saison close ; action « Retirer l'attribution ».
+- Couleurs des statuts : ce sont celles de Filament, pas la palette de la démo.
+- Icônes : celles de Filament, pas la planche `design/icones.svg` ; aucun module n'a l'icône de la démo dans le menu.
+
+Laissé en l'état, à savoir :
+
+- Seuls les duels à partir du cinquième d'une boucle portent une alerte, donc sont annulables.
+- La clôture d'une saison classe et remet à zéro tous les joueurs, sans distinguer les pays (Bénin seul au lancement).
+- À égalité de niveau, le compte le plus ancien passe devant : à écrire dans le règlement des lots.
+- La garde du mot de passe provisoire ne s'applique pas aux appels Livewire d'une page déjà ouverte ; les relecteurs confirment qu'il n'y a pas de contournement pratique.
+- Le test de la matrice des droits compare `AdminRole::allows()` à sa propre copie ; la preuve réelle est le test d'accès par rôle de chaque module.
+- La requête des duels joués reste dans `PlayerResource`, et quatre droits restent hors des politiques (accès aux modules Signalements, Duels, Réglages, et au widget des revenus), avec leur raison en commentaire.
+- « Joueurs actifs » compte aussi les comptes de l'équipe.
+- Le montant d'un sponsor n'est affiché qu'en FCFA, sans lire sa colonne de devise.
+
+Toujours non vérifié :
+
+- Aucun écran n'a été regardé dans un navigateur, sur aucun des dix modules.
+- Le comportement sous concurrence (clôture pendant des duels, clics simultanés) repose sur les verrous lus dans le code, sans essai.
+- La migration sur une vraie base du lot 2.
 
 ## Définition de terminé
 

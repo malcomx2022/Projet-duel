@@ -1,0 +1,46 @@
+<?php
+
+namespace App\Filament\Widgets;
+
+use App\Filament\Resources\Duels\DuelResource;
+use App\Filament\Resources\QuestionReports\QuestionReportResource;
+use App\Filament\Resources\Questions\QuestionResource;
+use App\Filament\Resources\Rewards\RewardResource;
+use App\Filament\Resources\Sponsors\SponsorResource;
+use App\Services\Dashboard;
+use Filament\Widgets\StatsOverviewWidget;
+use Filament\Widgets\StatsOverviewWidget\Stat;
+
+/** Liste « À traiter » : un compteur par module que le rôle peut ouvrir, avec le lien vers le module. */
+class TodoStats extends StatsOverviewWidget
+{
+    protected static ?int $sort = 2;
+
+    protected ?string $pollingInterval = null;
+
+    private const RESOURCES = [
+        'questions' => QuestionResource::class,
+        'reports' => QuestionReportResource::class,
+        'duels' => DuelResource::class,
+        'rewards' => RewardResource::class,
+        'sponsors' => SponsorResource::class,
+    ];
+
+    protected function getHeading(): ?string
+    {
+        return __('admin.dashboard.todo');
+    }
+
+    protected function getStats(): array
+    {
+        $stats = [];
+
+        foreach (app(Dashboard::class)->todo(auth('admin')->user()->role) as $module => $count) {
+            $stats[] = Stat::make(__("admin.dashboard.todo_items.{$module}"), $count)
+                ->color($count > 0 ? 'warning' : 'gray')
+                ->url(self::RESOURCES[$module]::getUrl());
+        }
+
+        return $stats;
+    }
+}

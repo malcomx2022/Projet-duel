@@ -2,6 +2,7 @@
 
 namespace App\Policies;
 
+use App\Enums\AdminRole;
 use App\Models\AdminUser;
 use App\Models\Reward;
 
@@ -32,6 +33,12 @@ class RewardPolicy
     public function assign(AdminUser $user, Reward $reward): bool
     {
         return $user->role->allows('rewards') && $reward->status === 'to_assign';
+    }
+
+    // Reprendre un lot à son gagnant : l'administrateur seul, et seulement tant que le lot n'est pas remis.
+    public function unassign(AdminUser $user, Reward $reward): bool
+    {
+        return $user->role === AdminRole::Admin && $reward->status === 'assigned';
     }
 
     public function deliver(AdminUser $user, Reward $reward): bool

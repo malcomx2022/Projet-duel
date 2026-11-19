@@ -5,6 +5,7 @@ use App\Filament\Resources\Questions\Pages\ManageQuestions;
 use App\Models\AdminUser;
 use App\Models\AuditLog;
 use App\Models\Question;
+use App\Services\QuestionWorkflow;
 use App\Services\Settings;
 use Filament\Actions\Testing\TestAction;
 use Livewire\Livewire;
@@ -249,6 +250,53 @@ it('ne propose que les actions du statut', function (string $status, array $visi
     'Publiée' => ['published', ['retire']],
     'Retirée' => ['retired', ['edit', 'submit']],
 ]);
+
+// --- Corrections de la relecture ---
+
+it('renvoie en brouillon une question « À valider » que l\'on modifie', function () {
+    // Sans cela, un membre réécrirait la question d'un autre puis la publierait lui-même : une seule personne
+    // aurait rédigé et validé ce qui part en jeu.
+    $this->actingAs($member = qaMember(), 'admin');
+    $question = qaQuestion('pending');
+
+    Livewire::test(ManageQuestions::class)
+        ->callAction(TestAction::make('edit')->table($question), qaData(['fr.prompt' => 'Énoncé réécrit ?']))
+        ->assertHasNoActionErrors()
+        ->assertActionHidden(TestAction::make('validate')->table($question));
+
+    expect($question->refresh()->status)->toBe('draft')
+        ->and($member->can('validate', $question))->toBeFalse();
+});
+
+it('garde son statut à un brouillon ou à une question retirée que l\'on modifie', function (string $status) {
+    $this->actingAs(qaMember(), 'admin');
+    $question = qaQuestion($status);
+
+    Livewire::test(ManageQuestions::class)->callAction(TestAction::make('edit')->table($question), qaData());
+
+    expect($question->refresh()->status)->toBe($status);
+})->with(['draft', 'retired']);
+
+it('refuse une étape quand la question a changé de statut entre-temps', function (string $status, string $step) {
+    $question = qaQuestion($status);
+    $workflow = app(QuestionWorkflow::class);
+
+    expect(fn () => $step === 'publish' ? $workflow->publish($question, qaMember()) : $workflow->{$step}($question))
+        ->toThrow(DomainException::class);
+    expect($question->refresh()->status)->toBe($status);
+})->with([
+    'soumettre une question déjà publiée' => ['published', 'submit'],
+    'publier un brouillon' => ['draft', 'publish'],
+    'publier une question retirée' => ['retired', 'publish'],
+    'rejeter une question publiée' => ['published', 'reject'],
+    'retirer un brouillon' => ['draft', 'retire'],
+]);
+
+it('écrit « Pas encore jouée » pour une question sans partie, comme la démo', function () {
+    qaQuestion('published');
+
+    $this->actingAs(qaMember(), 'admin')->get('/admin/questions')->assertSee('Pas encore jouée');
+});
 
 it('nomme « Resoumettre » la soumission d\'une question retirée', function () {
     qaQuestion('retired');

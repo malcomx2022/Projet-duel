@@ -29,6 +29,8 @@ class PlayerResource extends Resource
 
     protected static ?string $slug = 'players';
 
+    protected static ?int $navigationSort = 1; // Joueurs puis Duels, comme la démo
+
     protected static ?string $recordTitleAttribute = 'nickname';
 
     public static function getNavigationGroup(): ?string

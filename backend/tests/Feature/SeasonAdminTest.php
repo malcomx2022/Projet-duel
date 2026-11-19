@@ -4,10 +4,13 @@ use App\Enums\AdminRole;
 use App\Filament\Resources\Seasons\Pages\ManageSeasons;
 use App\Models\AdminUser;
 use App\Models\AuditLog;
+use App\Models\CheatFlag;
+use App\Models\Duel;
 use App\Models\Player;
 use App\Models\Season;
 use App\Models\Sponsor;
 use App\Services\Leaderboards;
+use App\Services\Seasons;
 use Filament\Actions\Action;
 use Filament\Actions\Testing\TestAction;
 use Illuminate\Database\QueryException;
@@ -51,7 +54,10 @@ it('réserve Activer et Clore à l\'administrateur', function () {
     Livewire::test(ManageSeasons::class)
         ->assertActionVisible(TestAction::make('schedule')->table($draft))
         ->assertActionHidden(TestAction::make('activate')->table($scheduled))
-        ->assertActionHidden(TestAction::make('close')->table($active));
+        ->assertActionHidden(TestAction::make('close')->table($active))
+        // Une saison active pilote le tirage par son événement : la modifier revient aussi à l'administrateur.
+        ->assertActionVisible(TestAction::make('edit')->table($scheduled))
+        ->assertActionHidden(TestAction::make('edit')->table($active));
 });
 
 // --- D1 : liste et formulaire ---
@@ -253,4 +259,52 @@ it('permet d\'activer la saison suivante une fois la précédente close', functi
     Livewire::test(ManageSeasons::class)->callAction(TestAction::make('activate')->table($next));
 
     expect(Season::active()->is($next))->toBeTrue();
+});
+
+// --- Corrections de la relecture ---
+
+it('ne clôt pas tant que des duels suspects attendent une décision', function () {
+    $this->actingAs(snMember(), 'admin');
+    $season = snSeason('active');
+    $player = snPlayer(1500);
+    $suspect = Duel::factory()->create(['state' => 'finished', 'finished_at' => now()]);
+    $flag = CheatFlag::create(['duel_id' => $suspect->id, 'rule' => 'loop', 'detail' => ['count' => 6]]);
+
+    Livewire::test(ManageSeasons::class)
+        ->callAction(TestAction::make('close')->table($season), ['confirmation' => 'Royaumes'])
+        ->assertNotified('1 duel suspect attend une décision : traitez-le avant de clore, car le classement figé ne se corrige plus.');
+
+    expect($season->refresh()->status)->toBe('active')
+        ->and($player->refresh()->elo)->toBe(1500)
+        ->and(DB::table('season_standings')->count())->toBe(0);
+
+    // L'alerte traitée, la clôture passe et note son heure.
+    $flag->update(['decision' => 'cleared']);
+    Livewire::test(ManageSeasons::class)->callAction(TestAction::make('close')->table($season), ['confirmation' => 'Royaumes']);
+
+    expect($season->refresh()->status)->toBe('closed')->and($season->closed_at)->not->toBeNull();
+});
+
+it('refuse une étape quand la saison a changé de statut entre-temps', function (string $status, string $step) {
+    $season = snSeason($status);
+
+    expect(fn () => app(Seasons::class)->{$step}($season))->toThrow(DomainException::class);
+    expect($season->refresh()->status)->toBe($status);
+})->with([
+    'programmer une saison déjà programmée' => ['scheduled', 'schedule'],
+    'activer un brouillon' => ['draft', 'activate'],
+    'activer une saison terminée' => ['closed', 'activate'],
+    'clore une saison programmée' => ['scheduled', 'close'],
+    'clore une saison déjà close' => ['closed', 'close'],
+]);
+
+it('filtre les saisons par statut', function () {
+    $this->actingAs(snMember(), 'admin');
+    $draft = snSeason('draft');
+    $closed = snSeason('closed', ['starts_on' => '2026-10-01', 'ends_on' => '2026-10-31']);
+
+    Livewire::test(ManageSeasons::class)
+        ->filterTable('status', 'closed')
+        ->assertCanSeeTableRecords([$closed])
+        ->assertCanNotSeeTableRecords([$draft]);
 });

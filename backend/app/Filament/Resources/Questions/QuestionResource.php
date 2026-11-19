@@ -34,6 +34,8 @@ class QuestionResource extends Resource
 
     protected static ?string $slug = 'questions';
 
+    protected static ?int $navigationSort = 1; // Questions, Saisons, Signalements : l'ordre de la démo
+
     private const STATUSES = ['draft', 'pending', 'published', 'retired'];
 
     public static function getNavigationGroup(): ?string
@@ -195,7 +197,8 @@ class QuestionResource extends Resource
                     ->label(__('admin.questions.rate'))
                     ->state(fn (Question $record): ?int => $record->successRate())
                     ->formatStateUsing(fn (int $state): string => "{$state} %")
-                    ->placeholder('—')
+                    // Comme la démo : « Pas encore jouée ». Jouée, mais trop peu pour un taux qui dise quelque chose : un tiret.
+                    ->placeholder(fn (Question $record): string => $record->plays_count === 0 ? __('admin.questions.never_played') : __('admin.none'))
                     ->color(fn (Question $record): ?string => $record->toRetire() ? 'danger' : null)
                     ->description(fn (Question $record): ?string => $record->toRetire() ? __('admin.questions.to_retire') : null),
                 IconColumn::make('has_english')

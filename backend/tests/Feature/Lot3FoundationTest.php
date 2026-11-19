@@ -2,6 +2,7 @@
 
 use App\Enums\AdminRole;
 use App\Enums\AdminStatus;
+use App\Filament\Auth\EditProfile;
 use App\Filament\Resources\AdminUsers\Pages\ManageAdminUsers;
 use App\Models\AdminUser;
 use App\Models\AuditLog;
@@ -107,6 +108,36 @@ it('ne demande rien au compte créé par la commande, qui a choisi son mot de pa
         ->assertSuccessful();
 
     expect(AdminUser::sole()->password_changed_at)->not->toBeNull();
+});
+
+it('refuse de reprendre le mot de passe provisoire comme nouveau mot de passe', function () {
+    // Sinon l'obligation se lèverait sans rien changer, et l'administrateur qui a activé le compte connaîtrait toujours le mot de passe.
+    $this->actingAs($member = newcomer(), 'admin');
+    $same = ['password' => 'mot-de-passe-de-test', 'passwordConfirmation' => 'mot-de-passe-de-test', 'currentPassword' => 'mot-de-passe-de-test'];
+
+    Livewire::test(EditProfile::class)->fillForm($same)->call('save')->assertHasFormErrors(['password']);
+    expect($member->refresh()->password_changed_at)->toBeNull();
+
+    Livewire::test(EditProfile::class)
+        ->fillForm(['password' => 'un-autre-mot-de-passe', 'passwordConfirmation' => 'un-autre-mot-de-passe', 'currentPassword' => 'mot-de-passe-de-test'])
+        ->call('save')
+        ->assertHasNoFormErrors();
+    expect($member->refresh()->password_changed_at)->not->toBeNull();
+});
+
+it('laisse ouverte l\'activation du second facteur à un membre tout juste activé', function () {
+    // Il n'a ni mot de passe définitif ni second facteur : il doit pouvoir activer le second.
+    $this->actingAs(AdminUser::factory()->temporaryPassword()->create(), 'admin')
+        ->get(Filament::getPanel('admin')->getSetUpRequiredMultiFactorAuthenticationUrl())
+        ->assertOk();
+});
+
+it('ferme les modules du lot à un membre au mot de passe provisoire', function () {
+    $this->actingAs(newcomer(), 'admin');
+
+    foreach (['questions', 'reports', 'seasons', 'players', 'duels', 'sponsors', 'rewards'] as $module) {
+        $this->get("/admin/{$module}")->assertRedirect(Filament::getPanel('admin')->getProfileUrl());
+    }
 });
 
 // --- A3 : matrice des droits (docs/plans/lot-3.md, « Droits par rôle ») ---

@@ -26,6 +26,8 @@ class DuelResource extends Resource
 
     protected static ?string $slug = 'duels';
 
+    protected static ?int $navigationSort = 2; // Joueurs puis Duels, comme la démo
+
     public static function getNavigationGroup(): ?string
     {
         return __('admin.groups.community');
@@ -111,7 +113,7 @@ class DuelResource extends Resource
                     ->searchable(),
                 TextColumn::make('playerB.nickname')
                     ->label(__('admin.duels.player_b'))
-                    ->placeholder('—')
+                    ->placeholder(__('admin.none'))
                     ->searchable(),
                 TextColumn::make('mode')
                     ->label(__('admin.duels.mode'))

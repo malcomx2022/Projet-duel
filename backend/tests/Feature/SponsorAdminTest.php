@@ -6,6 +6,7 @@ use App\Models\AdminUser;
 use App\Models\AuditLog;
 use App\Models\Season;
 use App\Models\Sponsor;
+use App\Services\Sponsors;
 use Filament\Actions\Testing\TestAction;
 use Livewire\Livewire;
 
@@ -129,6 +130,34 @@ it('ne propose que l\'action du statut, et jamais de suppression', function (str
     'Prospect' => ['prospect', ['sign']],
     'Signé' => ['signed', ['pay']],
     'Payé' => ['paid', []],
+]);
+
+// --- Corrections de la relecture ---
+
+it('n\'écrit jamais le contact d\'un sponsor en clair au journal', function () {
+    $this->actingAs(spMember(), 'admin');
+
+    Livewire::test(ManageSponsors::class)->callAction('create', spData())->assertHasNoActionErrors();
+    $sponsor = Sponsor::sole();
+    Livewire::test(ManageSponsors::class)->callAction(TestAction::make('edit')->table($sponsor), ['contact' => 'autre@example.com']);
+
+    $logs = AuditLog::where('subject_type', 'sponsor')->get();
+    expect($sponsor->refresh()->contact)->toBe('autre@example.com')
+        ->and($logs)->toHaveCount(2)
+        ->and($logs->pluck('after.contact')->all())->toBe(['***', '***']) // le journal note que le contact a changé
+        ->and($logs->toJson())->not->toContain('example.com');
+});
+
+it('refuse une étape quand le sponsor a changé de statut entre-temps', function (string $status, string $step) {
+    $sponsor = spSponsor($status);
+
+    expect(fn () => app(Sponsors::class)->{$step}($sponsor))->toThrow(DomainException::class);
+    expect($sponsor->refresh()->status)->toBe($status);
+})->with([
+    'signer un sponsor déjà signé' => ['signed', 'sign'],
+    'signer un sponsor payé' => ['paid', 'sign'],
+    'encaisser un prospect' => ['prospect', 'markPaid'],
+    'encaisser deux fois' => ['paid', 'markPaid'],
 ]);
 
 it('filtre par statut', function () {

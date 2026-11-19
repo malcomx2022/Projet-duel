@@ -15,6 +15,7 @@ use Random\Engine\Xoshiro256StarStar;
 use Random\Randomizer;
 use Symfony\Component\HttpKernel\Exception\ConflictHttpException;
 use Symfony\Component\HttpKernel\Exception\ServiceUnavailableHttpException;
+use Throwable;
 
 /**
  * Moteur du duel. Le serveur fait foi : il envoie les questions une à une sans leur réponse, horodate l'envoi
@@ -376,7 +377,13 @@ class DuelEngine
         $duel->save();
 
         // Le duel est clos : une alerte éventuelle attend la décision de l'équipe, sans rien bloquer.
-        $this->antiCheat->inspect($duel);
+        // La détection tourne dans son propre point de sauvegarde : si elle échoue (réglage manquant, erreur SQL),
+        // l'erreur est notée et la réponse du joueur aboutit quand même.
+        try {
+            DB::transaction(fn () => $this->antiCheat->inspect($duel));
+        } catch (Throwable $failure) {
+            report($failure);
+        }
 
         if ($duel->mode === 'live') {
             $this->announce(new DuelFinished($duel->id));

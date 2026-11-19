@@ -21,7 +21,7 @@ class Season extends Model
 
     protected function casts(): array
     {
-        return ['starts_on' => 'date:Y-m-d', 'ends_on' => 'date:Y-m-d'];
+        return ['starts_on' => 'date:Y-m-d', 'ends_on' => 'date:Y-m-d', 'closed_at' => 'datetime'];
     }
 
     public function auditIdentity(): array

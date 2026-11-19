@@ -1,0 +1,110 @@
+<?php
+
+namespace App\Services;
+
+use App\Enums\AdminRole;
+use App\Models\Season;
+use Carbon\CarbonInterface;
+use Illuminate\Support\Facades\Cache;
+use Illuminate\Support\Facades\DB;
+
+/**
+ * Chiffres du tableau de bord de l'administration. Tout vient de la base : aucun chiffre n'est écrit en dur.
+ * Les jours se comptent à l'heure de Cotonou (config duel.timezone), comme dans le jeu.
+ */
+class Dashboard
+{
+    /** Les chiffres d'activité balaient les duels et les réponses : gardés cinq minutes. */
+    private const TTL = 300;
+
+    /**
+     * @return array{active_players: int, duels_yesterday: int, retention: ?int, challenges: int, days: list<array{day: string, duels: int}>}
+     */
+    public function activity(): array
+    {
+        return Cache::remember('dashboard:activity', self::TTL, function (): array {
+            $zone = config('duel.timezone');
+            $today = now($zone)->startOfDay();
+            $yesterday = $today->copy()->subDay();
+            // Les dates sont en UTC dans la base : une borne de jour de Cotonou s'y convertit avant de comparer.
+            $utc = fn (CarbonInterface $moment): CarbonInterface => $moment->copy()->utc();
+
+            // Duels par jour sur les quatorze derniers jours complets. Le défi du jour n'est pas un duel.
+            $perDay = DB::table('duels')
+                ->where('state', 'finished')->where('mode', '!=', 'daily')->whereNull('deleted_at')
+                ->where('finished_at', '>=', $utc($today->copy()->subDays(14)))
+                ->where('finished_at', '<', $utc($today))
+                ->selectRaw("to_char((finished_at at time zone 'UTC') at time zone ?, 'YYYY-MM-DD') as day, count(*) as duels", [$zone])
+                ->groupBy('day')
+                ->pluck('duels', 'day');
+
+            $days = [];
+            for ($ago = 14; $ago >= 1; $ago--) {
+                $day = $today->copy()->subDays($ago)->toDateString();
+                $days[] = ['day' => $day, 'duels' => (int) ($perDay[$day] ?? 0)];
+            }
+
+            // Retour à J+7 : parmi les joueurs inscrits il y a sept jours (comptés depuis hier, dernier jour complet),
+            // la part de ceux qui ont joué hier. Nul si personne ne s'est inscrit ce jour-là.
+            $cohort = DB::table('players')
+                ->where('is_staff', false)
+                ->where('created_at', '>=', $utc($yesterday->copy()->subDays(7)))
+                ->where('created_at', '<', $utc($yesterday->copy()->subDays(6)))
+                ->pluck('id');
+
+            $returned = $cohort->isEmpty() ? 0 : DB::table('duel_answers')
+                ->whereIn('player_id', $cohort)
+                ->where('served_at', '>=', $utc($yesterday))
+                ->where('served_at', '<', $utc($today))
+                ->distinct()
+                ->count('player_id');
+
+            return [
+                'active_players' => DB::table('duel_answers')->where('served_at', '>=', now()->subDays(7))->distinct()->count('player_id'),
+                'duels_yesterday' => end($days)['duels'],
+                'retention' => $cohort->isEmpty() ? null : (int) round(100 * $returned / $cohort->count()),
+                'challenges' => DB::table('duels')->where('mode', 'challenge')->where('created_at', '>=', now()->subDays(7))->whereNull('deleted_at')->count(),
+                'days' => $days,
+            ];
+        });
+    }
+
+    /**
+     * Ce qui attend une décision, pour les seuls modules que le rôle peut ouvrir. Non mis en cache :
+     * un compteur doit baisser dès que le membre a traité la ligne.
+     *
+     * @return array<string, int> Nombre par module (questions, reports, duels, rewards, sponsors)
+     */
+    public function todo(AdminRole $role): array
+    {
+        $counts = [
+            'questions' => fn (): int => DB::table('questions')->where('status', 'pending')->whereNull('deleted_at')->count(),
+            // Une ligne par question signalée, comme le module Signalements.
+            'reports' => fn (): int => DB::table('question_reports')->where('status', 'open')->distinct()->count('question_id'),
+            'duels' => fn (): int => DB::table('duels')->where('state', 'finished')->whereNull('deleted_at')
+                ->whereIn('id', DB::table('cheat_flags')->select('duel_id')->where('decision', 'pending'))->count(),
+            'rewards' => fn (): int => DB::table('rewards')->where('status', 'to_assign')->count(),
+            'sponsors' => fn (): int => DB::table('sponsors')->where('status', 'signed')->count(),
+        ];
+
+        return collect($counts)
+            ->filter(fn (callable $count, string $module): bool => $role->allows($module))
+            ->map(fn (callable $count): int => $count())
+            ->all();
+    }
+
+    /**
+     * Revenus de la saison en cours. Une seule source avant le lot 5 : les sponsors au statut Payé.
+     *
+     * @return array{season: ?string, sponsors: int}
+     */
+    public function revenue(): array
+    {
+        $season = Season::current();
+
+        return [
+            'season' => $season?->name,
+            'sponsors' => $season === null ? 0 : (int) DB::table('sponsors')->where('season_id', $season->id)->where('status', 'paid')->sum('amount'),
+        ];
+    }
+}

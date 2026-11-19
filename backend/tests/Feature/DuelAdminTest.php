@@ -258,7 +258,7 @@ it('retrouve exactement l\'état d\'avant un duel suspect quand on l\'annule', f
 
 it('ne touche pas aux niveaux si une saison a été close depuis le duel', function () {
     $this->actingAs(dlMember(), 'admin');
-    $season = Season::forceCreate(['name' => 'Close', 'starts_on' => '2026-11-01', 'ends_on' => '2026-11-15', 'status' => 'closed']);
+    $season = Season::forceCreate(['name' => 'Close', 'starts_on' => '2026-11-01', 'ends_on' => '2026-11-15', 'status' => 'closed', 'closed_at' => now()]);
     $a = Player::factory()->create(['elo' => 1200, 'city' => 'Ouidah']);
     DB::table('city_scores')->insert(['season_id' => $season->id, 'city' => 'Ouidah', 'points' => 500, 'created_at' => now(), 'updated_at' => now()]);
     $duel = dlDuel(['player_a_id' => $a->id, 'season_id' => $season->id, 'finished_at' => now()->subDay(), 'elo_delta_a' => 16, 'city_points_a' => 81]);
@@ -269,6 +269,66 @@ it('ne touche pas aux niveaux si une saison a été close depuis le duel', funct
     expect($a->refresh()->elo)->toBe(1200) // remis à zéro à la clôture : on n'y retire pas le gain d'avant
         ->and(DB::table('city_scores')->where('season_id', $season->id)->value('points'))->toBe(419)
         ->and($duel->refresh()->state)->toBe('cancelled');
+});
+
+// --- Corrections de la relecture ---
+
+// Un duel direct que le joueur A a fini en répondant à tout en 100 ms : il ne reste qu'à le clore.
+function dlReadyToClose(): Duel
+{
+    $duel = Duel::factory()->create(['score_a' => 700, 'score_b' => 0]);
+    foreach (Question::factory()->published()->count(7)->create() as $index => $question) {
+        $duel->questions()->attach($question->id, ['position' => $index + 1]);
+    }
+    dlAnswers($duel, $duel->player_a_id, 7, 100);
+    dlAnswers($duel, $duel->player_b_id, 7, 3000, answered: false);
+
+    return $duel;
+}
+
+it('clôt le duel même si la détection échoue : une alerte ne bloque jamais un joueur', function () {
+    // Réglage absent : la détection lève une erreur, comme sur une base installée sans ses réglages.
+    DB::table('settings')->where('key', 'anticheat.fast_answers')->delete();
+    app(Settings::class)->flush();
+
+    $duel = app(DuelEngine::class)->refresh(dlReadyToClose());
+
+    expect($duel->state)->toBe('finished')
+        ->and($duel->winner_id)->toBe($duel->player_a_id)
+        ->and($duel->elo_delta_a)->toBeGreaterThan(0)
+        ->and(dlFlags($duel))->toBe([]);
+});
+
+it('note l\'alerte au journal, au nom du système', function () {
+    $duel = app(DuelEngine::class)->refresh(dlReadyToClose());
+
+    $log = AuditLog::where('action', 'duel.flagged')->sole();
+    expect($log->subject_id)->toBe($duel->id)
+        ->and($log->actor_id)->toBeNull()
+        ->and($log->after)->toMatchArray(['rule' => 'fast_answers', 'count' => 7]);
+});
+
+it('crée par la migration les réglages que le lot ajoute, sans attendre le seeder', function () {
+    DB::table('settings')->whereIn('key', ['quality.min_plays', 'anticheat.pair_per_hour', 'anticheat.fast_answers'])->delete();
+
+    (require database_path('migrations/2026_11_19_000007_add_lot3_settings_and_closed_at.php'))->down();
+    (require database_path('migrations/2026_11_19_000007_add_lot3_settings_and_closed_at.php'))->up();
+
+    expect(DB::table('settings')->whereIn('key', ['quality.min_plays', 'anticheat.pair_per_hour', 'anticheat.fast_answers'])->pluck('value', 'key')->all())
+        ->toEqual(['quality.min_plays' => '30', 'anticheat.pair_per_hour' => '5', 'anticheat.fast_answers' => '3']);
+});
+
+it('ne note pas au journal des points de ville qu\'aucune ville n\'a rendus', function () {
+    $this->actingAs(dlMember(), 'admin');
+    $season = Season::forceCreate(['name' => 'Vodun bis', 'starts_on' => '2027-02-01', 'ends_on' => '2027-03-28', 'status' => 'active']);
+    // Le joueur a changé de ville depuis le duel : sa ville actuelle n'a aucune ligne de points cette saison.
+    $duel = dlDuel(['player_a_id' => Player::factory()->create(['city' => 'Paris'])->id, 'season_id' => $season->id, 'city_points_a' => 81]);
+    dlFlag($duel);
+
+    Livewire::test(ManageDuels::class)->callAction(TestAction::make('cancel')->table($duel));
+
+    expect($duel->refresh()->state)->toBe('cancelled')
+        ->and(AuditLog::where('action', 'duel.cancelled')->sole()->after)->toBe(['state' => 'cancelled']);
 });
 
 // --- F5 : Classer normal ---

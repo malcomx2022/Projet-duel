@@ -23,6 +23,9 @@ class AntiCheat
     {
         foreach (array_filter([$this->loop($duel), $this->fastAnswers($duel)]) as [$rule, $detail]) {
             CheatFlag::create(['duel_id' => $duel->id, 'rule' => $rule, 'detail' => $detail]);
+
+            // Le journal note l'alerte, au nom du système : aucun membre de l'équipe n'est à l'origine.
+            Audit::record('duel.flagged', $duel, null, ['rule' => $rule] + $detail);
         }
     }
 
@@ -42,7 +45,7 @@ class AntiCheat
             }
 
             // Une saison close depuis a déjà remis tous les niveaux à zéro : rendre l'écart fausserait le nouveau départ.
-            $levelsReset = Season::where('status', 'closed')->where('updated_at', '>', $duel->finished_at)->exists();
+            $levelsReset = Season::where('status', 'closed')->where('closed_at', '>', $duel->finished_at)->exists();
             $restored = [];
 
             foreach (['a', 'b'] as $side) {
@@ -58,11 +61,15 @@ class AntiCheat
                 // ponytail: la ville créditée n'est pas notée sur le duel, on reprend la ville actuelle du joueur.
                 // Faux s'il en a changé depuis ; noter la ville sur le duel si le cas se présente.
                 if ($points !== 0 && $duel->season_id !== null) {
-                    DB::table('city_scores')
+                    $debited = DB::table('city_scores')
                         ->where('season_id', $duel->season_id)
                         ->where('city', DB::table('players')->where('id', $playerId)->value('city'))
                         ->update(['points' => DB::raw("greatest(points - {$points}, 0)"), 'updated_at' => now()]);
-                    $restored["city_points_{$side}"] = -$points;
+
+                    // Le journal ne dit « rendu » que si une ville a bien été débitée.
+                    if ($debited > 0) {
+                        $restored["city_points_{$side}"] = -$points;
+                    }
                 }
             }
 

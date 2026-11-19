@@ -32,7 +32,9 @@ class QuestionWorkflow
             ];
 
             if ($question) {
-                $question->update($attributes);
+                // Une question « À valider » que l'on modifie repart en Brouillon : ce qui se publie a été relu
+                // tel quel par une autre personne que celle qui l'a écrit en dernier (règle 4 du projet).
+                $question->update($attributes + ($question->status === 'pending' ? ['status' => 'draft'] : []));
             } else {
                 $question = Question::create($attributes + ['status' => 'draft', 'author_id' => $author->id]);
             }
@@ -62,26 +64,45 @@ class QuestionWorkflow
     public function submit(Question $question): void
     {
         $this->requireSource($question);
-        $question->update(['status' => 'pending']);
+        $this->move($question, ['draft', 'retired'], ['status' => 'pending']);
     }
 
     /** À valider → Publiée : la question entre dans le tirage. */
     public function publish(Question $question, AdminUser $validator): void
     {
         $this->requireSource($question);
-        $question->forceFill(['status' => 'published', 'validated_by' => $validator->id, 'validated_at' => now()])->save();
+        $this->move($question, ['pending'], ['status' => 'published', 'validated_by' => $validator->id, 'validated_at' => now()]);
     }
 
     /** À valider → Brouillon. */
     public function reject(Question $question): void
     {
-        $question->update(['status' => 'draft']);
+        $this->move($question, ['pending'], ['status' => 'draft']);
     }
 
-    /** Publiée → Retirée : la question sort du tirage. */
+    /** Publiée → Retirée : la question sort du tirage. Une question suspendue par des signalements (À valider) se retire aussi. */
     public function retire(Question $question): void
     {
-        $question->update(['status' => 'retired']);
+        $this->move($question, ['published', 'pending'], ['status' => 'retired']);
+    }
+
+    /**
+     * Change le statut après l'avoir relu sous verrou : le bouton a pu être affiché avant qu'un autre membre n'agisse.
+     *
+     * @param  list<string>  $from  Statuts d'où l'étape est permise
+     * @param  array<string, mixed>  $changes
+     *
+     * @throws DomainException La question n'est plus à l'un de ces statuts
+     */
+    private function move(Question $question, array $from, array $changes): void
+    {
+        DB::transaction(function () use ($question, $from, $changes) {
+            if (! in_array(Question::whereKey($question->id)->lockForUpdate()->value('status'), $from, true)) {
+                throw new DomainException(__('admin.questions.stale'));
+            }
+
+            $question->forceFill($changes)->save();
+        });
     }
 
     /** @throws DomainException Règle du projet : rien ne se soumet ni ne se publie sans source */

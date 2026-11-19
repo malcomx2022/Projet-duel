@@ -4,6 +4,8 @@ namespace App\Filament\Resources\Sponsors;
 
 use App\Filament\Resources\Sponsors\Pages\ManageSponsors;
 use App\Models\Sponsor;
+use App\Services\Sponsors;
+use DomainException;
 use Filament\Actions\Action;
 use Filament\Actions\EditAction;
 use Filament\Forms\Components\Select;
@@ -28,6 +30,8 @@ class SponsorResource extends Resource
     protected static ?string $slug = 'sponsors';
 
     protected static ?string $recordTitleAttribute = 'name';
+
+    protected static ?int $navigationSort = 1; // Sponsors puis Lots, comme la démo
 
     private const TIERS = ['bronze', 'silver', 'gold'];
 
@@ -83,7 +87,7 @@ class SponsorResource extends Resource
                 Select::make('season_id')
                     ->label(__('admin.sponsors.season'))
                     ->relationship('season', 'name')
-                    ->placeholder('—'),
+                    ->placeholder(__('admin.none')),
                 TextInput::make('contact')
                     ->label(__('admin.sponsors.contact'))
                     ->maxLength(255),
@@ -92,12 +96,18 @@ class SponsorResource extends Resource
 
     public static function table(Table $table): Table
     {
-        $mark = fn (string $name, string $ability, string $status) => Action::make($name)
+        $mark = fn (string $name, string $ability, callable $do) => Action::make($name)
             ->label(__("admin.sponsors.{$name}"))
             ->visible(fn (Sponsor $record): bool => auth('admin')->user()->can($ability, $record))
             ->requiresConfirmation()
-            ->action(function (Sponsor $record) use ($name, $status): void {
-                $record->update(['status' => $status]); // tracé par le trait Auditable
+            ->action(function (Sponsor $record) use ($name, $do): void {
+                try {
+                    $do(app(Sponsors::class), $record);
+                } catch (DomainException $refusal) {
+                    Notification::make()->title($refusal->getMessage())->danger()->send();
+
+                    return;
+                }
 
                 Notification::make()->title(__("admin.sponsors.{$name}_done"))->success()->send();
             });
@@ -117,11 +127,11 @@ class SponsorResource extends Resource
                     ->formatStateUsing(fn (string $state): string => __("admin.sponsors.tiers.{$state}")),
                 TextColumn::make('amount')
                     ->label(__('admin.sponsors.amount'))
-                    ->formatStateUsing(fn (int $state): string => number_format($state, 0, ',', ' ').' FCFA')
+                    ->formatStateUsing(fn (int $state): string => __('admin.fcfa', ['amount' => number_format($state, 0, ',', ' ')]))
                     ->alignEnd(),
                 TextColumn::make('season.name')
                     ->label(__('admin.sponsors.season'))
-                    ->placeholder('—'),
+                    ->placeholder(__('admin.none')),
                 TextColumn::make('status')
                     ->label(__('admin.sponsors.status'))
                     ->badge()
@@ -139,8 +149,8 @@ class SponsorResource extends Resource
             ])
             ->recordActions([
                 EditAction::make(),
-                $mark('sign', 'sign', 'signed'),
-                $mark('pay', 'markPaid', 'paid')->color('success'),
+                $mark('sign', 'sign', fn (Sponsors $sponsors, Sponsor $sponsor) => $sponsors->sign($sponsor)),
+                $mark('pay', 'markPaid', fn (Sponsors $sponsors, Sponsor $sponsor) => $sponsors->markPaid($sponsor))->color('success'),
             ]);
     }
 

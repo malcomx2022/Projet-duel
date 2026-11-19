@@ -5,11 +5,13 @@ namespace App\Services;
 use App\Models\Season;
 use DomainException;
 use Illuminate\Database\Query\Builder;
+use Illuminate\Database\UniqueConstraintViolationException;
 use Illuminate\Support\Facades\DB;
 
 /**
  * Vie d'une saison dans l'administration : Brouillon → Programmée → Active → Terminée.
- * Qui a le droit de faire quoi est dans SeasonPolicy ; ici, ce que chaque étape écrit.
+ * Qui a le droit de faire quoi est dans SeasonPolicy ; ici, ce que chaque étape écrit. Chaque étape relit
+ * le statut sous verrou : le bouton a pu être affiché avant qu'un autre membre n'agisse.
  */
 class Seasons
 {
@@ -30,24 +32,40 @@ class Seasons
             ->exists();
     }
 
-    /** Brouillon → Programmée : la saison s'annonce dans le jeu (Season::current). */
+    /**
+     * Brouillon → Programmée : la saison s'annonce dans le jeu (Season::current).
+     *
+     * @throws DomainException La saison n'est plus un brouillon
+     */
     public function schedule(Season $season): void
     {
-        $season->forceFill(['status' => 'scheduled'])->save();
+        DB::transaction(function () use ($season) {
+            $this->expect($season, 'draft');
+            $season->forceFill(['status' => 'scheduled'])->save();
+        });
     }
 
     /**
      * Programmée → Active : les duels créditent désormais ses villes.
      *
-     * @throws DomainException Une autre saison est déjà active
+     * @throws DomainException La saison n'est plus programmée, ou une autre saison est déjà active
      */
     public function activate(Season $season): void
     {
-        if (Season::where('status', 'active')->where('country', $season->country)->whereKeyNot($season->id)->exists()) {
+        try {
+            DB::transaction(function () use ($season) {
+                $this->expect($season, 'scheduled');
+
+                if (Season::where('status', 'active')->where('country', $season->country)->whereKeyNot($season->id)->exists()) {
+                    throw new DomainException(__('admin.seasons.already_active'));
+                }
+
+                $season->forceFill(['status' => 'active'])->save();
+            });
+        } catch (UniqueConstraintViolationException) {
+            // Deux activations au même instant : l'index unique de la base a tranché.
             throw new DomainException(__('admin.seasons.already_active'));
         }
-
-        $season->forceFill(['status' => 'active'])->save();
 
         // Le classement des villes est rangé par saison active : celui « hors saison » ne vaut plus.
         $this->leaderboards->rebuild();
@@ -59,20 +77,33 @@ class Seasons
         return $this->ranked()->count();
     }
 
+    /** Duels finis dont une alerte anti-triche attend encore une décision. */
+    public function pendingSuspects(): int
+    {
+        return DB::table('duels')
+            ->where('state', 'finished')
+            ->whereNull('deleted_at')
+            ->whereIn('id', DB::table('cheat_flags')->select('duel_id')->where('decision', 'pending'))
+            ->count();
+    }
+
     /**
      * Active → Terminée. Fige le classement dans season_standings, puis remet tous les niveaux à BASE_ELO.
-     * Ne se défait pas : le classement figé est la seule trace des niveaux de la saison.
+     * Ne se défait pas : le classement figé est la seule trace des niveaux de la saison, et c'est lui qui
+     * attribue les lots. Les duels suspects se traitent donc avant : annuler un duel après la clôture
+     * ne corrigerait plus le classement figé.
      *
      * @return int Nombre de joueurs classés
      *
-     * @throws DomainException La saison n'est pas active
+     * @throws DomainException La saison n'est pas active, ou des duels suspects attendent une décision
      */
     public function close(Season $season): int
     {
         $count = DB::transaction(function () use ($season) {
-            // Verrou : deux clôtures simultanées ne figent pas deux fois, la seconde trouve la saison terminée.
-            if (Season::whereKey($season->id)->lockForUpdate()->value('status') !== 'active') {
-                throw new DomainException(__('admin.seasons.not_active'));
+            $this->expect($season, 'active');
+
+            if (($suspects = $this->pendingSuspects()) > 0) {
+                throw new DomainException(trans_choice('admin.seasons.suspects_pending', $suspects, ['count' => $suspects]));
             }
 
             // Même ordre que le classement du jeu : niveau décroissant, puis identifiant.
@@ -84,7 +115,7 @@ class Seasons
             // Tous les joueurs repartent du même niveau, y compris ceux qui n'étaient pas classés.
             DB::table('players')->where('elo', '!=', self::BASE_ELO)->update(['elo' => self::BASE_ELO]);
 
-            $season->forceFill(['status' => 'closed'])->save();
+            $season->forceFill(['status' => 'closed', 'closed_at' => now()])->save();
 
             Audit::record('season.closed', $season, null, ['name' => $season->name, 'players' => $count]);
 
@@ -95,6 +126,14 @@ class Seasons
         $this->leaderboards->rebuild();
 
         return $count;
+    }
+
+    /** @throws DomainException Le statut en base n'est pas celui que l'étape attend */
+    private function expect(Season $season, string $status): void
+    {
+        if (Season::whereKey($season->id)->lockForUpdate()->value('status') !== $status) {
+            throw new DomainException(__('admin.seasons.stale'));
+        }
     }
 
     private function ranked(): Builder

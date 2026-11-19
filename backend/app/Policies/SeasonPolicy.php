@@ -27,10 +27,15 @@ class SeasonPolicy
         return $user->role->allows('seasons');
     }
 
-    // Une saison terminée ne bouge plus : son classement est figé.
+    // Une saison terminée ne bouge plus : son classement est figé. Une saison active pilote le tirage des
+    // questions par son événement : comme l'activer ou la clore, la modifier revient à l'administrateur.
     public function update(AdminUser $user, Season $season): bool
     {
-        return $user->role->allows('seasons') && $season->status !== 'closed';
+        return match ($season->status) {
+            'closed' => false,
+            'active' => $user->role === AdminRole::Admin,
+            default => $user->role->allows('seasons'),
+        };
     }
 
     public function schedule(AdminUser $user, Season $season): bool

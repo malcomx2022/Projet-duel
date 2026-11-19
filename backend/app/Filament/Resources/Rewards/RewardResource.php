@@ -31,6 +31,8 @@ class RewardResource extends Resource
 
     protected static ?string $recordTitleAttribute = 'label';
 
+    protected static ?int $navigationSort = 2; // après Sponsors, comme la démo
+
     public static function getNavigationGroup(): ?string
     {
         return __('admin.groups.revenue');
@@ -95,7 +97,7 @@ class RewardResource extends Resource
                     ->label(__('admin.rewards.condition')),
                 TextColumn::make('winner.nickname')
                     ->label(__('admin.rewards.winner'))
-                    ->placeholder('—'),
+                    ->placeholder(__('admin.none')),
                 TextColumn::make('status')
                     ->label(__('admin.rewards.status'))
                     ->badge()
@@ -118,7 +120,7 @@ class RewardResource extends Resource
                     ->label(__('admin.rewards.assign'))
                     ->visible(fn (Reward $record): bool => auth('admin')->user()->can('assign', $record))
                     ->requiresConfirmation()
-                    ->modalDescription(fn (Reward $record): string => __('admin.rewards.assign_confirm.'.($record->season?->status === 'closed' ? 'frozen' : 'live')))
+                    ->modalDescription(__('admin.rewards.assign_confirm'))
                     ->action(function (Reward $record): void {
                         try {
                             $winner = app(Rewards::class)->assignToFirst($record);
@@ -135,12 +137,29 @@ class RewardResource extends Resource
                     ->color('success')
                     ->visible(fn (Reward $record): bool => auth('admin')->user()->can('deliver', $record))
                     ->requiresConfirmation()
-                    ->action(function (Reward $record): void {
-                        app(Rewards::class)->deliver($record);
-
-                        Notification::make()->title(__('admin.rewards.deliver_done'))->success()->send();
-                    }),
+                    ->action(fn (Reward $record) => self::attempt(fn () => app(Rewards::class)->deliver($record), 'deliver_done')),
+                Action::make('unassign')
+                    ->label(__('admin.rewards.unassign'))
+                    ->color('danger')
+                    ->visible(fn (Reward $record): bool => auth('admin')->user()->can('unassign', $record))
+                    ->requiresConfirmation()
+                    ->modalDescription(__('admin.rewards.unassign_confirm'))
+                    ->action(fn (Reward $record) => self::attempt(fn () => app(Rewards::class)->unassign($record), 'unassign_done')),
             ]);
+    }
+
+    /** Lance l'action ; un refus métier (statut changé entre-temps) s'affiche en clair. */
+    private static function attempt(callable $do, string $done): void
+    {
+        try {
+            $do();
+        } catch (DomainException $refusal) {
+            Notification::make()->title($refusal->getMessage())->danger()->send();
+
+            return;
+        }
+
+        Notification::make()->title(__("admin.rewards.{$done}"))->success()->send();
     }
 
     public static function getPages(): array
