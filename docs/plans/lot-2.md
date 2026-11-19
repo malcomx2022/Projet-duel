@@ -251,6 +251,26 @@ Chaque tâche se termine par un test qui passe. Les valeurs attendues des tests 
 - Nouveau réglage d'environnement : `DUEL_FRONTEND_URL`, l'adresse de la PWA, pour construire le lien de défi.
 - La carte gagnée est toujours nulle dans la réponse : groupe F.
 
+### Groupe E, terminé le 19 novembre 2026
+
+| Tâche | État | Preuve |
+| --- | --- | --- |
+| E1 | [x] | `DailyChallengeTest` : mêmes questions et même ordre pour deux joueurs ; question retirée dans la journée, défi inchangé ; changement à minuit, heure de Cotonou |
+| E2 | [x] | Seconde tentative `409` ; défi commencé : `409` avec l'identifiant du duel à reprendre |
+| E3 | [x] | État avant, pendant et après ; classement par score puis par ordre d'arrivée ; dix premiers ; rang de chacun |
+| E4 | [x] | `StreakTest` : huit cas de série, joker rendu le lundi ; série d'un jour à l'autre, joker, remise à zéro |
+
+À savoir :
+
+- Le défi du jour se lance par `POST /duels` avec `mode: daily`, puis se joue par les points d'accès du duel.
+- Il est tiré dans toutes les langues actives, pour que tous aient les mêmes questions. Si la banque n'y suffit pas, il est tiré en français seulement ; un joueur d'une autre langue lit alors le texte français.
+- `streak_days`, dans `GET /me` comme dans `GET /daily-challenge`, est la série en cours : zéro dès qu'elle est cassée. La base garde l'ancien compte jusqu'au prochain défi.
+- Le joker vaut pour une semaine civile, du lundi au dimanche. Il rattrape un seul jour manqué ; deux jours manqués de suite cassent la série.
+- Un défi lancé à 23 h 59 et fini après minuit compte pour le jour où il a été lancé.
+- Les comptes de l'équipe et les joueurs suspendus sont hors du classement du jour.
+- Le défi du jour ne compte ni comme duel en cours, ni dans la limite de duels par heure.
+- Le défi du jour crédite la ville du joueur, comme un duel.
+
 ## Contrats d'API du lot
 
 Jeton Sanctum du joueur sur tous. Erreurs communes : `401 unauthenticated`, `403 forbidden` (joueur suspendu), `503 maintenance`.

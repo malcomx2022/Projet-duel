@@ -17,6 +17,16 @@ class Player extends Authenticatable
 
     protected $fillable = ['nickname', 'city', 'country', 'locale', 'device_hash'];
 
+    /**
+     * État de la série, dans l'ordre des paramètres de App\Services\Streak.
+     *
+     * @return array{0: ?string, 1: int, 2: ?string} Dernier défi joué, série, dernier joker utilisé
+     */
+    public function streak(): array
+    {
+        return [$this->last_played_on?->toDateString(), (int) $this->streak_days, $this->streak_joker_used_on?->toDateString()];
+    }
+
     protected function casts(): array
     {
         return [

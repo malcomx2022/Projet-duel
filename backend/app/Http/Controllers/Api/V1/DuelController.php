@@ -6,6 +6,7 @@ use App\Http\Controllers\Controller;
 use App\Http\Requests\StoreDuelRequest;
 use App\Http\Resources\DuelResource;
 use App\Models\Duel;
+use App\Services\DailyChallenges;
 use App\Services\DuelEngine;
 use App\Services\Matchmaker;
 use Illuminate\Http\JsonResponse;
@@ -15,9 +16,11 @@ use Illuminate\Support\Facades\Gate;
 /** Lancer un duel, puis le suivre jusqu'à son résultat. La logique est dans Matchmaker et DuelEngine. */
 class DuelController extends Controller
 {
-    public function store(StoreDuelRequest $request, Matchmaker $matchmaker): JsonResponse
+    public function store(StoreDuelRequest $request, Matchmaker $matchmaker, DailyChallenges $daily): JsonResponse
     {
-        $duel = $matchmaker->start($request->user(), $request->validated('challenge'));
+        $duel = $request->validated('mode') === 'daily'
+            ? $daily->start($request->user())
+            : $matchmaker->start($request->user(), $request->validated('challenge'));
 
         return $this->respond($request, $duel, 201);
     }

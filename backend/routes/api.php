@@ -1,5 +1,6 @@
 <?php
 
+use App\Http\Controllers\Api\V1\DailyChallengeController;
 use App\Http\Controllers\Api\V1\DuelController;
 use App\Http\Controllers\Api\V1\DuelPlayController;
 use App\Http\Controllers\Api\V1\HealthController;
@@ -15,6 +16,7 @@ Route::prefix('v1')->group(function () {
     // Le jeu : jeton d'un joueur non suspendu.
     Route::middleware(['auth:sanctum', EnsurePlayerActive::class])->group(function () {
         Route::get('/me', MeController::class);
+        Route::get('/daily-challenge', DailyChallengeController::class);
         Route::post('/duels', [DuelController::class, 'store']);
         Route::get('/duels/{duel}', [DuelController::class, 'show']);
         Route::get('/duels/{duel}/question', [DuelPlayController::class, 'question']);

@@ -293,6 +293,14 @@ class DuelEngine
             $duel->city_points_b = $this->creditCity($duel, $playerB, $duel->score_b);
         }
 
+        // Seul le défi du jour fait avancer la série, au jour du défi (pas à l'heure où il se termine).
+        if ($duel->dailyChallenge !== null) {
+            $day = $duel->dailyChallenge->played_on->toDateString();
+            [$streak, $jokerUsedOn] = Streak::after(...$playerA->streak(), day: $day, jokersPerWeek: $this->settings->int('streak.jokers_per_week'));
+
+            $playerA->forceFill(['streak_days' => $streak, 'streak_joker_used_on' => $jokerUsedOn, 'last_played_on' => $day])->save();
+        }
+
         $duel->state = 'finished';
         $duel->finished_at = now();
         $duel->winner_id = match ($resultA) {

@@ -102,6 +102,30 @@ paths:
             application/json:
               schema: { $ref: '#/components/schemas/Error' }
         '503': { $ref: '#/components/responses/Error' }
+  /daily-challenge:
+    get:
+      summary: Défi du jour
+      description: >
+        État du défi pour le joueur, sa série de jours et le classement du jour. Le jour est celui de Cotonou.
+        Le défi se lance par POST /duels avec mode « daily », puis se joue par les points d'accès du duel.
+      operationId: getDailyChallenge
+      security:
+        - bearer: []
+      parameters:
+        - $ref: '#/components/parameters/AcceptLanguage'
+      responses:
+        '200':
+          description: Le défi d'aujourd'hui.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [data]
+                properties:
+                  data: { $ref: '#/components/schemas/DailyChallenge' }
+        '401': { $ref: '#/components/responses/Error' }
+        '403': { $ref: '#/components/responses/Error' }
+        '503': { $ref: '#/components/responses/Error' }
   /duels:
     post:
       summary: Lancer un duel
@@ -122,6 +146,10 @@ paths:
             schema:
               type: object
               properties:
+                mode:
+                  type: string
+                  enum: [daily]
+                  description: Lance le défi du jour, une fois par jour. Incompatible avec « challenge ».
                 challenge:
                   type: string
                   pattern: '^[0-9A-Za-z]{26}-[ab]$'
@@ -296,6 +324,34 @@ components:
         name: { type: string, examples: [Vodun] }
         starts_on: { type: string, format: date }
         ends_on: { type: string, format: date }
+    DailyChallenge:
+      type: object
+      required: [date, questions_count, played, duel_id, streak_days, joker_available, me, leaderboard]
+      properties:
+        date: { type: string, format: date, description: Jour de Cotonou }
+        questions_count: { type: integer, examples: [5] }
+        played: { type: boolean, description: Vrai dès que le joueur a lancé le défi du jour }
+        duel_id: { type: [string, 'null'], description: 'Le duel du défi, pour le reprendre ou relire son résultat' }
+        streak_days: { type: integer, minimum: 0, description: 'Série en cours ; zéro dès que la série est cassée' }
+        joker_available: { type: boolean, description: Un jour manqué se rattrape une fois par semaine }
+        me:
+          type: [object, 'null']
+          description: Présent une fois le défi terminé.
+          required: [rank, score]
+          properties:
+            rank: { type: [integer, 'null'], description: Nul pour un compte de l'équipe }
+            score: { type: integer }
+        leaderboard:
+          type: array
+          description: Les dix meilleurs scores du jour.
+          items:
+            type: object
+            required: [rank, nickname, city, score]
+            properties:
+              rank: { type: integer }
+              nickname: { type: string }
+              city: { type: string }
+              score: { type: integer }
     DuelEnvelope:
       type: object
       required: [data]

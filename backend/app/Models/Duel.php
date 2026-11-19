@@ -59,6 +59,12 @@ class Duel extends Model
         return $this->belongsTo(Player::class, 'player_b_id');
     }
 
+    /** @return BelongsTo<DailyChallenge, $this> */
+    public function dailyChallenge(): BelongsTo
+    {
+        return $this->belongsTo(DailyChallenge::class);
+    }
+
     /**
      * Les joueurs qui répondent pendant ce duel. En différé, le joueur B n'est pas là : c'est sa partie
      * enregistrée qui joue.
