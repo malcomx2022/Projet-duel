@@ -17,6 +17,9 @@ return [
         'Montréal' => ['country' => 'CA', 'kind' => 'diaspora'],
     ],
 
+    // Adresse publique de la PWA, pour le lien de défi.
+    'frontend_url' => env('DUEL_FRONTEND_URL', 'http://localhost:5173'),
+
     // Édition du jeu : seules les questions de ce pays sont tirées. Les éditions pays (Duel Togo…) le changeront.
     'country' => 'BJ',
 

@@ -1,0 +1,67 @@
+<?php
+
+namespace App\Http\Resources;
+
+use App\Models\Duel;
+use App\Models\Player;
+use App\Services\DuelEngine;
+use App\Services\Settings;
+use Illuminate\Http\Request;
+use Illuminate\Http\Resources\Json\JsonResource;
+
+/**
+ * Un duel vu par le joueur connecté : de quoi afficher la recherche, le duel en cours et l'écran de résultat
+ * sans autre appel. Ne contient jamais de bonne réponse.
+ *
+ * @mixin Duel
+ */
+class DuelResource extends JsonResource
+{
+    public function toArray(Request $request): array
+    {
+        /** @var Duel $duel */
+        $duel = $this->resource;
+        $me = $request->user();
+        $side = $duel->sideOf($me->id);
+        $other = $side === 'a' ? 'b' : 'a';
+        $opponent = $side === 'a' ? $duel->playerB : $duel->playerA;
+        $finished = $duel->state === 'finished';
+
+        $answers = $duel->answers()->where('player_id', $me->id)->whereNotNull('answered_at')->orderBy('position')->pluck('is_correct');
+
+        return [
+            'id' => $duel->id,
+            'mode' => $duel->mode,
+            'state' => $duel->state,
+            // Nul tant que le duel n'est pas clos, et pour une partie jouée sans adversaire.
+            'outcome' => match (true) {
+                ! $finished || $opponent === null => null,
+                $duel->winner_id === $me->id => 'win',
+                $duel->winner_id === null => 'draw',
+                default => 'lose',
+            },
+            'questions_count' => $duel->questions()->count() ?: app(Settings::class)->int('duel.questions'),
+            'seconds' => app(Settings::class)->int('duel.seconds'),
+            'channel' => "duel.{$duel->id}",
+            'me' => [
+                'score' => $duel->{"score_{$side}"},
+                'elo' => Player::whereKey($me->id)->value('elo'),
+                'elo_delta' => $duel->{"elo_delta_{$side}"},
+                'city' => $me->city,
+                'city_points' => $duel->{"city_points_{$side}"},
+                'answers' => $answers->all(),
+            ],
+            'opponent' => $opponent === null ? null : [
+                'nickname' => $opponent->nickname,
+                'city' => $opponent->city,
+                'score' => $finished
+                    ? $duel->{"score_{$other}"}
+                    : app(DuelEngine::class)->opponentScore($duel, $side, $answers->count()),
+            ],
+            'card' => null, // carte gagnée : groupe F
+            'challenge_url' => $finished && $duel->mode !== 'daily'
+                ? rtrim(config('duel.frontend_url'), '/')."/#/defi/{$duel->id}-{$side}"
+                : null,
+        ];
+    }
+}

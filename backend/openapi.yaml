@@ -102,6 +102,75 @@ paths:
             application/json:
               schema: { $ref: '#/components/schemas/Error' }
         '503': { $ref: '#/components/responses/Error' }
+  /duels:
+    post:
+      summary: Lancer un duel
+      description: >
+        Sans corps : cherche un adversaire. Si un joueur de niveau proche attend, le duel commence aussitôt
+        (mode live, état playing). Sinon il est en recherche (searching) : rappeler GET /duels/{duel} ; passé
+        le délai de recherche, il devient différé (mode async) contre la partie enregistrée d'un autre joueur,
+        ou se joue seul si aucune partie n'existe encore. Avec « challenge » : relève le défi d'un joueur.
+      operationId: createDuel
+      security:
+        - bearer: []
+      parameters:
+        - $ref: '#/components/parameters/AcceptLanguage'
+      requestBody:
+        required: false
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                challenge:
+                  type: string
+                  pattern: '^[0-9A-Za-z]{26}-[ab]$'
+                  description: 'Lien de défi : identifiant du duel terminé, tiret, côté du joueur qui défie.'
+      responses:
+        '201':
+          description: Duel créé ou rejoint.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/DuelEnvelope' }
+        '401': { $ref: '#/components/responses/Error' }
+        '403': { $ref: '#/components/responses/Error' }
+        '404':
+          description: Partie défiée introuvable ou pas encore terminée.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Error' }
+        '409':
+          description: >
+            Un duel est déjà en cours (son identifiant est dans error.details.duel_id), ou le défi a déjà
+            été relevé, ou ses questions ne sont plus servables.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Error' }
+        '422': { $ref: '#/components/responses/Error' }
+        '429': { $ref: '#/components/responses/Error' }
+        '503': { $ref: '#/components/responses/Error' }
+  /duels/{duel}:
+    get:
+      summary: État et résultat d'un duel
+      description: >
+        À rappeler pendant la recherche et après la dernière réponse. Suffit à afficher l'écran de résultat.
+        Ne contient jamais de bonne réponse.
+      operationId: getDuel
+      security:
+        - bearer: []
+      parameters:
+        - $ref: '#/components/parameters/DuelId'
+        - $ref: '#/components/parameters/AcceptLanguage'
+      responses:
+        '200':
+          description: Le duel vu par le joueur connecté.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/DuelEnvelope' }
+        '401': { $ref: '#/components/responses/Error' }
+        '403': { $ref: '#/components/responses/Error' }
+        '404': { $ref: '#/components/responses/Error' }
+        '503': { $ref: '#/components/responses/Error' }
   /duels/{duel}/question:
     get:
       summary: Question courante du duel
@@ -227,6 +296,55 @@ components:
         name: { type: string, examples: [Vodun] }
         starts_on: { type: string, format: date }
         ends_on: { type: string, format: date }
+    DuelEnvelope:
+      type: object
+      required: [data]
+      properties:
+        data:
+          type: object
+          required: [duel]
+          properties:
+            duel: { $ref: '#/components/schemas/Duel' }
+    Duel:
+      type: object
+      required: [id, mode, state, outcome, questions_count, seconds, channel, me, opponent, card, challenge_url]
+      properties:
+        id: { type: string, minLength: 26, maxLength: 26 }
+        mode: { type: string, enum: [live, async, daily] }
+        state: { type: string, enum: [searching, playing, finished, cancelled] }
+        outcome:
+          type: [string, 'null']
+          enum: [win, lose, draw, null]
+          description: Nul tant que le duel n'est pas clos, et pour une partie jouée sans adversaire.
+        questions_count: { type: integer }
+        seconds: { type: integer }
+        channel: { type: string, description: Canal privé du temps réel }
+        me:
+          type: object
+          required: [score, elo, elo_delta, city, city_points, answers]
+          properties:
+            score: { type: integer }
+            elo: { type: integer }
+            elo_delta: { type: [integer, 'null'] }
+            city: { type: string }
+            city_points: { type: [integer, 'null'] }
+            answers:
+              type: array
+              description: Une valeur par question déjà jouée, vraie si la réponse était juste.
+              items: { type: boolean }
+        opponent:
+          type: [object, 'null']
+          required: [nickname, city, score]
+          properties:
+            nickname: { type: string }
+            city: { type: string }
+            score: { type: integer }
+        card:
+          type: [object, 'null']
+          description: Carte gagnée dans ce duel.
+        challenge_url:
+          type: [string, 'null']
+          description: Lien à partager pour défier un ami sur cette partie.
     DuelQuestion:
       type: object
       required: [position, total, decisive, question_id, theme, prompt, answers, seconds, remaining_ms]

@@ -11,6 +11,12 @@ class Season extends Model
         return ['starts_on' => 'date:Y-m-d', 'ends_on' => 'date:Y-m-d'];
     }
 
+    /** La saison en cours de jeu : c'est elle qui reçoit les points des villes. Nul hors saison. */
+    public static function active(): ?self
+    {
+        return self::query()->where('status', 'active')->orderBy('starts_on')->first();
+    }
+
     /** La saison active, sinon la prochaine programmée. */
     public static function current(): ?self
     {

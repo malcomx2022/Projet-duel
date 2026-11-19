@@ -138,16 +138,25 @@ class DuelEngine
                 'points' => $points,
                 'elapsed_ms' => $elapsed,
                 'score' => $duel->{"score_{$side}"},
-                'opponent_score' => match ($duel->mode) {
-                    'live' => $duel->{'score_'.($side === 'a' ? 'b' : 'a')},
-                    'async' => $this->recordedScore($duel, $position),
-                    default => null,
-                },
+                'opponent_score' => $this->opponentScore($duel, $side, $position),
                 'finished' => $duel->state === 'finished',
             ];
         });
 
         return $payload ?? throw new ConflictHttpException;
+    }
+
+    /**
+     * Score de l'adversaire tel que le joueur peut le voir après $answered réponses. En différé, la partie
+     * enregistrée « avance » avec lui. Nul sans adversaire (défi du jour, partie jouée seul).
+     */
+    public function opponentScore(Duel $duel, string $side, int $answered): ?int
+    {
+        return match (true) {
+            $duel->mode === 'live' => $duel->{'score_'.($side === 'a' ? 'b' : 'a')},
+            $duel->mode === 'async' && $duel->source_duel_id !== null => $this->recordedScore($duel, $answered),
+            default => null,
+        };
     }
 
     /** Constate les échéances dépassées et les abandons, et clôt le duel s'il y a lieu. */
@@ -252,13 +261,13 @@ class DuelEngine
 
     private function finalize(Duel $duel, ?Question $decisive): void
     {
-        if ($duel->mode === 'async') {
+        if ($duel->mode === 'async' && $duel->source_duel_id !== null) {
             $duel->score_b = $this->recordedScore($duel);
         }
 
-        // 1 : A gagne ; 0.5 : égalité ; 0 : B gagne ; nul : pas d'adversaire (défi du jour)
+        // 1 : A gagne ; 0.5 : égalité ; 0 : B gagne ; nul : pas d'adversaire (défi du jour, partie jouée seul)
         $resultA = match (true) {
-            $duel->mode === 'daily' => null,
+            $duel->player_b_id === null => null,
             $decisive !== null => $this->decisiveResult($duel, $decisive->pivot->position),
             default => (float) ((($duel->score_a <=> $duel->score_b) + 1) / 2),
         };

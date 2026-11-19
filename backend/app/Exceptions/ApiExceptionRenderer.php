@@ -26,6 +26,7 @@ class ApiExceptionRenderer
         [$status, $code, $details, $headers] = match (true) {
             $e instanceof AuthenticationException => [401, 'unauthenticated', null, []],
             $e instanceof ValidationException => [422, 'validation_failed', $e->errors(), []],
+            $e instanceof DuelInProgress => [409, 'conflict', ['duel_id' => $e->duelId], []],
             $e instanceof HttpExceptionInterface => [
                 $e->getStatusCode(),
                 self::CODES[$e->getStatusCode()] ?? 'http_error',

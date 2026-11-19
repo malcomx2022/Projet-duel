@@ -227,13 +227,37 @@ Chaque tâche se termine par un test qui passe. Les valeurs attendues des tests 
 - La clôture ne distribue pas encore de carte (groupe F) et ne touche pas à la série de jours (groupe E).
 - Le défi du jour crédite la ville, comme un duel : c'est mon choix, à confirmer.
 
+### Groupe D, terminé le 19 novembre 2026
+
+| Tâche | État | Preuve |
+| --- | --- | --- |
+| D1 | [x] | `DuelMatchTest` : deux joueurs de niveau proche dans le même duel ; écart de niveau, même appareil, joueur suspendu, recherche périmée : pas d'appariement |
+| D2 | [x] | Bascule en différé à la première lecture passé 10 s ; aucune tâche de fond |
+| D3 | [x] | Niveau le plus proche ; questions jamais vues préférées ; jamais sa propre partie, ni celle de son appareil, d'un joueur suspendu, aux questions retirées ou non traduites |
+| D4 | [x] | Défi relevé sur les mêmes questions ; six refus ; pas deux fois le même défi ; refusé à qui a joué le duel |
+| D5 | [x] | Duel en cours : `409` avec son identifiant ; recherche abandonnée annulée ; limite par heure, par joueur et par appareil |
+| D6 | [x] | Vainqueur, vaincu, égalité, en attente de l'adversaire ; abandon constaté à la lecture ; `403`, `404` ; jamais de bonne réponse |
+| D7 | [x] | Le premier joueur joue seul, sans résultat ni niveau en jeu ; sa partie sert au suivant |
+
+À savoir :
+
+- Le jeu est jouable de bout en bout côté serveur : créer un duel, y répondre, lire le résultat.
+- Le lien de défi désigne aussi le côté du joueur : `{duel}-a` ou `{duel}-b`. Sans cela, un duel direct ne dirait pas lequel des deux défie. Le contrat ci-dessous est corrigé.
+- Les questions ne sont tirées qu'au début du jeu, pas à la création du duel : c'est à ce moment que les langues des deux joueurs sont connues. Un duel en recherche n'a donc aucune question.
+- Deux comptes du même appareil ne s'affrontent jamais, ni en direct ni en différé.
+- Une recherche que le joueur a quittée est annulée à son retour : on ne lui lance pas un duel sans qu'il le sache.
+- Une partie jouée seul reste sans résultat, même quand un autre joueur l'affronte plus tard.
+- La création de duel passe par un verrou unique pour tout le jeu. À revoir si le test de charge du lot 4 montre une file d'attente.
+- Nouveau réglage d'environnement : `DUEL_FRONTEND_URL`, l'adresse de la PWA, pour construire le lien de défi.
+- La carte gagnée est toujours nulle dans la réponse : groupe F.
+
 ## Contrats d'API du lot
 
 Jeton Sanctum du joueur sur tous. Erreurs communes : `401 unauthenticated`, `403 forbidden` (joueur suspendu), `503 maintenance`.
 
 ### POST /api/v1/duels
 
-Corps, tous les champs facultatifs : `{ "mode": "daily" }` ou `{ "challenge": "01J…" }`.
+Corps, tous les champs facultatifs : `{ "mode": "daily" }` (groupe E) ou `{ "challenge": "01J…-a" }` : l'identifiant du duel terminé, un tiret, puis le côté (`a` ou `b`) du joueur qui défie.
 
 Réponse 201 :
 
@@ -292,7 +316,7 @@ Réponse 200 :
   "me": { "score": 812, "elo_delta": 18, "elo": 1218, "city": "Ouidah", "city_points": 81, "answers": [true, true, false, true, true, true, false] },
   "opponent": { "nickname": "Adjoa.B", "city": "Porto-Novo", "score": 640 },
   "card": { "code": "requin", "icon": "requin", "name": "Requin de Béhanzin" },
-  "challenge_url": "https://…/#/defi/01J…"
+  "challenge_url": "https://…/#/defi/01J…-a"
 } } }
 ```
 
