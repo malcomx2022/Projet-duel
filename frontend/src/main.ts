@@ -1,5 +1,19 @@
+import { createPinia } from 'pinia'
 import { createApp } from 'vue'
-import './style.css'
 import App from './App.vue'
+import { setUnauthenticatedHandler } from './api'
+import { i18n } from './i18n'
+import { router } from './router'
+import { useSession } from './stores/session'
+import './style.css'
 
-createApp(App).mount('#app')
+const app = createApp(App).use(createPinia()).use(i18n).use(router)
+
+// Jeton refusé par l'API (expiré, joueur supprimé) : retour à l'écran d'arrivée.
+const session = useSession()
+setUnauthenticatedHandler(() => {
+  session.clear()
+  void router.replace({ name: 'arrivee' })
+})
+
+app.mount('#app')

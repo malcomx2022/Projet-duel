@@ -1,0 +1,70 @@
+<script setup lang="ts">
+import { ref } from 'vue'
+import { useI18n } from 'vue-i18n'
+import { useRouter } from 'vue-router'
+import { errorMessage } from '../api'
+import { cities } from '../cities'
+import Icone from '../components/Icone.vue'
+import { useSession } from '../stores/session'
+
+const { t } = useI18n()
+const router = useRouter()
+const session = useSession()
+
+const nickname = ref('')
+const city = ref(cities[0].name)
+const sending = ref(false)
+const error = ref('')
+
+async function submit(): Promise<void> {
+  if (sending.value) return
+  sending.value = true
+  error.value = ''
+  try {
+    await session.register(nickname.value.trim(), city.value)
+    await router.replace({ name: 'accueil' })
+  } catch (e) {
+    error.value = errorMessage(e)
+  } finally {
+    sending.value = false
+  }
+}
+</script>
+
+<template>
+  <div class="text-center pt-4">
+    <Icone nom="recade" class="w-20 h-20 text-mais inline-block" />
+    <h1 class="font-titre text-3xl mt-3">{{ t('arrival.title') }}</h1>
+    <p class="mt-2 text-kaolin/85">{{ t('arrival.intro') }}</p>
+  </div>
+
+  <form class="mt-6 bg-indigo rounded-2xl p-4" @submit.prevent="submit">
+    <label for="nickname" class="text-[11px] uppercase tracking-wider text-kaolin/70">{{ t('arrival.nickname') }}</label>
+    <input
+      id="nickname"
+      v-model="nickname"
+      type="text"
+      required
+      minlength="3"
+      maxlength="20"
+      pattern="[\p{L}\p{N} _.\-]+"
+      autocomplete="nickname"
+      aria-describedby="nickname-hint"
+      class="mt-1 w-full bg-nuit border-2 border-kaolin/30 rounded-lg px-3 py-2 font-semibold"
+    />
+    <p id="nickname-hint" class="text-xs text-kaolin/60 mt-1">{{ t('arrival.nicknameHint') }}</p>
+
+    <label for="city" class="block mt-4 text-[11px] uppercase tracking-wider text-kaolin/70">{{ t('arrival.city') }}</label>
+    <select id="city" v-model="city" class="mt-1 w-full bg-nuit border-2 border-kaolin/30 rounded-lg px-3 py-2 font-semibold">
+      <option v-for="c in cities" :key="c.name" :value="c.name">
+        {{ c.name }}{{ c.diaspora ? ` · ${t('arrival.diaspora')}` : '' }}
+      </option>
+    </select>
+
+    <p v-if="error" role="alert" class="mt-4 bg-rouge text-kaolin rounded-lg px-3 py-2 text-sm font-semibold">{{ error }}</p>
+
+    <button type="submit" :disabled="sending" class="btn cousu w-full mt-5 bg-mais text-nuit py-4 text-xl disabled:opacity-60">
+      {{ sending ? t('arrival.submitting') : t('arrival.submit') }}
+    </button>
+  </form>
+</template>

@@ -48,13 +48,15 @@ Commandes exécutées sur le poste le 18 novembre 2026 (Laravel 12.73, Filament 
 ```
 racine/    docker compose -f infra/docker-compose.dev.yml up -d --wait   # PostgreSQL sur 5436, Redis sur 6381
 backend/   composer install · php artisan migrate · php artisan test · ./vendor/bin/pint --test · ./vendor/bin/pint
-frontend/  npm install · npm run build
+frontend/  npm install · npm run build · npx playwright install chromium · npm run test:e2e
 ```
+
+- Les tests Playwright simulent l'API d'après `backend/openapi.yaml` et démarrent eux-mêmes le serveur Vite : ils tournent sans backend ni base.
 
 - Le fichier `backend/.env` se crée par copie de `.env.example`, puis `php artisan key:generate`.
 - Les tests tournent sur la base `duel_benin_test` (voir `backend/phpunit.xml`), jamais sur la base de développement.
 - Redis passe par `predis` (extension PHP `redis` absente de WampServer). Horizon exige `pcntl` et `posix`, absentes sous Windows : elles sont déclarées dans `config.platform` de `composer.json`, et Horizon ne tourne qu'en conteneur ou sur le serveur.
-- Serveur de développement de l'API : `php artisan serve --port=8001` (le port 8000 du poste est pris). Pas encore exécutées : `php artisan migrate --seed` (seeders au groupe B), `npm run dev`, `npm run test:e2e` (Playwright au groupe F).
+- Serveur de développement de l'API : `php artisan serve --port=8001` (le port 8000 du poste est pris). Le serveur Vite (`npm run dev`, port 5173) renvoie `/api` vers ce port.
 
 ## Règles du projet
 

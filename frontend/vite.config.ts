@@ -17,5 +17,7 @@ export default defineConfig({
   server: {
     // L'API Laravel tourne sur 8001 (le port 8000 du poste est déjà pris).
     proxy: { '/api': 'http://localhost:8001' },
+    // Jetons et icônes se lisent dans design/, à la racine du dépôt.
+    fs: { allow: ['..'] },
   },
 })

@@ -1,0 +1,70 @@
+import { i18n } from './i18n'
+
+/** Erreur de l'API au format du projet : { error: { code, message, details } }. */
+export class ApiError extends Error {
+  status: number
+  code: string
+  details: Record<string, string[]> | null
+
+  constructor(status: number, code: string, message: string, details: Record<string, string[]> | null = null) {
+    super(message)
+    this.status = status
+    this.code = code
+    this.details = details
+  }
+}
+
+export const getToken = (): string | null => localStorage.getItem('token')
+
+export function setToken(token: string | null): void {
+  if (token) localStorage.setItem('token', token)
+  else localStorage.removeItem('token')
+}
+
+let onUnauthenticated = (): void => {}
+
+/** Branché dans main.ts : un 401 ramène à l'écran d'arrivée. */
+export function setUnauthenticatedHandler(handler: () => void): void {
+  onUnauthenticated = handler
+}
+
+/** GET sans corps, POST avec corps. Renvoie le contenu de « data ». */
+export async function api<T>(path: string, body?: unknown): Promise<T> {
+  const headers: Record<string, string> = {
+    Accept: 'application/json',
+    'Accept-Language': i18n.global.locale.value,
+  }
+  const token = getToken()
+  if (token) headers.Authorization = `Bearer ${token}`
+  if (body !== undefined) headers['Content-Type'] = 'application/json'
+
+  let response: Response
+  try {
+    response = await fetch(`/api/v1${path}`, {
+      method: body === undefined ? 'GET' : 'POST',
+      headers,
+      body: body === undefined ? undefined : JSON.stringify(body),
+    })
+  } catch {
+    throw new ApiError(0, 'network', '')
+  }
+
+  const json = await response.json().catch(() => null)
+
+  if (!response.ok) {
+    if (response.status === 401) onUnauthenticated()
+    const error = json?.error
+    throw new ApiError(response.status, error?.code ?? 'http_error', error?.message ?? '', error?.details ?? null)
+  }
+
+  return json.data as T
+}
+
+/** Message à montrer au joueur : celui du serveur (déjà traduit), sinon un texte de l'interface. */
+export function errorMessage(error: unknown): string {
+  const { t } = i18n.global
+  if (error instanceof ApiError && error.code === 'network') return t('errors.network')
+  if (error instanceof ApiError && error.message) return error.message
+
+  return t('errors.generic')
+}

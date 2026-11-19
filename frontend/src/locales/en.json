@@ -1,0 +1,42 @@
+{
+  "app": {
+    "name": "DUEL BÉNIN"
+  },
+  "shell": {
+    "language": "Change language",
+    "nav": "Navigation"
+  },
+  "nav": {
+    "accueil": "Home",
+    "duel": "Duel",
+    "ligues": "Leagues",
+    "parcours": "Trails",
+    "carnet": "Cards"
+  },
+  "arrival": {
+    "title": "Welcome",
+    "intro": "Pick your nickname and your city to get started.",
+    "nickname": "Nickname",
+    "nicknameHint": "3 to 20 characters: letters, digits, space, dot, hyphen.",
+    "city": "My city",
+    "diaspora": "diaspora",
+    "submit": "Start",
+    "submitting": "Creating…"
+  },
+  "home": {
+    "season": "{name} Season",
+    "elo": "Rating",
+    "streak": "Streak",
+    "days": "{n} day | {n} days",
+    "cards": "Cards",
+    "play": "Start a duel",
+    "city": "My city",
+    "loading": "Loading…",
+    "retry": "Try again"
+  },
+  "soon": "Coming soon.",
+  "errors": {
+    "network": "Connection failed. Check your network and try again.",
+    "generic": "Something went wrong. Try again in a moment."
+  }
+}

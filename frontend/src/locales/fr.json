@@ -1,0 +1,42 @@
+{
+  "app": {
+    "name": "DUEL BÉNIN"
+  },
+  "shell": {
+    "language": "Changer de langue",
+    "nav": "Navigation"
+  },
+  "nav": {
+    "accueil": "Accueil",
+    "duel": "Duel",
+    "ligues": "Ligues",
+    "parcours": "Parcours",
+    "carnet": "Carnet"
+  },
+  "arrival": {
+    "title": "Bienvenue",
+    "intro": "Choisis ton pseudo et ta ville pour commencer.",
+    "nickname": "Pseudo",
+    "nicknameHint": "3 à 20 caractères : lettres, chiffres, espace, point, tiret.",
+    "city": "Ma ville",
+    "diaspora": "diaspora",
+    "submit": "Commencer",
+    "submitting": "Création…"
+  },
+  "home": {
+    "season": "Saison {name}",
+    "elo": "Niveau",
+    "streak": "Série",
+    "days": "{n} jour | {n} jours",
+    "cards": "Cartes",
+    "play": "Lancer un duel",
+    "city": "Ma ville",
+    "loading": "Chargement…",
+    "retry": "Réessayer"
+  },
+  "soon": "Bientôt disponible.",
+  "errors": {
+    "network": "Connexion impossible. Vérifie ton réseau et réessaie.",
+    "generic": "Une erreur est survenue. Réessaie dans un moment."
+  }
+}
