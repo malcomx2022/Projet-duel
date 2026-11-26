@@ -55,10 +55,25 @@ export const useSession = defineStore('session', () => {
     me.value = await api<Me>('/me', changes, 'PATCH')
   }
 
+  /** Demande un code par SMS. Le numéro revient masqué, avec la durée de vie du code en secondes. */
+  function requestPhoneCode(phone: string): Promise<{ phone: string; expires_in: number }> {
+    return api('/players/verify-phone', { phone })
+  }
+
+  /** Saisit le code. Renvoie vrai quand le numéro était celui d'un autre compte : le joueur le retrouve. */
+  async function confirmPhoneCode(code: string): Promise<boolean> {
+    const data = await api<{ player: Player; token: string | null; recovered: boolean }>('/players/verify-phone/confirm', { code })
+    // Compte retrouvé : son jeton remplace celui du compte invité, et le profil (cartes, saison) est à relire.
+    if (data.token) setToken(data.token)
+    me.value = me.value && !data.recovered ? { ...me.value, player: data.player } : null
+
+    return data.recovered
+  }
+
   function clear(): void {
     setToken(null)
     me.value = null
   }
 
-  return { me, register, loadMe, update, clear }
+  return { me, register, loadMe, update, requestPhoneCode, confirmPhoneCode, clear }
 })

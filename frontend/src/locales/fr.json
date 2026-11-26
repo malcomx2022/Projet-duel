@@ -98,6 +98,28 @@
     "music_arts": "Musique et arts",
     "geography": "Géographie"
   },
+  "phone": {
+    "title": "Vérifier mon numéro",
+    "intro": "Un numéro vérifié est nécessaire pour recevoir un lot. Tu peux jouer sans.",
+    "number": "Numéro de téléphone",
+    "numberHint": "Avec ou sans l'indicatif du pays.",
+    "recoverHint": "Si ce numéro est déjà relié à un compte, tu retrouveras ce compte et ce que tu as joué sur cet appareil sera abandonné.",
+    "send": "Recevoir un code par SMS",
+    "sending": "Envoi…",
+    "sent": "Code envoyé au {phone}. Il est valable {n} minute. | Code envoyé au {phone}. Il est valable {n} minutes.",
+    "code": "Code à 6 chiffres",
+    "confirm": "Vérifier le code",
+    "confirming": "Vérification…",
+    "resend": "Renvoyer un code",
+    "change": "Changer de numéro",
+    "verified": "Numéro vérifié",
+    "verifiedHint": "Tu pourras recevoir un lot si tu en gagnes un.",
+    "recovered": "Tu as retrouvé ton compte.",
+    "back": "Retour à l'accueil",
+    "homeCta": "Vérifie ton numéro",
+    "homeHint": "Nécessaire pour recevoir un lot. Jouer reste possible sans.",
+    "homeVerified": "Numéro vérifié"
+  },
   "soon": "Bientôt disponible.",
   "errors": {
     "network": "Connexion impossible. Vérifie ton réseau et réessaie.",

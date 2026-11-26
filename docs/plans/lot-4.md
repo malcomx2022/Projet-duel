@@ -257,6 +257,29 @@ Non vérifié, à savoir :
 - Deux comptes qui vérifient le même numéro au même instant : l'index unique en refuse un, qui reçoit une erreur du serveur au lieu d'un message. Non testé.
 - `composer audit` signale cinq avis de sécurité sur deux paquets déjà présents avant ce lot, `symfony/html-sanitizer` et `symfony/yaml` (un avis classé élevé). Rien n'a été mis à jour : à traiter dans le groupe C.
 
+### Groupe B, écran de vérification dans la PWA (26 novembre 2026, branche `lot-4/ecran-telephone`)
+
+Fait :
+
+- B1 : écran `Telephone.vue` (route `/#/telephone`) en deux temps, numéro puis code. Textes dans `fr.json` et `en.json`, couleurs par les jetons, icônes `cle` et `ok` de la planche. Champs étiquetés, erreurs annoncées (`role="alert"`), envoi par la touche Entrée, curseur placé dans le champ du code dès qu'il apparaît, boutons de 44 px au moins.
+- B2 : entrée depuis l'accueil, sous « Ma ville » : « Vérifie ton numéro. Nécessaire pour recevoir un lot. Jouer reste possible sans. » Une fois le numéro vérifié, la carte devient une ligne « Numéro vérifié ». L'écran n'est pas un onglet : la navigation basse garde ses cinq entrées.
+- B3 : dix tests Playwright dans `e2e/telephone.spec.ts` : parcours complet au clavier, joueur déjà vérifié, numéro invalide, code faux, code expiré, trop de demandes, réseau coupé, changement de numéro, compte retrouvé, lecture en anglais.
+
+Testé : `npm run build` passe ; `npm run test:e2e` : 27 tests, tous verts. Quatre captures de l'écran regardées (accueil, numéro, code faux, numéro vérifié).
+
+Décidé seul :
+
+- L'avertissement « tu retrouveras ce compte et ce que tu as joué sur cet appareil sera abandonné » est affiché à tous, avant l'envoi du code : le serveur ne dit pas à l'avance si un numéro est déjà relié à un compte, et il ne doit pas le dire.
+- « Renvoyer un code » redemande un code pour le même numéro ; « Changer de numéro » revient au premier temps en gardant la saisie.
+- Un joueur déjà vérifié ne revoit pas le formulaire : changer de numéro vérifié n'est pas proposé.
+- La lecture des erreurs par champ est une fonction commune (`fieldErrorsOf` dans `api.ts`). L'écran d'arrivée garde son propre code, identique : il n'a pas été retouché.
+
+Non vérifié, à savoir :
+
+- Les tests et les captures tournent sur une API simulée au contrat de `openapi.yaml`. L'écran n'a pas été essayé contre le vrai serveur, ni avec un vrai SMS.
+- Aucun essai avec un lecteur d'écran réel : seuls les rôles, les étiquettes et le déplacement du curseur sont testés.
+- Le remplissage automatique du code depuis le SMS (`autocomplete="one-time-code"`) dépend du téléphone et du texte du SMS : non essayé.
+
 ## Définition de terminé
 
 - `php artisan test`, Pint, `npm run build` et `npm run test:e2e` passent.

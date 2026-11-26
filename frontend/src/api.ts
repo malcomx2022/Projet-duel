@@ -61,6 +61,18 @@ export async function api<T>(path: string, body?: unknown, method?: 'GET' | 'POS
   return json.data as T
 }
 
+/** Premier message de chaque champ refusé par le serveur (validation_failed), déjà dans la langue du joueur. */
+export function fieldErrorsOf(error: unknown): Record<string, string> {
+  const fields: Record<string, string> = {}
+  if (error instanceof ApiError && error.code === 'validation_failed' && error.details) {
+    for (const [field, messages] of Object.entries(error.details)) {
+      if (Array.isArray(messages) && typeof messages[0] === 'string') fields[field] = messages[0]
+    }
+  }
+
+  return fields
+}
+
 /** Message à montrer au joueur : celui du serveur (déjà traduit), sinon un texte de l'interface. */
 export function errorMessage(error: unknown): string {
   const { t } = i18n.global

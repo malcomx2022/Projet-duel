@@ -120,5 +120,23 @@ const dailyText = computed(() => {
       </select>
       <p v-if="error" role="alert" class="text-sm font-semibold bg-rouge text-kaolin rounded-lg px-3 py-2 mt-2">{{ error }}</p>
     </div>
+
+    <!-- Vérifier son numéro : condition pour recevoir un lot, jamais pour jouer. -->
+    <RouterLink
+      v-if="!session.me.player.phone_verified"
+      :to="{ name: 'telephone' }"
+      class="mt-3 bg-indigo rounded-2xl py-4 px-5 flex items-center gap-4 text-left"
+      data-testid="phone"
+    >
+      <Icone nom="cle" class="w-9 h-9 flex-none text-mais" />
+      <span>
+        <span class="block font-titre text-lg leading-none">{{ t('phone.homeCta') }}</span>
+        <span class="block text-sm mt-1 text-kaolin/80">{{ t('phone.homeHint') }}</span>
+      </span>
+    </RouterLink>
+    <p v-else class="mt-3 flex items-center gap-2 text-sm text-kaolin/80" data-testid="phone">
+      <Icone nom="ok" class="w-5 h-5 flex-none text-feuille" />
+      {{ t('phone.homeVerified') }}
+    </p>
   </template>
 </template>

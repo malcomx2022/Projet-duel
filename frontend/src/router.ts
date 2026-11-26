@@ -5,6 +5,7 @@ import Arrivee from './views/Arrivee.vue'
 import Carnet from './views/Carnet.vue'
 import Duel from './views/Duel.vue'
 import Ligues from './views/Ligues.vue'
+import Telephone from './views/Telephone.vue'
 import Vide from './views/Vide.vue'
 
 // Les cinq entrées de la navigation basse, dans l'ordre de demo/jeu/index.html, avec leur icône.
@@ -27,6 +28,8 @@ export const router = createRouter({
     { path: '/defi/:challenge', name: 'defi', component: Duel },
     { path: '/ligues', name: 'ligues', component: Ligues },
     { path: '/carnet', name: 'carnet', component: Carnet },
+    // Hors navigation basse : on y entre depuis l'accueil (écart avec la démo, constat 2 du plan du lot 4).
+    { path: '/telephone', name: 'telephone', component: Telephone },
     // Décision du 19 novembre 2026 : l'onglet reste visible, « Bientôt disponible », jusqu'au lot 6.
     { path: '/parcours', name: 'parcours', component: Vide },
     { path: '/:pathMatch(.*)*', redirect: '/' },

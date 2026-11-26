@@ -12,6 +12,7 @@ export interface GameOptions {
   /** La première réponse n'atteint pas le serveur : coupure de réseau. */
   failAnswerOnce: boolean
   city: string
+  phoneVerified: boolean
 }
 
 export interface Call {
@@ -27,11 +28,11 @@ export const homeCities = ['Ouidah', 'Cotonou', 'Abomey', 'Abomey-Calavi', 'Para
 export const diasporaCities = ['Lagos', 'Paris', 'Abidjan', 'Montréal']
 
 export async function mockGame(page: Page, options: Partial<GameOptions> = {}): Promise<{ calls: Call[]; to: (path: string) => Call[] }> {
-  const state = { searchingPolls: 0, remainingMs: 8000, failAnswerOnce: false, city: 'Ouidah', ...options, answered: 0, score: 0, opponent: 0 }
+  const state = { searchingPolls: 0, remainingMs: 8000, failAnswerOnce: false, city: 'Ouidah', phoneVerified: false, ...options, answered: 0, score: 0, opponent: 0 }
   const calls: Call[] = []
 
   const me = () => ({
-    player: { id: '01jd0000000000000000000000', nickname: 'Koffi_229', city: state.city, country: 'BJ', locale: 'fr', elo: 1200, streak_days: 3, phone_verified: false },
+    player: { id: '01jd0000000000000000000000', nickname: 'Koffi_229', city: state.city, country: 'BJ', locale: 'fr', elo: 1200, streak_days: 3, phone_verified: state.phoneVerified },
     cards_count: 2,
     season: { name: 'Vodun', starts_on: '2026-12-28', ends_on: '2027-01-17' },
     features: [],
@@ -85,6 +86,11 @@ export async function mockGame(page: Page, options: Partial<GameOptions> = {}): 
     if (path === '/cards') return ok(cards())
     if (path === '/leaderboards/cities') return ok(cities(url.searchParams.get('kind') ?? 'home'))
     if (path === '/players') return ok({ player: me().player, token: 'jeton-de-test' }, 201)
+    if (path === '/players/verify-phone') return ok({ phone: '+229 •••• ••00', expires_in: 600 }, 202)
+    if (path === '/players/verify-phone/confirm') {
+      state.phoneVerified = true
+      return ok({ player: me().player, token: null, recovered: false })
+    }
     if (path === '/duels' && method === 'POST') return ok(duel(state.searchingPolls > 0), 201)
     if (path === `/duels/${DUEL}`) return ok(duel(state.searchingPolls-- > 0))
 

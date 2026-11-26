@@ -98,6 +98,28 @@
     "music_arts": "Music and arts",
     "geography": "Geography"
   },
+  "phone": {
+    "title": "Verify my number",
+    "intro": "A verified number is required to receive a prize. You can play without one.",
+    "number": "Phone number",
+    "numberHint": "With or without the country code.",
+    "recoverHint": "If this number is already linked to an account, you will get that account back and what you played on this device will be dropped.",
+    "send": "Get a code by SMS",
+    "sending": "Sending…",
+    "sent": "Code sent to {phone}. It is valid for {n} minute. | Code sent to {phone}. It is valid for {n} minutes.",
+    "code": "6-digit code",
+    "confirm": "Check the code",
+    "confirming": "Checking…",
+    "resend": "Send a new code",
+    "change": "Change number",
+    "verified": "Number verified",
+    "verifiedHint": "You can receive a prize if you win one.",
+    "recovered": "You got your account back.",
+    "back": "Back to home",
+    "homeCta": "Verify your number",
+    "homeHint": "Required to receive a prize. You can still play without it.",
+    "homeVerified": "Number verified"
+  },
   "soon": "Coming soon.",
   "errors": {
     "network": "Connection failed. Check your network and try again.",
