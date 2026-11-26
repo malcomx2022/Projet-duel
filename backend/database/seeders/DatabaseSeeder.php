@@ -35,6 +35,7 @@ class DatabaseSeeder extends Seeder
             'sms.global_per_day' => 2000,  // atteint, plus aucun code ne part et l'équipe est alertée
             'locales' => ['fr', 'en'],
             'maintenance' => false,
+            'analytics.enabled' => true,   // sans clé PostHog dans l'environnement, rien ne part de toute façon
             'features' => ['trails' => false, 'purchases' => false, 'tournaments' => false, 'whatsapp_bot' => false],
             // Moteur de duel (lot 2) : mêmes clés que Settings::ENGINE_KEYS
             'duel.search_seconds' => 10,   // recherche d'un adversaire avant le duel différé

@@ -203,6 +203,8 @@ class Matchmaker
         ]);
         $this->begin($duel, questionIds: $this->questionIds($source->id));
 
+        app(Analytics::class)->track('challenge_accepted', $player->id);
+
         return $duel;
     }
 

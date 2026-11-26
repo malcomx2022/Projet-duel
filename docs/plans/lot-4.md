@@ -330,6 +330,48 @@ Quatorze tests dans `tests/Feature/CheatHuntTest.php`, par l'API réelle. Le nom
 
 Les deux attaques qui passent, et S1, ont la même racine : un compte invité ne coûte rien. La parade commune est de réserver ce qui a de la valeur (classement des joueurs, classement du défi du jour, lots) aux joueurs dont le téléphone est vérifié. Les lots le sont déjà.
 
+### Groupe D, mesure de l'audience (27 novembre 2026, branche `lot-4/mesure`)
+
+#### D1 : liste des événements
+
+Cinq événements, ceux du plan. Chacun porte l'identifiant du joueur et les seules propriétés listées ; toute autre est écartée par le code (`Analytics::EVENTS`).
+
+| Événement | Envoyé quand | Propriétés | Question à laquelle il répond |
+| --- | --- | --- | --- |
+| `player_registered` | Un joueur invité se crée | pays, ville, langue | Combien de nouveaux joueurs par jour ? Quelle part hors du Bénin ? |
+| `duel_finished` | Un duel se clôt, une fois par joueur présent | mode (direct, différé, défi par lien), issue, score | Combien de joueurs actifs, de duels par joueur ? Reviennent-ils le lendemain et à sept jours ? |
+| `daily_challenge_finished` | Un défi du jour se clôt | score, série | Le défi du jour fait-il revenir ? Jusqu'où vont les séries ? |
+| `challenge_accepted` | Un ami relève un défi par lien | aucune | Quelle part des duels vient d'un lien partagé sur WhatsApp ? |
+| `phone_verified` | Un numéro est vérifié | compte retrouvé ou non | Combien de joueurs peuvent recevoir un lot ? Combien retrouvent un compte ? |
+
+Ce que ces événements ne disent pas : l'abandon par écran (demandé par le prompt 13.6). Il ne se voit que du navigateur, et la décision du lot est de ne rien envoyer depuis le navigateur.
+
+#### D2 : envoi
+
+Fait :
+
+- Service `Analytics` et tâche `SendAnalyticsEvent`, par la file d'attente, vers l'API de capture de PostHog en Europe (`https://eu.i.posthog.com/i/v0/e/`, vérifiée dans la documentation de PostHog le 26 novembre). Chaque événement demande à PostHog de ne créer aucun profil de personne.
+- Deux interrupteurs : sans `POSTHOG_KEY` dans l'environnement, rien ne part ; la case « Mesure de l'audience » de la page Réglages coupe l'envoi sans redéploiement. Le réglage `analytics.enabled` est créé par migration.
+- Une panne ne gêne aucun joueur : file d'attente arrêtée, événement mal nommé ou PostHog en panne, la requête du joueur aboutit. La tâche est réessayée trois fois.
+
+Testé : 15 tests dans `AnalyticsTest`. Suite complète : 805 tests verts. Pint passe.
+
+Décidé seul :
+
+- Événements anonymes chez PostHog (`$process_person_profile` à faux) : c'est le choix le plus protecteur. Les comptages par joueur restent possibles par l'identifiant ; certains rapports de PostHog réservés aux profils (cycle de vie) ne le seront pas. Se change en une ligne si le besoin apparaît.
+- La ville part avec l'inscription : dix villes, pas une donnée qui désigne quelqu'un, et c'est elle qui mesure la diaspora.
+- Un événement par requête, pas d'envoi groupé : au volume du lancement, la file suffit. À revoir après le test de charge (groupe H).
+
+Non fait, et pourquoi :
+
+- Aucun événement n'a été envoyé pour de vrai : le projet PostHog et sa clé n'existent pas encore (démarche 4 du début du plan).
+
+Non vérifié, à savoir :
+
+- La propriété `$geoip_disable` vient de ma connaissance de PostHog, pas de la documentation relue : les pages lues ne la mentionnent pas. Elle ne protège rien d'essentiel : l'adresse que voit PostHog est celle du serveur, jamais celle du joueur. À compléter en désactivant la capture d'adresse IP dans les réglages du projet PostHog.
+- La forme exacte de la réponse de PostHog et ses codes d'erreur ne sont pas documentés dans les pages lues : la tâche traite tout code hors 2xx comme un échec.
+- La conformité de cette mesure avec les obligations sur les données personnelles reste à faire vérifier (question 4 du plan).
+
 ## Définition de terminé
 
 - `php artisan test`, Pint, `npm run build` et `npm run test:e2e` passent.

@@ -6,6 +6,7 @@ use App\Http\Controllers\Controller;
 use App\Http\Requests\ConfirmPhoneCodeRequest;
 use App\Http\Requests\RequestPhoneCodeRequest;
 use App\Http\Resources\PlayerResource;
+use App\Services\Analytics;
 use App\Services\PhoneNumber;
 use App\Services\PhoneVerification;
 use Illuminate\Http\JsonResponse;
@@ -23,9 +24,11 @@ class PhoneVerificationController extends Controller
     }
 
     /** Vérifie le code. Si le numéro était celui d'un autre compte, le joueur le retrouve et reçoit son jeton. */
-    public function confirm(ConfirmPhoneCodeRequest $request, PhoneVerification $verification): JsonResponse
+    public function confirm(ConfirmPhoneCodeRequest $request, PhoneVerification $verification, Analytics $analytics): JsonResponse
     {
         $result = $verification->confirm($request->user(), $request->validated('code'));
+
+        $analytics->track('phone_verified', $result['player']->id, ['recovered' => $result['recovered']]);
 
         return response()->json([
             'data' => [

@@ -36,6 +36,7 @@ class DuelEngine
         private Cards $cards,
         private Leaderboards $leaderboards,
         private AntiCheat $antiCheat,
+        private Analytics $analytics,
     ) {}
 
     /**
@@ -388,6 +389,8 @@ class DuelEngine
         if ($duel->mode === 'live') {
             $this->announce(new DuelFinished($duel->id));
         }
+
+        $this->analytics->duelFinished($duel);
     }
 
     /**

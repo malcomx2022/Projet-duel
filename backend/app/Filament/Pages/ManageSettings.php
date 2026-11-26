@@ -108,6 +108,7 @@ class ManageSettings extends Page
                     ]),
                 Section::make(__('admin.settings.sections.operations'))->schema([
                     $box('maintenance'),
+                    $box('analytics.enabled'),
                 ]),
                 // Plafonds quotidiens d'envoi du code de vérification : chaque SMS coûte.
                 Section::make(__('admin.settings.sections.sms'))
@@ -176,7 +177,7 @@ class ManageSettings extends Page
                 $key === 'locales' => array_values($value),
                 $key === 'duel.mix' => array_map('intval', array_values($value)),
                 $key === 'features' => array_map('boolval', $value),
-                $key === 'maintenance' => (bool) $value,
+                in_array($key, ['maintenance', 'analytics.enabled'], true) => (bool) $value,
                 default => (int) $value,
             });
         }

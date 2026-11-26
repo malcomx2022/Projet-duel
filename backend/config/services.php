@@ -24,6 +24,12 @@ return [
         'region' => env('AWS_DEFAULT_REGION', 'us-east-1'),
     ],
 
+    // Mesure de l'audience. Sans clé, aucun événement ne part. Hébergement en Europe.
+    'posthog' => [
+        'key' => env('POSTHOG_KEY'),
+        'host' => env('POSTHOG_HOST', 'https://eu.i.posthog.com'),
+    ],
+
     'resend' => [
         'key' => env('RESEND_KEY'),
     ],
