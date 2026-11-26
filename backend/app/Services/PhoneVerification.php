@@ -4,6 +4,8 @@ namespace App\Services;
 
 use App\Jobs\SendVerificationCode;
 use App\Models\Player;
+use Illuminate\Contracts\Cache\LockTimeoutException;
+use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Facades\RateLimiter;
@@ -111,6 +113,9 @@ class PhoneVerification
             $player->tokens()->delete();
             $player->delete();
 
+            // Les anciens appareils du compte retrouvé sont déconnectés : un téléphone perdu ou volé n'y entre plus.
+            $owner->tokens()->delete();
+
             return ['player' => $owner, 'token' => $owner->createToken('game')->plainTextToken, 'recovered' => true];
         }) ?? throw ValidationException::withMessages(['code' => __('errors.code_invalid')]);
     }
@@ -125,19 +130,30 @@ class PhoneVerification
             'sms:ip:'.($ip ?? 'inconnue') => $this->settings->int('sms.per_ip_per_day'),
         ];
 
-        foreach ($limits as $key => $max) {
-            if (RateLimiter::tooManyAttempts($key, $max)) {
-                if ($key === 'sms:global') {
-                    Log::alert('Plafond quotidien de SMS atteint : plus aucun code ne part.', ['plafond' => $max]);
+        // Contrôler puis compter se fait sous verrou : sans lui, une rafale de demandes simultanées passerait
+        // toutes le contrôle avant le premier comptage, et chaque SMS en trop se paie.
+        // ponytail: un seul verrou pour tout le jeu ; la section dure quelques millisecondes et le plafond
+        // global est de 2 000 par jour. Un verrou par numéro si le volume le demande un jour.
+        try {
+            Cache::lock('sms:plafonds', 5)->block(2, function () use ($limits) {
+                foreach ($limits as $key => $max) {
+                    if (RateLimiter::tooManyAttempts($key, $max)) {
+                        if ($key === 'sms:global') {
+                            Log::alert('Plafond quotidien de SMS atteint : plus aucun code ne part.', ['plafond' => $max]);
+                        }
+
+                        throw new TooManyRequestsHttpException(RateLimiter::availableIn($key));
+                    }
                 }
 
-                throw new TooManyRequestsHttpException(RateLimiter::availableIn($key));
-            }
-        }
-
-        // Tous les plafonds passent : la demande compte pour chacun.
-        foreach (array_keys($limits) as $key) {
-            RateLimiter::hit($key, self::DAY);
+                // Tous les plafonds passent : la demande compte pour chacun.
+                foreach (array_keys($limits) as $key) {
+                    RateLimiter::hit($key, self::DAY);
+                }
+            });
+        } catch (LockTimeoutException) {
+            // Trop de demandes en même temps : on refuse plutôt que d'envoyer sans avoir compté.
+            throw new TooManyRequestsHttpException(1);
         }
     }
 

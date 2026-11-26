@@ -17,8 +17,8 @@ Route::prefix('v1')->group(function () {
     Route::get('/health', HealthController::class);
     Route::post('/players', [PlayerController::class, 'store'])->middleware('throttle:player-creation');
 
-    // Le jeu : jeton d'un joueur non suspendu.
-    Route::middleware(['auth:sanctum', EnsurePlayerActive::class])->group(function () {
+    // Le jeu : jeton d'un joueur non suspendu, et une limite générale de requêtes par joueur (AppServiceProvider).
+    Route::middleware(['auth:sanctum', EnsurePlayerActive::class, 'throttle:game'])->group(function () {
         Route::get('/me', [MeController::class, 'show']);
         Route::patch('/me', [MeController::class, 'update']);
         // Vérification du téléphone : les plafonds d'envoi sont dans PhoneVerification ; la saisie du code a sa propre limite.

@@ -55,6 +55,10 @@ class AppServiceProvider extends ServiceProvider
         // Par joueur et par jour : sans plafond, quelques comptes feraient repasser toute la banque « À valider ».
         RateLimiter::for('question-reports', fn (Request $request) => Limit::perDay(config('duel.reports_per_day'))->by($request->user()?->getKey() ?: $request->ip()));
 
+        // Limite générale du jeu, par joueur et non par adresse : les opérateurs mobiles font sortir
+        // beaucoup de joueurs par la même adresse. Un duel suivi normalement fait une cinquantaine de requêtes par minute.
+        RateLimiter::for('game', fn (Request $request) => Limit::perMinute(config('duel.requests_per_minute'))->by($request->user()?->getKey() ?: $request->ip()));
+
         RateLimiter::for('player-creation', fn (Request $request) => Limit::perHour(config('duel.player_creation_per_hour'))->by($request->ip()));
     }
 }

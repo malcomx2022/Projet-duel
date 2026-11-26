@@ -1,8 +1,10 @@
 <?php
 
-use Illuminate\Foundation\Inspiring;
-use Illuminate\Support\Facades\Artisan;
+use Illuminate\Support\Facades\Schedule;
 
-Artisan::command('inspire', function () {
-    $this->comment(Inspiring::quote());
-})->purpose('Display an inspiring quote');
+// Tâches planifiées. Elles ne tournent que si « php artisan schedule:run » est appelé chaque minute
+// (conteneur des tâches planifiées, groupe E du lot 4).
+
+// Toutes les quinze minutes plutôt qu'une fois à minuit : le passage de 00 h 00 à Cotonou active la saison
+// du jour, et les suivants rattrapent un serveur qui aurait été arrêté à ce moment-là.
+Schedule::command('seasons:activate-due')->everyFifteenMinutes()->withoutOverlapping();

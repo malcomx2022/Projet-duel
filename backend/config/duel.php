@@ -40,6 +40,10 @@ return [
     // Signalements de questions par joueur et par jour.
     'reports_per_day' => (int) env('DUEL_REPORTS_PER_DAY', 5),
 
+    // Requêtes par joueur et par minute sur les routes du jeu. Large : le suivi d'un duel en fait une toutes
+    // les deux secondes ; la limite arrête un script, pas un joueur.
+    'requests_per_minute' => (int) env('DUEL_REQUESTS_PER_MINUTE', 240),
+
     'player_creation_per_hour' => (int) env('DUEL_PLAYER_CREATION_PER_HOUR', 30),
 
 ];

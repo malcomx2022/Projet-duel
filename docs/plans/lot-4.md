@@ -280,6 +280,56 @@ Non vérifié, à savoir :
 - Aucun essai avec un lecteur d'écran réel : seuls les rôles, les étiquettes et le déplacement du curseur sont testés.
 - Le remplissage automatique du code depuis le SMS (`autocomplete="one-time-code"`) dépend du téléphone et du texte du SMS : non essayé.
 
+### Groupe C, durcissement avant production (26 novembre 2026, branche `lot-4/durcissement`)
+
+Fait : C1 (rapport), C2 (rapport et tests), C3, C4, C6, et C5 pour les quatre corrections que Gislain a retenues le 26 novembre (S2, S4, S6, S7).
+
+- C5, S2 : retrouver son compte par téléphone révoque tous les anciens jetons de ce compte. Un test : l'ancien jeton répond 401, le nouveau ouvre le compte.
+- C5, S4 : contrôle et comptage des plafonds de SMS sous un verrou. Une demande qui n'obtient pas le verrou en deux secondes répond 429 sans rien envoyer ni rien compter. Deux tests ; la rafale simultanée elle-même n'est pas rejouée par un test.
+- C5, S6 : variables de production notées dans `.env.example` (`APP_DEBUG=false`, `SESSION_SECURE_COOKIE=true`). Elles restent à poser sur le serveur au groupe E.
+- C5, S7 : `symfony/http-kernel`, `symfony/routing`, `symfony/mailer` et `league/csv` mis à jour. `composer audit` passe de 12 avis sur 6 paquets à 6 avis sur 2 (`symfony/html-sanitizer`, `symfony/yaml`), sans version corrigée installable.
+
+Restent à trancher par Gislain, parce que ce sont des décisions de produit : réserver les classements aux numéros vérifiés (S1 et les deux attaques qui passent), faire expirer les jetons, changer le seuil d'alerte des comptes complices. S3 et S5 sont acceptés en l'état ; S8 se traite au groupe E.
+
+- C3 : `config/trustedproxy.php`, variable `TRUSTED_PROXIES`, vide par défaut. Sans proxy déclaré, `X-Forwarded-For` est ignoré. Quatre tests, dont l'en-tête forgé par un client et l'adresse écrite au journal d'audit.
+- C4 : limite générale `throttle:game` sur toutes les routes du jeu qui demandent un jeton, 240 requêtes par minute et par joueur (`DUEL_REQUESTS_PER_MINUTE`). Par joueur et non par adresse. Un test vérifie qu'aucune route du jeu n'y échappe ; le contrôle de santé n'est pas limité.
+- C6 : commande `seasons:activate-due`, planifiée toutes les quinze minutes. Elle active la saison programmée dont la période a commencé, à l'heure de Cotonou, par le même service que le bouton de l'administration ; le journal porte l'acteur « console ». Sans effet si une autre saison est active. Six tests.
+
+Testé : suite complète, 790 tests verts après les corrections et la mise à jour des paquets ; Pint passe.
+
+#### Rapport C1 : revue de sécurité
+
+Faite par un agent indépendant, en lecture seule ; les deux constats moyens ont été relus dans le code. Aucun constat critique ni élevé. Sont sains : droits sur les duels et le canal temps réel, absence de fuite de la bonne réponse, affectation de masse, injection, droits de l'administration, journal d'audit, vérification du code SMS.
+
+| N° | Gravité | Constat | Preuve | Correction proposée |
+| --- | --- | --- | --- | --- |
+| S1 | Moyenne | Défi du jour : mêmes questions pour tous et correction rendue après chaque réponse. Un compte jetable répond à vide, lit les cinq bonnes réponses, et un second compte prend la tête du classement du jour. | `DailyChallenges::ranked()` ne filtre que l'équipe et les suspendus | Classer au défi du jour les seuls joueurs au téléphone vérifié (un numéro, un compte). Décision de produit. |
+| S2 | Moyenne | Retrouver son compte par téléphone ne révoque pas les anciens jetons de ce compte, et aucun jeton n'expire : un téléphone perdu ou volé reste connecté. | `PhoneVerification.php:114`, `config/sanctum.php:53` | Révoquer les jetons du compte retrouvé avant d'en créer un ; l'expiration des jetons est une décision de produit (la PWA doit alors gérer le retour à l'arrivée). |
+| S3 | Faible | L'identifiant d'appareil est déclaré par le client : la limite de duels par appareil et l'interdiction de s'affronter entre comptes d'un même appareil se contournent. | `Matchmaker.php:117` et `:150` | Voir C2. Ne pas compter dessus comme sur un contrôle de sécurité. |
+| S4 | Faible | Plafonds de SMS : contrôle puis comptage en deux temps. Une rafale simultanée peut dépasser les plafonds. Probable, non testé. | `PhoneVerification.php:129` et `:140` | Compter et contrôler en une opération (`RateLimiter::attempt`). |
+| S5 | Faible | N'importe qui peut épuiser le plafond de 3 codes par jour d'un numéro, et empêcher son propriétaire de retrouver son compte ce jour-là. | même méthode | Acceptable au lancement ; à documenter pour le support. |
+| S6 | Faible | Cookie de session de l'administration sans l'attribut `Secure` si `SESSION_SECURE_COOKIE` n'est pas posé ; `.env.example` est en `APP_DEBUG=true`. | `config/session.php:172` | Variables de production à poser au groupe E ; les noter dans `.env.example`. |
+| S7 | Information | `composer audit` : 12 avis sur 6 paquets indirects, aucun atteignable par une entrée non fiable aujourd'hui. Quatre se corrigent par mise à jour (`symfony/http-kernel`, `symfony/routing`, `symfony/mailer`, `league/csv`). `symfony/html-sanitizer` et `symfony/yaml` (développement seulement) n'ont pas de version corrigée installable trouvée. | `composer audit` | Mettre à jour les quatre premiers, relancer les tests. `http-kernel` devient plus pertinent une fois les proxys déclarés. |
+| S8 | Information | Aucun en-tête de sécurité (HSTS, CSP, `X-Content-Type-Options`) ; CORS ouvert à toute origine, acceptable avec des jetons sans cookie. | pas de configuration | À poser dans Traefik au groupe E ; restreindre CORS à l'adresse de la PWA. |
+
+Non vérifié par la revue : le comportement à l'exécution (aucun test lancé par l'agent), l'importateur de questions (lu en diagonale), tout ce qui relève de la production (TLS, en-têtes, accès réseau à Reverb, Redis et PostgreSQL).
+
+#### Rapport C2 : chasse à la triche
+
+Quatorze tests dans `tests/Feature/CheatHuntTest.php`, par l'API réelle. Le nom de chaque test dit le résultat.
+
+| Attaque | Tentatives | Résultat aujourd'hui |
+| --- | --- | --- |
+| 1. Rejouer une requête | Renvoyer une réponse ; redemander un duel pendant qu'un autre est en cours | Tient : 409, aucun point en double |
+| 2. Modifier le temps | Envoyer son propre temps, ses propres points, `is_correct` ; redemander la question pour relancer le chrono ; répondre hors délai ; sauter une question | Tient : seul le temps du serveur compte |
+| 3. Comptes en série | Plusieurs comptes sur un appareil | Tient tant que le client déclare honnêtement son appareil |
+| 3 bis | Un identifiant d'appareil inventé par compte, ou aucun | **Passe** : chaque compte a sa propre limite de duels. Restent la limite de 30 créations par heure et par adresse, et le téléphone vérifié pour tout lot. |
+| 4. Lire la réponse dans le réseau | Lire l'état du duel et la question en cours de partie ; lire le score d'une partie enregistrée avant de répondre ; lire le duel d'un autre | Tient : ni bonne réponse, ni explication, ni graine ; le score adverse ne devance pas le mien ; 403 sur le duel d'un autre |
+| 5. S'affronter soi-même | Son propre lien de défi ; deux comptes du même appareil | Tient |
+| 5 bis | Deux comptes, deux identifiants d'appareil, l'un perd exprès | **Passe** sous le seuil : quatre duels par heure ne déclenchent aucune alerte, le niveau du compte principal monte. Au cinquième, l'alerte part, sans rien bloquer. |
+
+Les deux attaques qui passent, et S1, ont la même racine : un compte invité ne coûte rien. La parade commune est de réserver ce qui a de la valeur (classement des joueurs, classement du défi du jour, lots) aux joueurs dont le téléphone est vérifié. Les lots le sont déjà.
+
 ## Définition de terminé
 
 - `php artisan test`, Pint, `npm run build` et `npm run test:e2e` passent.
