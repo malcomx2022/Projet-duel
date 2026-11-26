@@ -7,6 +7,7 @@ use App\Http\Controllers\Api\V1\DuelPlayController;
 use App\Http\Controllers\Api\V1\HealthController;
 use App\Http\Controllers\Api\V1\LeaderboardController;
 use App\Http\Controllers\Api\V1\MeController;
+use App\Http\Controllers\Api\V1\PhoneVerificationController;
 use App\Http\Controllers\Api\V1\PlayerController;
 use App\Http\Controllers\Api\V1\QuestionReportController;
 use App\Http\Middleware\EnsurePlayerActive;
@@ -20,6 +21,9 @@ Route::prefix('v1')->group(function () {
     Route::middleware(['auth:sanctum', EnsurePlayerActive::class])->group(function () {
         Route::get('/me', [MeController::class, 'show']);
         Route::patch('/me', [MeController::class, 'update']);
+        // Vérification du téléphone : les plafonds d'envoi sont dans PhoneVerification ; la saisie du code a sa propre limite.
+        Route::post('/players/verify-phone', [PhoneVerificationController::class, 'store']);
+        Route::post('/players/verify-phone/confirm', [PhoneVerificationController::class, 'confirm'])->middleware('throttle:20,1');
         Route::get('/cards', CardController::class);
         Route::get('/leaderboards/cities', [LeaderboardController::class, 'cities']);
         Route::get('/leaderboards/players', [LeaderboardController::class, 'players']);

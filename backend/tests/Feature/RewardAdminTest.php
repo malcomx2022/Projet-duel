@@ -196,17 +196,18 @@ it('n\'attribue pas un lot tant que sa saison n\'est pas close', function (strin
 it('ne donne qu\'un lot par numéro et par saison', function () {
     $this->actingAs(rwMember(), 'admin');
     $season = rwSeason();
+    // Depuis le lot 4, un numéro vérifié appartient à un seul compte (index unique) : deux comptes ne peuvent plus
+    // partager un numéro vérifié. Reste le cas du même joueur, qui ne gagne pas deux lots dans la saison.
     $first = rwPlayer('Koffi_229');
-    $sameNumber = rwPlayer('Koffi_bis', ['phone' => $first->phone]); // second compte, même téléphone
-    $third = rwPlayer('Adjoa.B');
-    rwStandings($season, $first, $sameNumber, $third);
+    $second = rwPlayer('Adjoa.B');
+    rwStandings($season, $first, $second);
 
     rwAssign($one = rwReward($season));
     rwAssign($two = rwReward($season, ['label' => 'Crédit téléphonique']));
 
     expect($one->refresh()->winner_id)->toBe($first->id)
-        ->and($two->refresh()->winner_id)->toBe($third->id)
-        ->and(Reward::where('winner_id', $sameNumber->id)->exists())->toBeFalse();
+        ->and($two->refresh()->winner_id)->toBe($second->id)
+        ->and(Reward::where('winner_id', $first->id)->count())->toBe(1);
 });
 
 it('laisse le même numéro gagner dans une autre saison', function () {

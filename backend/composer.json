@@ -8,6 +8,7 @@
     "require": {
         "php": "^8.2",
         "filament/filament": "^5.11",
+        "giggsey/libphonenumber-for-php-lite": "^9.0",
         "laravel/framework": "^12.0",
         "laravel/horizon": "^5.52",
         "laravel/reverb": "^1.14",

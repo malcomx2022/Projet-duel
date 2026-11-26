@@ -111,6 +111,7 @@ Trois clients : le jeu (jeton Sanctum), l'administration (session et double auth
 | --- | --- | --- |
 | POST | /players | MVP |
 | POST | /players/verify-phone | MVP |
+| POST | /players/verify-phone/confirm | MVP |
 | GET | /me | MVP |
 | PATCH | /me | MVP |
 | POST | /duels | MVP |

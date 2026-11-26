@@ -14,17 +14,24 @@ use App\Models\Reward;
 use App\Models\Season;
 use App\Models\Setting;
 use App\Models\Sponsor;
+use App\Sms\LogSmsSender;
+use App\Sms\SmsSender;
 use Illuminate\Cache\RateLimiting\Limit;
 use Illuminate\Database\Eloquent\Relations\Relation;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\RateLimiter;
 use Illuminate\Support\ServiceProvider;
+use LogicException;
 
 class AppServiceProvider extends ServiceProvider
 {
     public function register(): void
     {
-        //
+        // Envoi des SMS : le journal tant que le fournisseur n'est pas choisi (config/sms.php).
+        $this->app->bind(SmsSender::class, fn () => match (config('sms.driver')) {
+            'log' => new LogSmsSender,
+            default => throw new LogicException('Pilote SMS inconnu : '.config('sms.driver')),
+        });
     }
 
     public function boot(): void

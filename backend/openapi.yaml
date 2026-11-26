@@ -68,6 +68,96 @@ paths:
         '422': { $ref: '#/components/responses/Error' }
         '429': { $ref: '#/components/responses/Error' }
         '503': { $ref: '#/components/responses/Error' }
+  /players/verify-phone:
+    post:
+      summary: Demander un code de vérification par SMS
+      description: >
+        Envoie un code à six chiffres, valable dix minutes. Le numéro s'écrit avec ou sans indicatif : sans
+        indicatif, c'est le pays du joueur qui compte. Des plafonds quotidiens limitent les envois.
+      operationId: requestPhoneCode
+      security:
+        - bearer: []
+      parameters:
+        - $ref: '#/components/parameters/AcceptLanguage'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [phone]
+              properties:
+                phone: { type: string, maxLength: 30, examples: ['01 97 00 00 00'] }
+      responses:
+        '202':
+          description: Code envoyé. Le numéro revient masqué.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [data]
+                properties:
+                  data:
+                    type: object
+                    required: [phone, expires_in]
+                    properties:
+                      phone: { type: string, description: Numéro masqué, examples: ['+229 •••• ••00'] }
+                      expires_in: { type: integer, description: Durée de vie du code en secondes }
+        '401': { $ref: '#/components/responses/Error' }
+        '403': { $ref: '#/components/responses/Error' }
+        '409':
+          description: Le joueur a déjà vérifié ce numéro.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Error' }
+        '422': { $ref: '#/components/responses/Error' }
+        '429': { $ref: '#/components/responses/Error' }
+        '503': { $ref: '#/components/responses/Error' }
+  /players/verify-phone/confirm:
+    post:
+      summary: Saisir le code reçu par SMS
+      description: >
+        Cinq essais par code. Si le numéro est déjà celui d'un autre compte, le joueur retrouve ce compte :
+        la réponse porte alors son profil et un jeton neuf, à utiliser à la place de l'ancien.
+      operationId: confirmPhoneCode
+      security:
+        - bearer: []
+      parameters:
+        - $ref: '#/components/parameters/AcceptLanguage'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [code]
+              properties:
+                code: { type: string, pattern: '^[0-9]{6}$' }
+      responses:
+        '200':
+          description: Téléphone vérifié.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [data]
+                properties:
+                  data:
+                    type: object
+                    required: [player, token, recovered]
+                    properties:
+                      player: { $ref: '#/components/schemas/Player' }
+                      token: { type: [string, 'null'], description: Jeton du compte retrouvé ; nul sinon }
+                      recovered: { type: boolean, description: Vrai quand le joueur a retrouvé un compte existant }
+        '401': { $ref: '#/components/responses/Error' }
+        '403':
+          description: Le compte à retrouver est suspendu.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Error' }
+        '422': { $ref: '#/components/responses/Error' }
+        '429': { $ref: '#/components/responses/Error' }
+        '503': { $ref: '#/components/responses/Error' }
   /me:
     get:
       summary: Profil du joueur connecté

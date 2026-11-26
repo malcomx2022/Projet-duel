@@ -1,0 +1,15 @@
+{
+  "version": "0.0.1",
+  "configurations": [
+    {
+      "name": "admin-base-jetable",
+      "runtimeExecutable": "powershell",
+      "runtimeArgs": [
+        "-NoProfile",
+        "-Command",
+        "$env:DB_DATABASE='duel_benin_e2e'; $env:CACHE_STORE='file'; php backend/artisan serve --port=8002 --no-reload"
+      ],
+      "port": 8002
+    }
+  ]
+}

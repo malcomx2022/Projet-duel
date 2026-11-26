@@ -1,7 +1,9 @@
 <?php
 
+use App\Jobs\SendVerificationCode;
 use App\Models\Duel;
 use Database\Factories\QuestionFactory;
+use Illuminate\Support\Facades\Queue;
 use Illuminate\Testing\TestResponse;
 use Symfony\Component\Yaml\Yaml;
 
@@ -129,6 +131,15 @@ it('respecte le contrat pour le joueur et son profil', function () {
     expectContract($this->getJson('/api/v1/daily-challenge'), 'get', '/daily-challenge');
     expectContract($this->getJson('/api/v1/leaderboards/cities'), 'get', '/leaderboards/cities');
     expectContract($this->getJson('/api/v1/leaderboards/players'), 'get', '/leaderboards/players');
+
+    // Vérification du téléphone (lot 4) : le code ne se lit que dans la tâche mise en file.
+    Queue::fake();
+    expectContract($this->postJson('/api/v1/players/verify-phone', ['phone' => 'bonjour']), 'post', '/players/verify-phone'); // 422
+    expectContract($this->postJson('/api/v1/players/verify-phone', ['phone' => '+229 01 97 00 00 00']), 'post', '/players/verify-phone');
+    expectContract($this->postJson('/api/v1/players/verify-phone/confirm', ['code' => 'abc']), 'post', '/players/verify-phone/confirm'); // 422
+    $code = Queue::pushed(SendVerificationCode::class)->last()->code;
+    expectContract($this->postJson('/api/v1/players/verify-phone/confirm', ['code' => $code]), 'post', '/players/verify-phone/confirm');
+    expectContract($this->postJson('/api/v1/players/verify-phone', ['phone' => '+229 01 97 00 00 00']), 'post', '/players/verify-phone'); // 409
 
     $this->app['auth']->forgetGuards();
     expectContract($this->getJson('/api/v1/me'), 'get', '/me'); // 401

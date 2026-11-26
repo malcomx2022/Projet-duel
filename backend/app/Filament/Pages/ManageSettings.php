@@ -109,6 +109,15 @@ class ManageSettings extends Page
                 Section::make(__('admin.settings.sections.operations'))->schema([
                     $box('maintenance'),
                 ]),
+                // Plafonds quotidiens d'envoi du code de vérification : chaque SMS coûte.
+                Section::make(__('admin.settings.sections.sms'))
+                    ->description(__('admin.settings.help.sms'))
+                    ->schema([
+                        $number('sms.per_phone_per_day', 'per_day', 1),
+                        $number('sms.per_player_per_day', 'per_day', 1),
+                        $number('sms.per_ip_per_day', 'per_day', 1),
+                        $number('sms.global_per_day', 'per_day', 1),
+                    ]),
                 // Les réglages du moteur (Settings::ENGINE_KEYS), que la démo ne montre pas.
                 Section::make(__('admin.settings.sections.engine'))
                     ->description(__('admin.settings.help.engine'))
