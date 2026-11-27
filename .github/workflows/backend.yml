@@ -1,9 +1,8 @@
 name: backend
 
+# Sur main, c'est le flux deploy qui l'appelle, avant de construire les images.
 on:
-  push:
-    branches: [main]
-    paths: ['backend/**', '.github/workflows/backend.yml']
+  workflow_call:
   pull_request:
     paths: ['backend/**', '.github/workflows/backend.yml']
 

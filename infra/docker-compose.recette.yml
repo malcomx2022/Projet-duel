@@ -28,6 +28,8 @@ services:
       - --entrypoints.web.http.redirections.entrypoint.to=websecure
       - --entrypoints.web.http.redirections.entrypoint.scheme=https
       - --entrypoints.websecure.address=:443
+      # Un conteneur retiré par une bascule ne répond plus : abandonner vite, pour réessayer sur l'autre.
+      - --serverstransport.forwardingtimeouts.dialtimeout=1s
       - --certificatesresolvers.le.acme.email=${ACME_EMAIL}
       - --certificatesresolvers.le.acme.storage=/letsencrypt/acme.json
       - --certificatesresolvers.le.acme.httpchallenge.entrypoint=web
@@ -50,8 +52,10 @@ services:
     <<: *app
     depends_on:
       migrate: { condition: service_completed_successfully }
+    # Base, cache et file d'attente compris : Traefik n'envoie personne à un conteneur qui n'est pas sain,
+    # et la bascule (infra/deploy.sh) attend ce contrôle avant de retirer l'ancienne version.
     healthcheck:
-      test: ["CMD", "wget", "-q", "--spider", "http://127.0.0.1:8000/up"]
+      test: ["CMD", "wget", "-q", "-O", "/dev/null", "http://127.0.0.1:8000/api/v1/health"]
       interval: 10s
       timeout: 5s
       retries: 6
@@ -63,8 +67,11 @@ services:
       - traefik.http.routers.app.rule=Host(`${DOMAIN}`) && PathRegexp(`^/(api|admin|livewire[^/]*|filament|css/filament|js/filament|fonts/filament|up)(/|$$)`)
       - traefik.http.routers.app.entrypoints=websecure
       - traefik.http.routers.app.tls.certresolver=le
-      - traefik.http.routers.app.middlewares=securite
+      - traefik.http.routers.app.middlewares=securite,reessai
       - traefik.http.services.app.loadbalancer.server.port=8000
+      # Pendant une bascule, une requête tombée sur le conteneur qui s'arrête repart vers l'autre.
+      - traefik.http.middlewares.reessai.retry.attempts=3
+      - traefik.http.middlewares.reessai.retry.initialinterval=100ms
       # En-têtes de sécurité, pour l'application comme pour la PWA.
       - traefik.http.middlewares.securite.headers.stsSeconds=31536000
       - traefik.http.middlewares.securite.headers.contentTypeNosniff=true
@@ -97,13 +104,18 @@ services:
     image: ${PWA_IMAGE}
     restart: unless-stopped
     networks: [interne]
+    healthcheck:
+      test: ["CMD", "wget", "-q", "-O", "/dev/null", "http://127.0.0.1/"]
+      interval: 5s
+      timeout: 3s
+      retries: 6
     labels:
       - traefik.enable=true
       # Règle plus courte que celle de l'application : Traefik la fait passer après.
       - traefik.http.routers.pwa.rule=Host(`${DOMAIN}`)
       - traefik.http.routers.pwa.entrypoints=websecure
       - traefik.http.routers.pwa.tls.certresolver=le
-      - traefik.http.routers.pwa.middlewares=securite
+      - traefik.http.routers.pwa.middlewares=securite,reessai
       - traefik.http.services.pwa.loadbalancer.server.port=80
 
   postgres:

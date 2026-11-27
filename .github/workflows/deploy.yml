@@ -1,0 +1,86 @@
+name: deploy
+
+# Sur main : tests, images, déploiement en recette, contrôle de santé, retour arrière si le contrôle échoue.
+# À la main (« Run workflow ») : redéployer une étiquette déjà publiée, ou revenir à la version précédente.
+# Secrets et variable de l'environnement GitHub « recette » : voir infra/README.md.
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+    inputs:
+      target:
+        description: "Étiquette d'image à déployer (identifiant complet du commit), ou --rollback"
+        required: true
+        default: --rollback
+
+# Un déploiement à la fois ; le suivant attend au lieu de couper celui qui tourne.
+concurrency:
+  group: deploy-recette
+  cancel-in-progress: false
+
+jobs:
+  backend:
+    if: github.event_name == 'push'
+    uses: ./.github/workflows/backend.yml
+
+  frontend:
+    if: github.event_name == 'push'
+    uses: ./.github/workflows/frontend.yml
+
+  images:
+    needs: [backend, frontend]
+    permissions:
+      contents: read
+      packages: write
+    uses: ./.github/workflows/images.yml
+
+  deploy:
+    needs: images
+    # À la main, les trois tâches précédentes sont sautées : l'image existe déjà.
+    if: ${{ !cancelled() && (needs.images.result == 'success' || github.event_name == 'workflow_dispatch') }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    environment: recette
+    permissions:
+      contents: read
+
+    env:
+      TARGET: ${{ inputs.target || github.sha }}
+      REMOTE: ${{ secrets.DEPLOY_USER }}@${{ secrets.DEPLOY_HOST }}
+      DIR: /srv/duel-benin
+
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Cible
+        run: |
+          [[ "$TARGET" =~ ^(--rollback|[A-Za-z0-9._-]+)$ ]] || { echo "Cible refusée : $TARGET"; exit 1; }
+
+      # L'empreinte du serveur est fournie, pas apprise à la première connexion.
+      - name: Clé SSH
+        env:
+          SSH_KEY: ${{ secrets.DEPLOY_SSH_KEY }}
+          KNOWN_HOSTS: ${{ secrets.DEPLOY_KNOWN_HOSTS }}
+        run: |
+          install -m 700 -d ~/.ssh
+          printf '%s\n' "$SSH_KEY" > ~/.ssh/id_ed25519 && chmod 600 ~/.ssh/id_ed25519
+          printf '%s\n' "$KNOWN_HOSTS" > ~/.ssh/known_hosts
+
+      # Le serveur reçoit le script et le compose de ce commit : il n'a pas besoin d'accéder au dépôt.
+      - name: Fichiers de déploiement
+        if: github.event_name == 'push'
+        run: scp infra/deploy.sh infra/docker-compose.recette.yml "$REMOTE:$DIR/depot/infra/"
+
+      # Si la nouvelle version ne passe pas son contrôle de santé, le script la retire et sort en erreur :
+      # l'ancienne n'a jamais cessé de servir.
+      - name: Déploiement
+        run: ssh "$REMOTE" "bash $DIR/depot/infra/deploy.sh $DIR/recette.env '$TARGET'"
+
+      - name: Contrôle de santé, vu d'Internet
+        id: controle
+        run: curl -fsS --retry 5 --retry-delay 3 --retry-all-errors "${{ vars.RECETTE_URL }}/api/v1/health"
+
+      # Seulement si le déploiement a réussi et que le contrôle extérieur échoue : sinon il n'y a rien à défaire.
+      - name: Retour arrière
+        if: failure() && steps.controle.conclusion == 'failure' && env.TARGET != '--rollback'
+        run: ssh "$REMOTE" "bash $DIR/depot/infra/deploy.sh $DIR/recette.env --rollback"

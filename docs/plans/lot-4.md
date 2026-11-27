@@ -421,6 +421,45 @@ Non vérifié, à savoir :
 - Le critère « un duel complet se joue en recette depuis un téléphone » : joué par l'API sur le poste, pas depuis un téléphone ni sur la recette.
 - La taille de l'image de l'application (493 Mo) n'a pas été réduite.
 
+### Groupe F, chaîne de déploiement (27 novembre 2026, branche `lot-4/deploiement`)
+
+Écrit et essayé sur le poste de développement, avec la pile de recette démarrée sur les ports 8088 et 8443. Rien n'a tourné sur le VPS ni sur GitHub : ils n'existent pas encore.
+
+Fait :
+
+- F1 : `infra/deploy.sh` fait la bascule : la nouvelle version démarre à côté de l'ancienne, Traefik ne lui envoie personne avant que `/api/v1/health` réponde, puis l'ancienne est retirée. Flux `.github/workflows/deploy.yml` : sur `main`, tests du backend et de la PWA, images, déploiement par SSH, contrôle de santé vu d'Internet. Les flux `backend`, `frontend` et `images` sont appelés par lui sur `main`, au lieu de tourner chacun de leur côté.
+- F2 : si la nouvelle version ne passe pas son contrôle de santé, le script la retire et sort en erreur ; l'ancienne n'a jamais cessé de servir. Si le déploiement réussit mais que le contrôle vu d'Internet échoue, le flux lance le retour arrière.
+- F3 : `infra/deploy.sh <fichier d'environnement> --rollback`, ou le flux `deploy` lancé à la main avec la cible `--rollback`.
+- F4 : règle des migrations écrite dans `infra/README.md` (« Migrations : la règle »).
+
+Changements à la pile de recette : le contrôle de santé de `app` passe de `/up` à `/api/v1/health` ; `pwa` reçoit un contrôle de santé ; Traefik réessaie une requête sur l'autre conteneur et abandonne en une seconde un conteneur qui ne répond plus.
+
+Essayé sur le poste, sous une boucle de requêtes continue sur l'API et sur la PWA :
+
+| Essai | Résultat |
+| --- | --- |
+| Premier déploiement (v1), pile vide | Réussi, `/api/v1/health` 200 |
+| Bascule v1 vers v2 | 228 requêtes, 228 réponses 200 ; deux ont attendu une seconde de plus |
+| Retour arrière manuel (`--rollback`, v2 vers v1) | 162 requêtes, 162 réponses 200, deux ralenties ; les deux fichiers d'état échangés |
+| Version volontairement cassée (`public/index.php` supprimé) | Script en erreur après 90 s, nouveau conteneur retiré, v1 toujours en service, fichiers d'état inchangés ; 450 requêtes, 450 réponses 200 |
+
+Défaut trouvé par l'essai, et corrigé : à la première bascule, une requête sur 200 a échoué. Traefik continuait d'écrire au conteneur retiré pendant une à deux secondes. D'où le délai de connexion court et la nouvelle tentative.
+
+Décidé seul :
+
+- Pas de deux piles « bleue » et « verte » permanentes : la bascule se fait conteneur par conteneur, dans la même pile. Même effet (nouvelle version vérifiée avant de recevoir des joueurs, ancienne gardée jusque-là), moitié moins de configuration.
+- Le retour arrière ne ramène pas la base en arrière ; c'est la règle des migrations qui le rend sûr.
+- Le serveur reçoit le script et le compose par `scp` à chaque déploiement : il n'a pas besoin d'un accès au dépôt.
+- Le flux déploie en recette seulement. La production aura son propre environnement GitHub, avec approbation manuelle, quand elle existera.
+
+Non vérifié, à savoir :
+
+- Le flux `deploy` n'a jamais tourné : pas de dépôt GitHub. Seule sa syntaxe YAML est contrôlée. L'enchaînement des quatre flux, la connexion SSH, la copie des fichiers et le retour arrière déclenché par le contrôle extérieur restent à voir à la première exécution.
+- Le téléchargement des images depuis le registre : l'essai utilisait des images locales.
+- Une migration qui échoue en cours de déploiement : le script s'arrête avant de toucher aux conteneurs, mais ce cas n'a pas été provoqué.
+- Une bascule sous la charge de vrais duels : la boucle d'essai lisait le contrôle de santé et la page d'accueil, à quelques requêtes par seconde.
+- Les critères « en recette » du plan (F1, F2, F3) : tout a été fait sur le poste, pas sur la recette.
+
 ## Définition de terminé
 
 - `php artisan test`, Pint, `npm run build` et `npm run test:e2e` passent.

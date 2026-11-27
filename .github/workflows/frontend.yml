@@ -1,11 +1,10 @@
 name: frontend
 
+# Sur main, c'est le flux deploy qui l'appelle, avant de construire les images.
 on:
-  push:
-    branches: [main]
-    # design/ : les jetons et la planche d'icônes sont lus par la PWA.
-    paths: ['frontend/**', 'design/**', '.github/workflows/frontend.yml']
+  workflow_call:
   pull_request:
+    # design/ : les jetons et la planche d'icônes sont lus par la PWA.
     paths: ['frontend/**', 'design/**', '.github/workflows/frontend.yml']
 
 concurrency:

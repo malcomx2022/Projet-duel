@@ -96,14 +96,14 @@ Les commandes se lancent sur le VPS. Après chacune, ce qu'elle doit afficher.
    docker login ghcr.io
    ```
 
-4. Démarrer :
+4. Démarrer, par le script de déploiement (`main` est l'étiquette de la dernière image publiée) :
 
    ```
    cd /srv/duel-benin/depot
-   docker compose --env-file /srv/duel-benin/recette.env -f infra/docker-compose.recette.yml up -d --wait
+   infra/deploy.sh /srv/duel-benin/recette.env main
    ```
 
-   Attendu : chaque service `Started` ou `Healthy`, et `migrate` `Exited (0)`.
+   Attendu : `app` et `pwa` `Healthy`, les autres services `Started`, et la dernière ligne `Déployé : …`.
 
 5. Contrôler :
 
@@ -115,7 +115,7 @@ Les commandes se lancent sur le VPS. Après chacune, ce qu'elle doit afficher.
 
 ### Données de recette
 
-Dans cet ordre, toujours depuis `/srv/duel-benin/depot`. `dc` abrège `docker compose --env-file /srv/duel-benin/recette.env -f infra/docker-compose.recette.yml`.
+Dans cet ordre, toujours depuis `/srv/duel-benin/depot`. `dc` abrège `docker compose --env-file /srv/duel-benin/recette.env --env-file /srv/duel-benin/images.env -f infra/docker-compose.recette.yml`. Le second fichier, écrit par le script de déploiement, porte la version en service : sans lui, `dc` reviendrait à l'étiquette du premier.
 
 ```
 dc exec app php artisan db:seed --force
@@ -134,23 +134,85 @@ Un duel se joue alors depuis un téléphone, sur `https://<domaine>/`. Le code d
 ```
 dc ps                      # état des services
 dc logs -f app             # journaux de l'application
-dc pull && dc up -d --wait # passer à la dernière image
 dc down                    # arrêter, en gardant la base et les certificats
 ```
 
-`dc down -v` efface la base et les certificats : à ne lancer qu'en connaissance de cause.
+`dc down -v` efface la base et les certificats : à ne lancer qu'en connaissance de cause. Changer de version ne se fait pas par `dc` mais par le script de déploiement, ci-dessous.
 
 ### État de cette procédure
 
-Écrite le 27 novembre 2026, sans VPS ni dépôt GitHub : elle n'a pas encore été suivie. Ce qui a pu être essayé sur le poste de développement, et ce qui ne l'a pas été, est noté dans `docs/plans/lot-4.md` (groupe E).
+Écrite le 27 novembre 2026, sans VPS ni dépôt GitHub : elle n'a pas encore été suivie. Ce qui a pu être essayé sur le poste de développement, et ce qui ne l'a pas été, est noté dans `docs/plans/lot-4.md` (groupes E et F).
+
+## Déploiement et retour arrière
+
+Un seul script, `infra/deploy.sh`, lancé par le flux `deploy` ou à la main sur le VPS.
+
+```
+infra/deploy.sh /srv/duel-benin/recette.env <étiquette>    # déployer une version
+infra/deploy.sh /srv/duel-benin/recette.env --rollback     # revenir à la version précédente
+```
+
+L'étiquette est l'identifiant complet du commit : le flux `images` publie chaque image sous ce nom.
+
+### Ce que fait un déploiement
+
+1. Télécharge les deux images.
+2. Migre la base avec la nouvelle version. Si la migration échoue, tout s'arrête ici : rien n'a changé pour les joueurs.
+3. Démarre un conteneur de la nouvelle version à côté de l'ancien. Traefik ne lui envoie personne tant que son contrôle de santé (`/api/v1/health` : base, cache, file d'attente) n'est pas passé.
+4. Contrôle passé : l'ancien conteneur est retiré. Contrôle en échec après trois minutes au plus : le nouveau est retiré, le script affiche ses derniers journaux et sort en erreur. L'ancienne version n'a jamais cessé de servir : c'est le retour arrière automatique.
+5. Même bascule pour la PWA, puis redémarrage de Reverb, de Horizon et des tâches planifiées (aucun joueur n'y est branché ; les tâches en file attendent dans Redis).
+6. Note la version en service dans `/srv/duel-benin/images.env`, et celle qu'elle remplace dans `images.precedent.env`.
+
+### Retour arrière manuel
+
+```
+infra/deploy.sh /srv/duel-benin/recette.env --rollback
+```
+
+Redéploie la version notée dans `images.precedent.env`, par la même bascule sans coupure. Attendu : `Déployé : …` suivi de l'ancienne étiquette. Lancée deux fois, la commande revient à la version de départ. La base n'est pas ramenée en arrière : voir la règle des migrations.
+
+Depuis GitHub, sans se connecter au VPS : flux `deploy`, « Run workflow », cible `--rollback`.
+
+### Migrations : la règle
+
+Pendant une bascule, et après un retour arrière, l'ancienne version du code tourne sur la base déjà migrée. Une migration ne doit donc jamais casser la version précédente :
+
+- Autorisé dans un déploiement : ajouter une table, une colonne facultative ou avec valeur par défaut, un index.
+- Interdit dans le même déploiement que le code qui s'en passe : supprimer ou renommer une table ou une colonne, la rendre obligatoire, changer son type.
+- Ces changements se font en deux déploiements : le premier livre le code qui n'utilise plus l'ancienne forme ; le second, une fois le premier jugé bon, la supprime.
+
+Une demande de fusion qui contient une migration dit dans sa description pourquoi elle respecte cette règle.
+
+### Flux `deploy` : ce qu'il faut créer sur GitHub
+
+Dans les réglages du dépôt, un environnement nommé `recette` avec :
+
+| Nom | Type | Valeur |
+| --- | --- | --- |
+| `DEPLOY_HOST` | secret | Adresse du VPS |
+| `DEPLOY_USER` | secret | Compte de déploiement du VPS (pas `root`) |
+| `DEPLOY_SSH_KEY` | secret | Clé privée créée pour ce seul usage : `ssh-keygen -t ed25519 -f deploiement -N ""` |
+| `DEPLOY_KNOWN_HOSTS` | secret | Sortie de `ssh-keyscan <adresse du VPS>`, vérifiée sur le serveur |
+| `RECETTE_URL` | variable | `https://<domaine de recette>` |
+
+Sur le VPS, le compte de déploiement est membre du groupe `docker`, propriétaire de `/srv/duel-benin`, et la clé publique est dans son `~/.ssh/authorized_keys`. Un membre du groupe `docker` a de fait les droits de `root` sur la machine : cette clé se garde comme un mot de passe d'administration.
+
+### Limites connues
+
+- Pendant la seconde où l'ancien conteneur s'arrête, une requête peut attendre une seconde de plus : Traefik la renvoie vers le nouveau.
+- Pendant la bascule de la PWA, les deux versions servent ensemble quelques secondes ; un joueur peut recevoir la page de l'une et un fichier de l'autre. Recharger la page suffit.
+- Modifier la configuration de Traefik lui-même le redémarre : coupure de quelques secondes, à faire hors des heures de jeu.
+- Le retour arrière remet les images, pas le fichier `docker-compose.recette.yml` : après un changement du compose, vérifier qu'il convient à l'ancienne version.
 
 ## Intégration continue
 
-Trois flux GitHub Actions, dans `.github/workflows/` (le troisième, `images`, construit les deux images Docker et les publie sur `main`) :
+Quatre flux GitHub Actions, dans `.github/workflows/` :
 
 | Flux | Se déclenche sur | Étapes | Rouge si |
 | --- | --- | --- | --- |
-| `backend` | `backend/**` | Pint, Pest sur PostgreSQL 16 | le formatage ou un test échoue |
-| `frontend` | `frontend/**`, `design/**` | contrôle de types, construction, Playwright | les types, la construction ou un parcours échoue |
+| `backend` | demande de fusion touchant `backend/**` | Pint, Pest sur PostgreSQL 16 | le formatage ou un test échoue |
+| `frontend` | demande de fusion touchant `frontend/**`, `design/**` | contrôle de types, construction, Playwright | les types, la construction ou un parcours échoue |
+| `images` | demande de fusion touchant le code ou les Dockerfile | construction des deux images, sans publication | une image ne se construit pas |
+| `deploy` | chaque push vers `main`, ou à la main | les trois flux ci-dessus dans l'ordre, publication des images, déploiement en recette, contrôle de santé | un test, une image, le déploiement ou le contrôle échoue |
 
-Ils tournent sur chaque demande de fusion et sur chaque push vers `main`. Aucun secret n'est nécessaire : la base du flux `backend` est jetable.
+Les trois premiers ne demandent aucun secret : la base du flux `backend` est jetable. Le flux `deploy` lit ceux de l'environnement `recette` (voir « Déploiement et retour arrière »).

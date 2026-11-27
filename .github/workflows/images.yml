@@ -1,10 +1,10 @@
 name: images
 
-# Construit les deux images Docker (application, PWA). Sur main, elles sont publiées dans le registre
-# de GitHub ; sur une demande de fusion, elles sont seulement construites, pour voir qu'elles se construisent.
+# Construit les deux images Docker (application, PWA). Sur main, le flux deploy l'appelle après les tests
+# et elles sont publiées dans le registre de GitHub ; sur une demande de fusion, elles sont seulement
+# construites, pour voir qu'elles se construisent.
 on:
-  push:
-    branches: [main]
+  workflow_call:
   pull_request:
     paths:
       - 'backend/**'
