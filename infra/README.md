@@ -64,7 +64,7 @@ L'environnement de recette tourne sur le VPS, derrière Traefik, à partir de de
 | `pwa` | Le jeu : tout le reste du domaine |
 | `reverb` | Temps réel (`/app`, `/apps`) |
 | `horizon` | Files d'attente : SMS, mesure de l'audience |
-| `scheduler` | Tâches planifiées : activation de la saison |
+| `scheduler` | Tâches planifiées : activation de la saison, sauvegarde de la nuit |
 | `migrate` | Migre la base à chaque démarrage, puis s'arrête |
 | `postgres`, `redis` | Base et cache, joignables du réseau interne seulement |
 
@@ -203,6 +203,67 @@ Sur le VPS, le compte de déploiement est membre du groupe `docker`, propriétai
 - Pendant la bascule de la PWA, les deux versions servent ensemble quelques secondes ; un joueur peut recevoir la page de l'une et un fichier de l'autre. Recharger la page suffit.
 - Modifier la configuration de Traefik lui-même le redémarre : coupure de quelques secondes, à faire hors des heures de jeu.
 - Le retour arrière remet les images, pas le fichier `docker-compose.recette.yml` : après un changement du compose, vérifier qu'il convient à l'ancienne version.
+
+## Sauvegardes et restauration
+
+### Ce qui tourne tout seul
+
+Chaque nuit à 3 h (heure de Cotonou), le service `scheduler` lance `php artisan backup:run` :
+
+1. `pg_dump` écrit une sauvegarde complète dans le volume `sauvegardes` : `/sauvegardes/duel-benin-AAAAMMJJ-HHMMSS.dump` (heure UTC).
+2. Si un stockage extérieur est configuré, la sauvegarde y est copiée.
+3. Les sauvegardes de plus de 30 jours sont supprimées, sur le serveur et sur la copie.
+4. Le résultat va au journal de l'administration (« Sauvegarde de la base faite » ou « en échec »).
+
+Le module « État du système » de l'administration affiche la dernière sauvegarde. Elle y est « Dégradée » si elle a plus de 26 heures ou si sa copie extérieure manque, « En panne » s'il n'y en a aucune. Son bouton « Lancer une sauvegarde » fait la même chose à la demande ; en ligne de commande : `dc exec app php artisan backup:run`.
+
+### Copie hors du serveur
+
+Une sauvegarde qui reste sur le VPS disparaît avec lui. La copie part vers n'importe quel stockage compatible S3 : dans `recette.env`, `BACKUP_OFFSITE_DISK=s3` et les cinq valeurs `AWS_*` données par le fournisseur. Tant que ce n'est pas fait, « État du système » le rappelle.
+
+### Restaurer
+
+La restauration se fait sur une base vide, à côté de la base en service : on contrôle avant de basculer. `<fichier>` est le nom d'une sauvegarde, lu par `dc exec app ls -lh /sauvegardes`.
+
+1. Créer la base vide et y restaurer la sauvegarde :
+
+   ```
+   dc exec postgres sh -c 'createdb -U "$POSTGRES_USER" restauration'
+   dc exec app sh -c 'PGPASSWORD="$DB_PASSWORD" pg_restore --no-owner --exit-on-error -h "$DB_HOST" -U "$DB_USERNAME" -d restauration /sauvegardes/<fichier>'
+   ```
+
+   Attendu : aucune sortie, retour à l'invite.
+
+2. Contrôler ce qui a été restauré :
+
+   ```
+   dc exec postgres sh -c 'psql -U "$POSTGRES_USER" -d restauration -c "select (select count(*) from players) as joueurs, (select count(*) from duels) as duels, (select max(created_at) from audit_logs) as derniere_action"'
+   ```
+
+   Attendu : des nombres cohérents avec le jeu, et une dernière action proche de l'heure de la sauvegarde.
+
+3. Basculer l'application sur la base restaurée. Le jeu est coupé pendant cette étape, une dizaine de secondes :
+
+   ```
+   dc stop app horizon scheduler reverb
+   dc exec postgres sh -c 'psql -U "$POSTGRES_USER" -d postgres -c "alter database $POSTGRES_DB rename to duel_benin_avant" -c "alter database restauration rename to $POSTGRES_DB"'
+   dc up -d --no-deps app horizon scheduler reverb
+   curl -s https://<domaine>/api/v1/health
+   ```
+
+   Attendu : `{"data":{"database":"ok","cache":"ok","queue":"ok"}}`. Démarrer par `dc up -d --no-deps`, pas par `dc start`, qui refuse de relancer `app`.
+
+4. L'ancienne base reste sous le nom `duel_benin_avant`. La supprimer une fois la restauration jugée bonne :
+
+   ```
+   dc exec postgres sh -c 'dropdb -U "$POSTGRES_USER" duel_benin_avant'
+   ```
+
+Tout ce qui s'est joué entre la sauvegarde et la restauration est perdu : au pire, une journée.
+
+### Temps mesuré
+
+Le 27 novembre 2026, sur le poste de développement, base de 71 Mo (300 000 lignes de journal ajoutées pour l'essai) : sauvegarde de 13,5 Mo écrite en 2 s, restaurée en 4,8 s, application repartie en 7 s. À mesurer de nouveau sur le VPS, avec la base du test de charge.
 
 ## Intégration continue
 

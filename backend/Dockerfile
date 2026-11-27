@@ -16,6 +16,8 @@ FROM dunglas/frankenphp:1-php8.4-alpine
 # pcntl et posix : Horizon. redis : l'extension, plus rapide que predis.
 RUN install-php-extensions pdo_pgsql intl zip pcntl opcache bcmath redis \
     && mv "$PHP_INI_DIR/php.ini-production" "$PHP_INI_DIR/php.ini"
+# pg_dump et pg_restore, de la même version que le serveur (postgres:16) : sauvegarde et restauration.
+RUN apk add --no-cache postgresql16-client
 
 WORKDIR /app
 COPY backend/ /app/

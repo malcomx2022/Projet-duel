@@ -47,6 +47,13 @@ return [
             'report' => false,
         ],
 
+        // Sauvegardes de la base (config/backup.php). En conteneur : un volume, monté sur BACKUP_PATH.
+        'backups' => [
+            'driver' => 'local',
+            'root' => env('BACKUP_PATH', storage_path('app/backups')),
+            'throw' => true,
+        ],
+
         's3' => [
             'driver' => 's3',
             'key' => env('AWS_ACCESS_KEY_ID'),

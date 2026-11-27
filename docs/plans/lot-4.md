@@ -460,6 +460,59 @@ Non vérifié, à savoir :
 - Une bascule sous la charge de vrais duels : la boucle d'essai lisait le contrôle de santé et la page d'accueil, à quelques requêtes par seconde.
 - Les critères « en recette » du plan (F1, F2, F3) : tout a été fait sur le poste, pas sur la recette.
 
+### Groupe G, sauvegardes et « État du système » (27 novembre 2026, branche `lot-4/sauvegardes`)
+
+Écrit, testé par Pest, et essayé pour de vrai dans la pile de recette démarrée sur le poste. Rien n'a tourné sur le VPS.
+
+Fait :
+
+- G1 : commande `backup:run` (`pg_dump`, format personnalisé), planifiée chaque nuit à 3 h, heure de Cotonou. Purge au-delà de 30 jours. Copie vers un stockage compatible S3 quand `BACKUP_OFFSITE_DISK` est renseigné. Chaque résultat va au journal. L'image de l'application reçoit le client PostgreSQL 16 ; la pile de recette, un volume `sauvegardes`.
+- G2 : restauration faite pour de vrai, sur une base vide, puis bascule de l'application sur la base restaurée. Procédure dans `infra/README.md` (« Restaurer »).
+- G3 : page « État du système » de l'administration, aux colonnes de la démo (Service, État, Mesure), réservée à l'administrateur. Cinq lignes : API, Reverb, PostgreSQL, Redis et files d'attente, sauvegarde. Les mesures sont celles du constat 9 : taille de la base, tâches en attente et en échec depuis 24 h, date et taille de la dernière sauvegarde.
+- G4 : bouton « Lancer une sauvegarde » : confirmation, tâche en file d'attente, ligne au journal au nom du membre.
+
+Contrôles :
+
+| Contrôle | Résultat |
+| --- | --- |
+| `php artisan test` | 825 tests passent, dont 20 nouveaux (`BackupTest`) |
+| Pint | Passe |
+| Sauvegarde par la commande, dans la pile | Fichier écrit, ligne au journal |
+| Sauvegarde par la file d'attente (Horizon) | Fichier écrit, après correction (voir plus bas) |
+| Planification | `backup:run` listée à 2 h UTC, soit 3 h à Cotonou |
+| État du système, lu dans la pile | Cinq lignes ; sauvegarde « Dégradée » tant que la copie extérieure n'est pas configurée |
+
+Restauration mesurée, base de 71 Mo (300 000 lignes de journal ajoutées pour l'essai) :
+
+| Étape | Temps |
+| --- | --- |
+| Sauvegarde (fichier de 13,5 Mo) | 2 s |
+| Restauration sur une base vide | 4,8 s |
+| Redémarrage de l'application sur la base restaurée | 7 s |
+
+Base d'origine et base restaurée comparées : 29 tables, 66 index, 2 déclencheurs, 14 migrations, 32 réglages, 300 000 lignes de journal des deux côtés. Le journal restauré refuse toujours la suppression (« audit_logs is append-only »).
+
+Défauts trouvés par l'essai, et corrigés :
+
+- Horizon ne traitait aucune tâche en recette : `config/horizon.php` ne déclarait de travailleurs que pour `production` et `local`, pas pour `staging`. Les SMS et la mesure de l'audience seraient restés en file. C'est le point « Horizon non vérifié » du groupe E. Un test garde l'entrée.
+- `dc start app` refuse de relancer l'application après une restauration (dépendance à `migrate`) : la procédure utilise `dc up -d --no-deps`.
+
+Décidé seul :
+
+- La copie extérieure passe par un stockage compatible S3 (paquet `league/flysystem-aws-s3-v3`, le pilote officiel de Laravel). Le choix du fournisseur reste à faire.
+- Sans copie extérieure, la sauvegarde s'affiche « Dégradée » : une sauvegarde qui reste sur le VPS ne protège pas de sa perte.
+- La restauration ne se lance pas depuis l'administration : elle écrase tout, elle se fait en ligne de commande, base vide d'abord.
+- La sauvegarde manuelle est limitée à 80 secondes (délai de la file d'attente). Celle de la nuit n'a pas cette limite.
+- Reverb est jugé sur sa seule joignabilité ; le nombre de connexions ouvertes de la démo n'est pas affiché.
+
+Non vérifié, à savoir :
+
+- La copie vers un vrai stockage extérieur : aucun n'est choisi. Elle est testée sur un disque simulé seulement.
+- La page « État du système » dans un navigateur : son rendu est couvert par un test, ses lignes ont été lues dans la pile en ligne de commande.
+- Le clic sur « Lancer une sauvegarde » de bout en bout : le test couvre le clic jusqu'à la mise en file, l'essai couvre la tâche de la file jusqu'au fichier, mais pas les deux d'un trait.
+- La sauvegarde de 3 h déclenchée par l'horloge : la planification est listée, je n'ai pas attendu l'heure.
+- Le critère « une sauvegarde de la veille existe en recette », et le temps de restauration sur le VPS avec la base du test de charge.
+
 ## Définition de terminé
 
 - `php artisan test`, Pint, `npm run build` et `npm run test:e2e` passent.

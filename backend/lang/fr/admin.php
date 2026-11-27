@@ -352,6 +352,53 @@ return [
                 'updated' => 'Réglage modifié',
                 'deleted' => 'Réglage supprimé',
             ],
+            'backup' => [
+                'requested' => 'Sauvegarde de la base lancée à la main',
+                'created' => 'Sauvegarde de la base faite',
+                'failed' => 'Sauvegarde de la base en échec',
+            ],
+        ],
+    ],
+    'system' => [
+        'label' => 'État du système',
+        'description' => "État des services, des files d'attente et des sauvegardes.",
+        'columns' => [
+            'service' => 'Service',
+            'state' => 'État',
+            'measure' => 'Mesure',
+        ],
+        'services' => [
+            'api' => 'API Laravel',
+            'reverb' => 'Temps réel Reverb',
+            'database' => 'PostgreSQL',
+            'queue' => "Redis et files d'attente",
+            'backup' => 'Sauvegarde de la base',
+        ],
+        'states' => [
+            'ok' => 'Opérationnel',
+            'degraded' => 'Dégradé',
+            'down' => 'En panne',
+            'off' => 'Inactif',
+        ],
+        'measures' => [
+            'api' => 'Laravel :laravel · PHP :php',
+            'reverb_ok' => 'Serveur joignable',
+            'reverb_off' => 'Non configuré sur ce serveur',
+            'database' => 'Base de :size',
+            'queue' => 'Tâches en attente : :pending · en échec depuis 24 h : :failed',
+            'backup' => 'Dernière sauvegarde : :date · :size · conservée :days jours · :offsite',
+            'backup_none' => 'Aucune sauvegarde sur ce serveur',
+            'unreachable' => 'Injoignable',
+        ],
+        'offsite' => [
+            'done' => 'copiée hors du serveur',
+            'missing' => 'copie hors du serveur manquante',
+            'none' => 'copie hors du serveur non configurée',
+        ],
+        'backup' => [
+            'action' => 'Lancer une sauvegarde',
+            'confirm' => "La sauvegarde part en file d'attente et dure de quelques secondes à quelques minutes. Rechargez la page pour voir sa date.",
+            'started' => 'Sauvegarde lancée.',
         ],
     ],
     'settings' => [

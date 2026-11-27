@@ -10,6 +10,9 @@ x-app: &app
   env_file: ${ENV_FILE}
   restart: unless-stopped
   networks: [interne]
+  # Sauvegardes de la base : écrites par les tâches planifiées ou la file d'attente, lues par l'administration.
+  volumes:
+    - sauvegardes:/sauvegardes
   # L'image de base contrôle la santé du serveur web ; les services sans serveur web (files d'attente,
   # tâches planifiées, temps réel) n'en ont pas. « app » définit le sien plus bas.
   healthcheck: { disable: true }
@@ -159,3 +162,4 @@ volumes:
   certificats:
   base:
   files:
+  sauvegardes:

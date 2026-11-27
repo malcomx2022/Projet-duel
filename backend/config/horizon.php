@@ -221,6 +221,14 @@ return [
             ],
         ],
 
+        // La recette (APP_ENV=staging). Sans cette entrée, Horizon démarre sans aucun travailleur :
+        // les SMS, la mesure et la sauvegarde manuelle resteraient en file.
+        'staging' => [
+            'supervisor-1' => [
+                'maxProcesses' => 3,
+            ],
+        ],
+
         'local' => [
             'supervisor-1' => [
                 'maxProcesses' => 3,
