@@ -372,6 +372,55 @@ Non vérifié, à savoir :
 - La forme exacte de la réponse de PostHog et ses codes d'erreur ne sont pas documentés dans les pages lues : la tâche traite tout code hors 2xx comme un échec.
 - La conformité de cette mesure avec les obligations sur les données personnelles reste à faire vérifier (question 4 du plan).
 
+### Groupe E, environnement de recette (27 novembre 2026, branche `lot-4/recette`)
+
+Écrit et essayé sur le poste de développement. Rien n'a tourné sur le VPS : il n'y a encore ni VPS, ni nom de domaine, ni dépôt GitHub.
+
+Fait :
+
+- E1 : `backend/Dockerfile` (FrankenPHP 1.14, PHP 8.4, une image pour l'API, l'administration, Reverb, Horizon et les tâches planifiées) et `frontend/Dockerfile` (PWA servie par nginx). Les deux se construisent depuis la racine du dépôt. Flux `.github/workflows/images.yml` : construit les deux images sur chaque demande de fusion, les publie dans le registre de GitHub sur `main`.
+- E2 : `infra/docker-compose.recette.yml` (Traefik, application, PWA, Reverb, Horizon, tâches planifiées, migration, PostgreSQL, Redis), `infra/recette.env.example`, procédure dans `infra/README.md`. Traefik pose aussi les en-têtes de sécurité (constat S8 de la revue). Ni la base ni Redis ne publient de port.
+- E3 : `DemoQuestionsSeeder` accepte l'environnement `staging` en plus de `local` ; il reste refusé en production. Le compte d'administration se crée par `admin:create`.
+
+Essayé sur le poste, avec la pile complète démarrée sur les ports 8088 et 8443 :
+
+| Contrôle | Résultat |
+| --- | --- |
+| Construction des deux images | Réussie : PWA 74 Mo, application 493 Mo |
+| Démarrage, migration | Tous les services debout, `migrate` terminé sans erreur, `app` sain |
+| `GET /api/v1/health` par Traefik, en HTTPS | `{"data":{"database":"ok","cache":"ok","queue":"ok"}}` |
+| HTTP | Renvoi 301 vers HTTPS |
+| Administration | Page de connexion 200, avec son script Livewire et sa feuille de style Filament |
+| PWA | Page 200, manifeste et service worker servis |
+| En-têtes | HSTS, `nosniff` et `X-Frame-Options: DENY` sur l'application et sur la PWA |
+| Horizon | Non servi par Laravel : l'adresse `/horizon` tombe sur la PWA |
+| Données de recette | Réglages, compte créé, 12 questions publiées |
+| Un duel complet par l'API | Inscription, recherche, bascule en différé, sept réponses, état « terminé » |
+| Tâches planifiées | `seasons:activate-due` programmée toutes les quinze minutes dans le conteneur |
+
+Défauts trouvés par l'essai, et corrigés :
+
+- La mise en cache des vues échouait au démarrage : les dossiers vides que Laravel attend n'étaient pas copiés dans l'image.
+- L'image de base apporte un contrôle de santé du serveur web, qui aurait déclaré malades Horizon, Reverb et les tâches planifiées.
+- Sur un réseau instable, l'étape Composer de la construction échouait ; elle garde maintenant ses téléchargements d'une tentative à l'autre.
+
+Décidé seul :
+
+- FrankenPHP plutôt que nginx et PHP-FPM : un seul conteneur pour servir l'application.
+- Un seul domaine par environnement, réparti par chemin : `/api`, `/admin`, Livewire et les ressources de Filament vont à l'application, le reste à la PWA.
+- Horizon n'a pas d'adresse publique en recette.
+- Certificat par le défi HTTP de Let's Encrypt : rien à configurer chez le fournisseur du domaine.
+- Les fichiers d'environnement réels (`*.env`) sont ignorés par Git ; seuls leurs modèles sont suivis.
+
+Non vérifié, à savoir :
+
+- Rien sur le VPS : ni le certificat Let's Encrypt (l'essai local utilisait le certificat par défaut de Traefik), ni le DNS, ni la procédure telle qu'elle est écrite.
+- Le flux `images` n'a jamais tourné : pas de dépôt GitHub. Les mêmes Dockerfile se construisent sur le poste.
+- Horizon et Reverb ont démarré et sont restés debout, mais je n'ai pas lu leur état ni fait passer une tâche ou une connexion WebSocket par eux.
+- L'adresse du joueur lue derrière Traefik (`TRUSTED_PROXIES`) : couverte par les tests du groupe C, pas contrôlée dans la pile.
+- Le critère « un duel complet se joue en recette depuis un téléphone » : joué par l'API sur le poste, pas depuis un téléphone ni sur la recette.
+- La taille de l'image de l'application (493 Mo) n'a pas été réduite.
+
 ## Définition de terminé
 
 - `php artisan test`, Pint, `npm run build` et `npm run test:e2e` passent.

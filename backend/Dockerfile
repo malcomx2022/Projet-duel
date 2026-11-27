@@ -1,0 +1,44 @@
+# syntax=docker/dockerfile:1
+# Image de l'application : API, administration, temps réel, files d'attente et tâches planifiées.
+# Une seule image, plusieurs commandes (voir infra/docker-compose.recette.yml).
+# À construire depuis la racine du dépôt :
+#   docker build -f backend/Dockerfile -t duel-benin-app .
+
+FROM composer:2 AS vendor
+WORKDIR /app
+COPY backend/composer.json backend/composer.lock ./
+# Sans les paquets de développement. Les extensions PHP sont dans l'image finale, pas dans celle de Composer.
+# Le cache des téléchargements survit d'une construction à l'autre : sur un réseau instable, une nouvelle
+# tentative ne retélécharge que ce qui manque.
+RUN --mount=type=cache,target=/tmp/cache composer install --no-dev --no-scripts --no-autoloader --no-interaction --prefer-dist --ignore-platform-reqs
+
+FROM dunglas/frankenphp:1-php8.4-alpine
+# pcntl et posix : Horizon. redis : l'extension, plus rapide que predis.
+RUN install-php-extensions pdo_pgsql intl zip pcntl opcache bcmath redis \
+    && mv "$PHP_INI_DIR/php.ini-production" "$PHP_INI_DIR/php.ini"
+
+WORKDIR /app
+COPY backend/ /app/
+COPY --from=vendor /app/vendor/ /app/vendor/
+# Banque de démonstration, pour le seeder de recette (base_path('../contenu')).
+COPY contenu/questions/ /contenu/questions/
+# Dossiers que Laravel attend, vides dans le dépôt ou écartés par .dockerignore : une copie ne les crée pas.
+RUN mkdir -p resources/views bootstrap/cache storage/logs \
+    storage/framework/cache/data storage/framework/sessions storage/framework/views
+
+# Chargement des classes, découverte des paquets et ressources de Filament (scripts de composer.json).
+# Cache en mémoire : cette étape ne doit joindre ni base ni Redis.
+COPY --from=composer:2 /usr/bin/composer /usr/local/bin/composer
+RUN CACHE_STORE=array composer dump-autoload --optimize --no-dev --no-interaction \
+    && rm /usr/local/bin/composer
+
+COPY infra/docker/entrypoint.sh /usr/local/bin/duel-entrypoint
+RUN chmod +x /usr/local/bin/duel-entrypoint
+
+# HTTP seulement, dans le réseau interne : le TLS est fait par Traefik.
+ENV SERVER_NAME=:8000
+EXPOSE 8000
+
+ENTRYPOINT ["duel-entrypoint"]
+# Par défaut : le serveur web FrankenPHP. Les autres services passent leur commande artisan.
+CMD ["--config", "/etc/frankenphp/Caddyfile", "--adapter", "caddyfile"]

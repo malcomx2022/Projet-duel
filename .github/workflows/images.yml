@@ -1,0 +1,66 @@
+name: images
+
+# Construit les deux images Docker (application, PWA). Sur main, elles sont publiées dans le registre
+# de GitHub ; sur une demande de fusion, elles sont seulement construites, pour voir qu'elles se construisent.
+on:
+  push:
+    branches: [main]
+  pull_request:
+    paths:
+      - 'backend/**'
+      - 'frontend/**'
+      - 'design/**'
+      - 'contenu/**'
+      - 'infra/docker/**'
+      - '.dockerignore'
+      - '.github/workflows/images.yml'
+
+concurrency:
+  group: images-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+  packages: write
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+
+    strategy:
+      matrix:
+        include:
+          - name: app
+            file: backend/Dockerfile
+          - name: pwa
+            file: frontend/Dockerfile
+
+    steps:
+      - uses: actions/checkout@v4
+
+      # Le registre n'accepte que des noms en minuscules.
+      - name: Nom de l'image
+        id: image
+        run: echo "name=ghcr.io/${GITHUB_REPOSITORY,,}-${{ matrix.name }}" >> "$GITHUB_OUTPUT"
+
+      - uses: docker/setup-buildx-action@v3
+
+      # Jeton fourni par GitHub pour cette exécution : aucun secret à créer.
+      - uses: docker/login-action@v3
+        if: github.event_name == 'push'
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+
+      - uses: docker/build-push-action@v6
+        with:
+          context: .
+          file: ${{ matrix.file }}
+          push: ${{ github.event_name == 'push' }}
+          tags: |
+            ${{ steps.image.outputs.name }}:main
+            ${{ steps.image.outputs.name }}:${{ github.sha }}
+          cache-from: type=gha,scope=${{ matrix.name }}
+          cache-to: type=gha,scope=${{ matrix.name }},mode=max

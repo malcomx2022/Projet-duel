@@ -1,6 +1,8 @@
 .env
 .env.*
 !.env.example
+# Fichiers d'environnement des serveurs (recette, production) : seuls leurs modèles sont suivis.
+*.env
 vendor/
 node_modules/
 /backend/storage/*.key

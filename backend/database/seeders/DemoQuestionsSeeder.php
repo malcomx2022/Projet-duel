@@ -18,8 +18,9 @@ class DemoQuestionsSeeder extends Seeder
 {
     public function run(QuestionImporter $importer): void
     {
-        if (! app()->isLocal()) {
-            throw new RuntimeException("DemoQuestionsSeeder ne tourne qu'en environnement local : il publie des questions non validées.");
+        // « staging » est la recette (lot 4) : on doit pouvoir y jouer un duel avant que la vraie banque existe.
+        if (! app()->environment('local', 'staging')) {
+            throw new RuntimeException("DemoQuestionsSeeder ne tourne qu'en environnement local ou en recette : il publie des questions non validées.");
         }
 
         $author = AdminUser::orderBy('id')->first()

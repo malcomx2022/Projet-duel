@@ -1,0 +1,2 @@
+# Les scripts lancés dans les conteneurs gardent des fins de ligne Unix, même récupérés sous Windows.
+*.sh text eol=lf

@@ -1,0 +1,27 @@
+# Les deux images se construisent depuis la racine du dépôt (backend/Dockerfile, frontend/Dockerfile).
+.git
+.github
+.claude
+claude-a-installer
+demo
+docs
+**/.env
+**/.env.*
+!**/.env.example
+**/*.env
+**/node_modules
+backend/vendor
+# Cache de paquets du poste : il liste les paquets de développement, absents de l'image.
+backend/bootstrap/cache/*.php
+backend/storage/logs/*
+backend/storage/framework/cache/data/*
+backend/storage/framework/sessions/*
+backend/storage/framework/views/*
+backend/tests
+backend/public/css/filament
+backend/public/js/filament
+backend/public/fonts/filament
+frontend/dist
+frontend/e2e
+frontend/test-results
+frontend/playwright-report
