@@ -11,3 +11,6 @@ Schedule::command('seasons:activate-due')->everyFifteenMinutes()->withoutOverlap
 
 // Sauvegarde de la base chaque nuit à 3 h, heure de Cotonou : l'heure la plus creuse du jeu.
 Schedule::command('backup:run')->dailyAt('03:00')->timezone(config('duel.timezone'))->withoutOverlapping();
+
+// Paiements restés en attente (lot 5) : relus chez l'agrégateur, puis abandonnés passé le délai des réglages.
+Schedule::command('payments:expire')->everyFiveMinutes()->withoutOverlapping();

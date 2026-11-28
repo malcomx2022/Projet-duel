@@ -675,6 +675,50 @@ paths:
         '403': { $ref: '#/components/responses/Error' }
         '404': { $ref: '#/components/responses/Error' }
         '429': { $ref: '#/components/responses/Error' }
+  /webhooks/payments/{provider}:
+    post:
+      summary: Confirmation de l'agrégateur de paiement
+      description: >
+        Appelé par l'agrégateur, pas par la PWA. Pas de jeton : la signature de l'en-tête fait foi. Le corps ne
+        sert qu'à désigner la transaction ; le serveur la relit chez l'agrégateur et applique le statut lu.
+        Idempotent : un webhook rejoué ne livre qu'une fois. Une transaction inconnue répond 200 sans effet.
+      operationId: receivePaymentWebhook
+      parameters:
+        - name: provider
+          in: path
+          required: true
+          schema: { type: string, enum: [fedapay] }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { type: object, description: Événement au format de l'agrégateur. }
+      responses:
+        '200':
+          description: Webhook reçu.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [data]
+                properties:
+                  data:
+                    type: object
+                    required: [received]
+                    properties:
+                      received: { type: boolean }
+        '400':
+          description: Signature absente ou fausse. Rien n'est fait.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Error' }
+        '404': { $ref: '#/components/responses/Error' }
+        '429': { $ref: '#/components/responses/Error' }
+        '502':
+          description: La transaction n'a pas pu être relue chez l'agrégateur ; il renverra le webhook.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Error' }
 components:
   securitySchemes:
     bearer:

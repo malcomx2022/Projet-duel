@@ -24,6 +24,9 @@ interface PaymentGateway
      */
     public function fetch(string $reference): GatewayTransaction;
 
+    /** En-tête HTTP qui porte la signature d'un webhook. */
+    public function signatureHeader(): string;
+
     /**
      * Vérifie la signature d'un webhook et renvoie la référence de la transaction concernée.
      *

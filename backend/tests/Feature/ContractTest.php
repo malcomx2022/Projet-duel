@@ -203,6 +203,16 @@ it('respecte le contrat pour les paiements', function () {
     expectContract($this->getJson('/api/v1/payments/'.$created->json('data.id')), 'get', '/payments/{payment}');
     expectContract($this->getJson('/api/v1/payments/01ARZ3NDEKTSV4RRFFQ69G5FAV'), 'get', '/payments/{payment}'); // 404
 
+    $hook = function (?string $signature) {
+        [$payload, $valid] = FakeGateway::webhook('FAKE-INCONNUE');
+
+        return $this->call('POST', '/api/v1/webhooks/payments/fake', [], [], [], [
+            'CONTENT_TYPE' => 'application/json', 'HTTP_ACCEPT' => 'application/json', 'HTTP_X_FAKE_SIGNATURE' => $signature ?? $valid,
+        ], $payload);
+    };
+    expectContract($hook(null), 'post', '/webhooks/payments/{provider}'); // 200
+    expectContract($hook('0000'), 'post', '/webhooks/payments/{provider}'); // 400
+
     FakeGateway::$down = true;
     expectContract($pay(headers: ['Idempotency-Key' => 'cle-2']), 'post', '/payments'); // 502
 });

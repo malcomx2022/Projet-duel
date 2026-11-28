@@ -54,6 +54,11 @@ class FedaPayGateway implements PaymentGateway
         return 'fedapay';
     }
 
+    public function signatureHeader(): string
+    {
+        return 'X-FEDAPAY-SIGNATURE';
+    }
+
     public function create(Payment $payment): GatewayTransaction
     {
         try {

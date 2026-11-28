@@ -124,6 +124,26 @@ class Payments
         });
     }
 
+    /**
+     * Abandonne un paiement resté en attente trop longtemps, après une dernière lecture chez l'agrégateur.
+     * S'il a été réglé entre-temps, il est livré au lieu d'être abandonné.
+     *
+     * @throws GatewayUnavailable Le paiement reste alors en attente
+     */
+    public function expire(Payment $payment): Payment
+    {
+        $payment = $this->sync($payment);
+
+        return DB::transaction(function () use ($payment) {
+            $payment = Payment::lockForUpdate()->findOrFail($payment->id);
+            if ($payment->status === Payment::PENDING) {
+                $payment->forceFill(['status' => Payment::FAILED, 'failure_reason' => 'expired'])->save();
+            }
+
+            return $payment;
+        });
+    }
+
     /** Pour la lecture par le joueur : relit un paiement en attente, sans marteler l'agrégateur ni échouer s'il est en panne. */
     public function refresh(Payment $payment): Payment
     {

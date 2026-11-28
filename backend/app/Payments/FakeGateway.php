@@ -51,6 +51,11 @@ class FakeGateway implements PaymentGateway
         return 'fake';
     }
 
+    public function signatureHeader(): string
+    {
+        return 'X-Fake-Signature';
+    }
+
     public function create(Payment $payment): GatewayTransaction
     {
         $this->failIfDown();

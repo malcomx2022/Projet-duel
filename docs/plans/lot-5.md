@@ -119,3 +119,6 @@ Parcours, cadeaux et part du créateur (lot 6) ; webhooks sortants `payment.succ
 - Groupe B : la passerelle refuse tout autre environnement que le bac à sable, et refuse tout webhook si le secret n'est pas configuré.
 - Groupe B : la signature des webhooks est maintenant connue, lue dans la bibliothèque : en-tête `t=<horodatage>,s=<HMAC-SHA256 de « horodatage.corps »>`, tolérance de cinq minutes. La forme du corps (`name`, `entity.id`) reste à confirmer au premier vrai webhook.
 - Groupe B : l'adresse de retour donnée à FedaPay est `/paiement/{id}` sur la PWA ; cet écran n'existe pas encore (constat 12).
+- Groupe C : une panne de l'agrégateur pendant la relecture d'un webhook répond 502, pour que l'agrégateur renvoie le webhook (le plan ne le précisait pas).
+- Groupe C : « deux webhooks simultanés » est tenu par le verrou sur la ligne du paiement ; le test rejoue le webhook trois fois de suite, il ne lance pas deux requêtes réellement en même temps.
+- Groupe C : la tâche `payments:expire` tourne toutes les cinq minutes. Un paiement peut donc rester « En attente » jusqu'à cinq minutes de plus que le réglage.
