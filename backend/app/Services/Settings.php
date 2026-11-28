@@ -14,7 +14,7 @@ class Settings
         'quality.rate_high', 'quality.rate_low', 'quality.min_plays', 'notifications.per_day',
         'anticheat.pair_per_hour', 'anticheat.fast_answers',
         'sms.per_phone_per_day', 'sms.per_player_per_day', 'sms.per_ip_per_day', 'sms.global_per_day',
-        'locales', 'maintenance', 'analytics.enabled', 'features',
+        'locales', 'maintenance', 'analytics.enabled', 'payments.pending_minutes', 'features',
     ];
 
     /**

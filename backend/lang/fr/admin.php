@@ -435,6 +435,7 @@ return [
             'features_whatsapp_bot' => 'Robot de défi WhatsApp',
             'maintenance' => "Mode maintenance : le jeu affiche un message d'attente",
             'analytics_enabled' => "Mesure de l'audience : événements anonymes envoyés à PostHog",
+            'payments_pending_minutes' => "Paiement en attente : abandonné après vérification auprès de l'agrégateur",
             'sms_per_phone_per_day' => 'Codes envoyés à un même numéro',
             'sms_per_player_per_day' => 'Codes demandés par un même joueur',
             'sms_per_ip_per_day' => 'Codes demandés depuis une même adresse',
@@ -457,6 +458,7 @@ return [
         ],
         'units' => [
             'questions' => 'questions',
+            'minutes' => 'minutes',
             'seconds' => 'secondes',
             'points' => 'points',
             'percent' => '%',

@@ -124,6 +124,7 @@ Trois clients : le jeu (jeton Sanctum), l'administration (session et double auth
 | GET | /cards | MVP |
 | POST | /question-reports | MVP |
 | POST | /payments | Lot 5 |
+| GET | /payments/{id} | Lot 5 |
 | GET | /trails | Lot 6 |
 | GET | /trails/{id} | Lot 6 |
 | POST | /trails/{id}/purchases | Lot 6 |

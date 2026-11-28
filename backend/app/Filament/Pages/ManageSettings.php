@@ -109,6 +109,7 @@ class ManageSettings extends Page
                 Section::make(__('admin.settings.sections.operations'))->schema([
                     $box('maintenance'),
                     $box('analytics.enabled'),
+                    $number('payments.pending_minutes', 'minutes', 5, 1440),
                 ]),
                 // Plafonds quotidiens d'envoi du code de vérification : chaque SMS coûte.
                 Section::make(__('admin.settings.sections.sms'))

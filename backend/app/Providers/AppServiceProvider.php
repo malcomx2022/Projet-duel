@@ -6,6 +6,7 @@ use App\Models\AdminUser;
 use App\Models\AuditLog;
 use App\Models\CheatFlag;
 use App\Models\Duel;
+use App\Models\Payment;
 use App\Models\Player;
 use App\Models\PlayerToken;
 use App\Models\Question;
@@ -15,6 +16,8 @@ use App\Models\Reward;
 use App\Models\Season;
 use App\Models\Setting;
 use App\Models\Sponsor;
+use App\Payments\FakeGateway;
+use App\Payments\PaymentGateway;
 use App\Services\Settings;
 use App\Sms\LogSmsSender;
 use App\Sms\SmsSender;
@@ -38,6 +41,12 @@ class AppServiceProvider extends ServiceProvider
             'log' => new LogSmsSender,
             default => throw new LogicException('Pilote SMS inconnu : '.config('sms.driver')),
         });
+
+        // Agrégateur de paiement : simulé tant que FedaPay n'est pas branché (config/payments.php).
+        $this->app->bind(PaymentGateway::class, fn () => match (config('payments.driver')) {
+            'fake' => new FakeGateway,
+            default => throw new LogicException('Agrégateur de paiement inconnu : '.config('payments.driver')),
+        });
     }
 
     public function boot(): void
@@ -59,6 +68,7 @@ class AppServiceProvider extends ServiceProvider
             'season' => Season::class,
             'sponsor' => Sponsor::class,
             'reward' => Reward::class,
+            'payment' => Payment::class,
         ]);
 
         // Par joueur et par jour : sans plafond, quelques comptes feraient repasser toute la banque « À valider ».
