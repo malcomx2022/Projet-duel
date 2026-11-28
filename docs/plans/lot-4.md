@@ -626,6 +626,24 @@ Constat de passage, non corrigé : un conteneur tout juste démarré est lent pe
 
 Contrôles : `php artisan test`, 829 tests passent (4 nouveaux) ; Pint passe ; 8 733 joueurs créés et 4 324 duels finis pendant ces essais, aucune erreur serveur, aucune tâche en échec.
 
+### Groupe I, liste de contrôle du lancement (28 novembre 2026, branche `lot-4/lancement`)
+
+Fait :
+
+- I1 : `docs/lancement.md`. Quatre tableaux (technique, contenu, légal, commercial) ; pour chaque ligne l'état, si elle bloque, et la preuve. Les décisions à prendre, un calendrier conseillé et ce qui n'a pas pu être vérifié.
+- I2 : répétition du lancement, sur le poste et non en recette : mise en service, données, premiers duels, sauvegarde, bascule de version, retour arrière, duels après retour. Tableau en fin de `docs/lancement.md`.
+
+Vérifié pour dresser la liste : 829 tests Pest et Pint ; 27 parcours Playwright et la construction de la PWA ; les fichiers d'environnement suivis par Git ; le contenu de `contenu/questions/` ; la saison, les cartes, les sponsors et les lots des données de départ ; l'absence de règlement, de texte sur les données personnelles et de surveillance dans le dépôt ; les avis de sécurité des paquets ; l'usage du nom « Vodun Days ».
+
+Constats :
+
+- Sept points bloquent le lancement, et aucun n'est du code : pas de dépôt distant, pas de VPS ni de domaine, 12 questions sur 500 sans valideur, pas de règlement ni d'avis juridique, pas d'information sur les données personnelles, pas de copie extérieure des sauvegardes, pas d'alerte en cas de panne.
+- Deux lignes demanderont du code une fois les textes rédigés : un écran pour le règlement et un pour les données personnelles. Ils ne sont dans aucun groupe du plan.
+- Pendant la répétition, une requête sur 287 a reçu une erreur 504 au cours des deux bascules. Les essais du groupe F, avant le mode « worker », n'en avaient aucune. Non corrigé : à traiter au groupe K, avec l'échauffement de la nouvelle version.
+- Les avis de sécurité sont passés de 6 à 7, sur 3 paquets Symfony. Aucune version corrigée n'était installable ce jour.
+
+Non vérifié : le critère I2 demande une répétition en recette ; elle a eu lieu sur le poste. La liste elle-même dit, ligne par ligne, ce qui n'a pas pu être constaté.
+
 ## Définition de terminé
 
 - `php artisan test`, Pint, `npm run build` et `npm run test:e2e` passent.
