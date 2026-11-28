@@ -29,10 +29,18 @@ class Settings
 
     private const CACHE_KEY = 'settings';
 
-    /** @return array<string, mixed> */
+    /** @var array<string, mixed>|null Lecture gardée le temps d'une requête (service « scoped ») */
+    private ?array $loaded = null;
+
+    /**
+     * Un duel lit une dizaine de réglages par requête : le cache n'est interrogé qu'une fois (test de charge
+     * du lot 4). Une modification faite ailleurs est vue à la requête suivante.
+     *
+     * @return array<string, mixed>
+     */
     public function all(): array
     {
-        return Cache::rememberForever(self::CACHE_KEY, fn () => Setting::pluck('value', 'key')->all());
+        return $this->loaded ??= Cache::rememberForever(self::CACHE_KEY, fn () => Setting::pluck('value', 'key')->all());
     }
 
     public function get(string $key, mixed $default = null): mixed
@@ -58,6 +66,7 @@ class Settings
     /** À appeler après toute écriture qui ne passe pas par set() : le seeder, par exemple. */
     public function flush(): void
     {
+        $this->loaded = null;
         Cache::forget(self::CACHE_KEY);
     }
 

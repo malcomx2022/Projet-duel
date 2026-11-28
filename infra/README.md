@@ -60,7 +60,7 @@ L'environnement de recette tourne sur le VPS, derrière Traefik, à partir de de
 | Service | Rôle |
 | --- | --- |
 | `traefik` | Seul service ouvert sur Internet (ports 80 et 443). Certificat Let's Encrypt, en-têtes de sécurité, renvoi de HTTP vers HTTPS |
-| `app` | API et administration (`/api`, `/admin`, Livewire, ressources de Filament) |
+| `app` | API et administration (`/api`, `/admin`, Livewire, ressources de Filament). FrankenPHP en mode « worker » (Laravel Octane) : l'application reste chargée en mémoire |
 | `pwa` | Le jeu : tout le reste du domaine |
 | `reverb` | Temps réel (`/app`, `/apps`) |
 | `horizon` | Files d'attente : SMS, mesure de l'audience |
@@ -264,6 +264,48 @@ Tout ce qui s'est joué entre la sauvegarde et la restauration est perdu : au pi
 ### Temps mesuré
 
 Le 27 novembre 2026, sur le poste de développement, base de 71 Mo (300 000 lignes de journal ajoutées pour l'essai) : sauvegarde de 13,5 Mo écrite en 2 s, restaurée en 4,8 s, application repartie en 7 s. À mesurer de nouveau sur le VPS, avec la base du test de charge.
+
+## Test de charge
+
+Le scénario `infra/charge/duel.js` (k6) fait jouer des joueurs comme la PWA : inscription, demande de duel, attente de l'adversaire, sept questions avec un temps de réflexion, résultat. Deux joueurs font un duel : 1 000 joueurs virtuels valent 500 duels simultanés.
+
+Il se lance en recette ou sur le poste, jamais en production : il crée des milliers de joueurs.
+
+### Préparer la recette
+
+1. Dans `recette.env`, lever pour la durée du test la limite d'inscriptions par adresse, puis redéployer : `DUEL_PLAYER_CREATION_PER_HOUR=10000000`. Tous les joueurs du test sortent de la même adresse.
+2. Vérifier que les questions de démonstration sont publiées (« Données de recette »).
+
+### Lancer
+
+Depuis une autre machine que le VPS, pour que l'outil ne lui prenne pas ses processeurs :
+
+```
+docker run --rm -v "$PWD/infra/charge:/scripts:ro" -e BASE_URL=https://<domaine de recette> -e PLAYERS=1000 grafana/k6 run /scripts/duel.js
+```
+
+`PLAYERS` règle le nombre de joueurs virtuels, `RAMP` la durée de chacun des trois paliers de montée (1 minute par défaut), `HOLD` la durée du plateau (3 minutes par défaut).
+
+### Lire le résultat
+
+| Ligne du résumé | Ce qu'elle dit |
+| --- | --- |
+| `http_req_duration p(95)` | Temps de réponse au 95e centile. Seuil : moins de 500 ms |
+| `erreurs_serveur` | Part des réponses 5xx ou coupées. Seuil : moins de 1 % |
+| `duels_finis`, `duels_interrompus` | Parties menées au bout, parties abandonnées par le scénario |
+| `duree_du_duel_s` | Un duel sans attente dure 30 à 40 secondes ; au-delà, les joueurs attendent le serveur |
+| `http_reqs{status:…}` | Réponses refusées : 429 (limite de débit), 502 et 503 (application retirée par Traefik) |
+| `http_reqs{name:…}` | Part de chaque appel dans le trafic |
+
+Un 409 fait partie du jeu (« plus de question pour moi ») : k6 le compte dans `http_req_failed`, qui n'est donc pas un taux d'erreur.
+
+Pendant le test, sur le VPS : `docker stats` montre quel conteneur sature.
+
+### Après le test
+
+Remettre `DUEL_PLAYER_CREATION_PER_HOUR` à sa valeur, redéployer, et vider la base de recette de ses joueurs de test (restauration de la sauvegarde d'avant le test : voir « Restaurer »).
+
+Les résultats du 27 novembre 2026, sur le poste de développement, sont dans `docs/plans/lot-4.md` (groupe H).
 
 ## Intégration continue
 

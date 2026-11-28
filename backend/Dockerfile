@@ -12,12 +12,18 @@ COPY backend/composer.json backend/composer.lock ./
 # tentative ne retélécharge que ce qui manque.
 RUN --mount=type=cache,target=/tmp/cache composer install --no-dev --no-scripts --no-autoloader --no-interaction --prefer-dist --ignore-platform-reqs
 
-FROM dunglas/frankenphp:1-php8.4-alpine
+FROM dunglas/frankenphp:1-php8.4-alpine AS base
 # pcntl et posix : Horizon. redis : l'extension, plus rapide que predis.
 RUN install-php-extensions pdo_pgsql intl zip pcntl opcache bcmath redis \
     && mv "$PHP_INI_DIR/php.ini-production" "$PHP_INI_DIR/php.ini"
+# Le code d'une image ne change jamais : OPcache ne revérifie pas les fichiers à chaque requête.
+RUN printf 'opcache.validate_timestamps=0\nopcache.memory_consumption=256\nopcache.max_accelerated_files=30000\n' \
+    > "$PHP_INI_DIR/conf.d/zz-duel.ini"
 # pg_dump et pg_restore, de la même version que le serveur (postgres:16) : sauvegarde et restauration.
 RUN apk add --no-cache postgresql16-client
+
+# Étape à part : le code change à chaque construction, les extensions ci-dessus presque jamais.
+FROM base AS app
 
 WORKDIR /app
 COPY backend/ /app/
@@ -42,5 +48,7 @@ ENV SERVER_NAME=:8000
 EXPOSE 8000
 
 ENTRYPOINT ["duel-entrypoint"]
-# Par défaut : le serveur web FrankenPHP. Les autres services passent leur commande artisan.
-CMD ["--config", "/etc/frankenphp/Caddyfile", "--adapter", "caddyfile"]
+# Par défaut : le serveur web FrankenPHP en mode « worker » (Laravel Octane). L'application reste chargée
+# en mémoire au lieu de redémarrer à chaque requête : c'est ce qui saturait au test de charge du lot 4.
+# Chaque worker est recyclé après 1 000 requêtes. Les autres services passent leur commande artisan.
+CMD ["php", "artisan", "octane:frankenphp", "--host=0.0.0.0", "--port=8000", "--admin-port=2019", "--max-requests=1000"]

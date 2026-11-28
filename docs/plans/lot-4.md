@@ -513,6 +513,83 @@ Non vérifié, à savoir :
 - La sauvegarde de 3 h déclenchée par l'horloge : la planification est listée, je n'ai pas attendu l'heure.
 - Le critère « une sauvegarde de la veille existe en recette », et le temps de restauration sur le VPS avec la base du test de charge.
 
+### Groupe H, test de charge (27 et 28 novembre 2026, branche `lot-4/charge`)
+
+Fait sur le poste de développement, contre la pile de recette locale. Pas en recette : il n'y a pas de VPS. Les chiffres valent pour ce poste (12 processeurs logiques, 8 Go donnés à Docker), où l'outil de test, Traefik, l'application et PostgreSQL se partagent la même machine. Ils ne disent pas ce que tiendra le VPS.
+
+**Résultat : l'objectif de 500 duels simultanés n'est pas atteint.** Après corrections, le poste tient 100 duels simultanés sous le seuil du plan ; il décroche à 150.
+
+Fait :
+
+- H1 : scénario k6 `infra/charge/duel.js`, qui joue comme la PWA (inscription, demande de duel, attente de l'adversaire, sept questions avec temps de réflexion, résultat). Procédure dans `infra/README.md` (« Test de charge »).
+- H2 : cinq passages, rapport ci-dessous.
+- H3 : cinq corrections, le test relancé après chacune des deux séries.
+- H4 : décision sur le temps réel, ci-dessous.
+
+Passages à 1 000 joueurs virtuels (500 duels visés), trois minutes de plateau :
+
+| Passage | Version | Duels finis | Requêtes par seconde | 95e centile | Erreurs serveur | Refus |
+| --- | --- | --- | --- | --- | --- | --- |
+| 1 | Groupe G | 605 | 104 | 25,1 s | 0 % | 47 % des inscriptions |
+| 2 | Réglages, connexions persistantes, OPcache, contrôle de santé | 1 396 | 78 | 11,4 s | 0 % | aucun |
+| 3 | Mode « worker » en plus | 3 197 | 146 | 6,4 s | 0 % | aucun |
+
+Passages de recherche du palier, version du passage 3, deux minutes de plateau :
+
+| Joueurs | Duels simultanés | Requêtes par seconde | 95e centile | Durée médiane d'un duel | Seuil de 500 ms |
+| --- | --- | --- | --- | --- | --- |
+| 200 | 100 | 82 | 93 ms | 32 s | tenu |
+| 300 | 150 | 112 | 820 ms | 35 s | manqué |
+
+Premier composant qui sature : l'application PHP, puis PostgreSQL. À 100 duels, l'application occupe 3,6 processeurs et PostgreSQL 1,7. Redis et Traefik restent négligeables. Aucune requête n'attendait un verrou de façon durable (une à trois à la fois) : le verrou unique à la création d'un duel, suspect du plan, n'est pas le goulot.
+
+Corrections faites (H3) :
+
+1. Les réglages étaient relus dans Redis à chaque appel, une dizaine de fois par requête de duel. Ils sont lus une fois par requête (`Settings`, service partagé par requête). C'était un des trois suspects du plan.
+2. Chaque requête ouvrait une connexion à PostgreSQL et à Redis, authentification comprise. Connexions persistantes (`DB_PERSISTENT`, `REDIS_PERSISTENT`). Le processeur pris par PostgreSQL a baissé de moitié.
+3. OPcache ne revérifie plus les fichiers à chaque requête.
+4. Le contrôle de santé à 5 secondes échouait sous saturation, et Traefik retirait alors la seule instance : tout le jeu était coupé, d'où les 47 % d'inscriptions refusées du passage 1. Délai porté à 20 secondes.
+5. Laravel redémarrait en entier à chaque requête (901 fichiers, 45 services) : même le contrôle de santé plafonnait à 260 requêtes par seconde. Passage au mode « worker » de FrankenPHP par Laravel Octane : 830 requêtes par seconde sur le même appel.
+
+Le troisième suspect du plan, les requêtes du tableau de bord, n'a pas été mesuré : le scénario ne passe pas par l'administration.
+
+Décision sur le temps réel (H4, constat 7) : **ne pas le brancher pour le lancement.** Le constat 7 supposait une lecture toutes les deux secondes pendant tout le duel. La PWA ne lit ainsi que pendant la recherche d'un adversaire et l'attente de la fin. Mesuré au passage 3 :
+
+| Appel | Part du trafic |
+| --- | --- |
+| Lire une question | 43 % |
+| Envoyer une réponse | 37 % |
+| Suivre le duel (ce que le temps réel remplacerait) | 8 % |
+| S'inscrire, demander un duel | 11 % |
+
+Brancher Reverb retirerait au mieux 8 % des requêtes, en ajoutant un service à surveiller le jour du lancement. Le gain est à chercher dans les deux appels qui font 80 % du trafic.
+
+Ce qui reste pour atteindre 500 duels, par ordre d'effet attendu :
+
+- Alléger « lire une question » et « envoyer une réponse » : à 100 duels, chaque requête coûte environ 44 ms de processeur à l'application et 21 ms à PostgreSQL. Pas encore analysé requête par requête.
+- Mesurer sur le VPS réel, l'outil de test lancé depuis une autre machine. Le chiffre du poste est pessimiste d'une part (l'outil de test lui prend des processeurs) et optimiste de l'autre (12 processeurs, sans doute plus que le VPS).
+- À défaut : le plafond de duels par heure, déjà réglable, et la page de maintenance, comme le prévoit le tableau des risques.
+
+Décidé seul :
+
+- Laravel Octane (paquet officiel) pour le mode « worker ». L'application n'a ni état statique ni service partagé entre requêtes (vérifié par recherche) ; les workers sont recyclés toutes les 1 000 requêtes.
+- Limite de mémoire des tests portée à 512 Mo : la suite dépassait 128 Mo depuis l'ajout d'Octane et du pilote S3.
+- Le Dockerfile sépare les extensions PHP (étape `base`) du code (étape `app`), pour reconstruire l'un sans recompiler l'autre.
+
+Contrôles : `php artisan test`, 825 tests passent ; Pint passe ; sous le mode « worker », `/api/v1/health`, la page de connexion de l'administration (avec Livewire) et la PWA répondent 200 ; 10 012 joueurs créés et 4 091 duels finis pendant les essais, aucune tâche en échec.
+
+Incidents pendant le groupe, sans effet sur le dépôt :
+
+- Le pilote S3 du groupe G n'était pas installé sur le poste : son téléchargement avait échoué sans que je le voie. Le verrou Composer commité était bon, les images Docker l'installaient. Corrigé sur le poste le 28 novembre.
+- Un arrêt brutal de Docker a abîmé son cache de construction : une image est sortie avec des fichiers vides. Le script de déploiement s'est arrêté à la migration, sans toucher à la version en service. Cache vidé, image reconstruite.
+
+Non vérifié, à savoir :
+
+- Rien en recette ni sur un VPS : le critère H1 (« lancé en recette ») n'est pas rempli.
+- Le mode « worker » sur la durée : fuite de mémoire lente, état gardé d'une requête à l'autre. Les essais ont duré quelques minutes ; l'application occupait 394 Mo en fin d'essai. L'administration n'a été ouverte que jusqu'à sa page de connexion.
+- Les connexions persistantes pendant une bascule de version ou un redémarrage de PostgreSQL.
+- Une bascule de version sous cette charge.
+
 ## Définition de terminé
 
 - `php artisan test`, Pint, `npm run build` et `npm run test:e2e` passent.

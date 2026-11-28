@@ -14,6 +14,7 @@ use App\Models\Reward;
 use App\Models\Season;
 use App\Models\Setting;
 use App\Models\Sponsor;
+use App\Services\Settings;
 use App\Sms\LogSmsSender;
 use App\Sms\SmsSender;
 use Illuminate\Cache\RateLimiting\Limit;
@@ -27,6 +28,9 @@ class AppServiceProvider extends ServiceProvider
 {
     public function register(): void
     {
+        // Une seule instance par requête ou par tâche : elle garde sa lecture des réglages (voir Settings::all).
+        $this->app->scoped(Settings::class);
+
         // Envoi des SMS : le journal tant que le fournisseur n'est pas choisi (config/sms.php).
         $this->app->bind(SmsSender::class, fn () => match (config('sms.driver')) {
             'log' => new LogSmsSender,

@@ -95,6 +95,9 @@ return [
             'prefix_indexes' => true,
             'search_path' => 'public',
             'sslmode' => 'prefer',
+            // Connexion gardée d'une requête à l'autre par chaque fil du serveur web : ouvrir une connexion
+            // (authentification comprise) coûtait plus cher que les requêtes du duel (test de charge du lot 4).
+            'options' => [PDO::ATTR_PERSISTENT => (bool) env('DB_PERSISTENT', false)],
         ],
 
         'sqlsrv' => [
