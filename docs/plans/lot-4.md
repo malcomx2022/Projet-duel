@@ -644,6 +644,68 @@ Constats :
 
 Non vérifié : le critère I2 demande une répétition en recette ; elle a eu lieu sur le poste. La liste elle-même dit, ligne par ligne, ce qui n'a pas pu être constaté.
 
+### Groupe K, relecture indépendante et corrections (28 novembre 2026, branche `lot-4/cloture`)
+
+Relecture de tout le lot 4 (`git diff main...HEAD`, 85 fichiers) par un agent indépendant, en lecture seule, sans connaître mes conclusions. Résultat : aucun défaut critique ni élevé, trois moyens, quatre faibles.
+
+| N° | Gravité | Constat | Suite donnée |
+| --- | --- | --- | --- |
+| M1 | Moyenne | Si la nouvelle PWA échouait après la bascule de l'API, la production restait sur une version de l'une et une autre de l'autre, avec un fichier d'état faux et le message « l'ancienne version sert toujours » | Corrigé : les deux nouvelles versions doivent être saines avant qu'une ancienne soit retirée. Essayé avec une PWA cassée : ni l'API ni la PWA ne basculent, 260 requêtes sans erreur |
+| M1 bis | Moyenne | Reverb, Horizon et les tâches planifiées redémarraient sans contrôle : le script disait « Déployé » même s'ils plantaient | Corrigé : le script vérifie qu'ils tournent et sort en erreur sinon |
+| M2 | Moyenne, non vérifié par le relecteur | Les connexions Redis persistantes de la file (base 0) et du cache (base 1) pourraient partager la même prise | Non reproduit dans la pile : chaque connexion garde sa base, et Horizon traite une tâche. Identifiant de prise distinct par connexion ajouté, par précaution |
+| M3 | Moyenne | Une sauvegarde manuelle interrompue par la file ne laissait aucune ligne au journal, et son fichier `.part` restait pour toujours | Corrigé : ligne au journal quand la file interrompt la tâche ou quand `pg_dump` dépasse 30 minutes ; les `.part` de plus d'un jour sont purgés. Trois tests |
+| F1 | Faible | Le pilote SMS d'essai écrit le numéro complet dans les journaux de la recette | Corrigé : numéro masqué. Le code reste lisible, c'est le but de ce pilote |
+| F2 | Faible | Deux comptes confirmant le même numéro au même instant : le second recevait une erreur 500 | Corrigé : verrou par numéro. Pas de test : il faudrait deux connexions simultanées |
+| F3 | Faible | Deux retours arrière de suite reviennent à la version quittée | Voulu et documenté ; rien changé |
+| F4 | Faible | Le compte de questions gardé par le moteur du duel se périmerait si le moteur devenait un service partagé | Commentaire d'interdiction ajouté ; pas de défaut aujourd'hui |
+
+Le relecteur a aussi confirmé, ligne à ligne contre la version d'avant, que la refonte de `settle` (groupe H) clôt un duel exactement dans les mêmes cas.
+
+Défaut du groupe I traité : l'erreur 504 pendant une bascule. Cause : quand l'ancien conteneur est retiré, Traefik continue de lui écrire le temps d'apprendre son départ ; une tentative sur deux le vise, et avec trois tentatives une requête sur huit de cette fenêtre échouait. Corrigé dans Traefik : six tentatives, abandon en une demi-seconde, départ appris en une demi-seconde au lieu de deux. Essayé : six bascules, 1 421 requêtes, aucune erreur ; dix ont dépassé 0,9 s, la plus lente 3 s. Traefik journalise maintenant les réponses en erreur.
+
+Non traité : les quelques requêtes à plus de 20 s vues dans chaque test de charge. Je les avais mises sur le compte du démarrage à froid ; elles apparaissent aussi sur un serveur chaud, donc la cause n'est pas établie. À regarder sur le VPS.
+
+Contrôles : `php artisan test`, 832 tests passent ; Pint passe ; 27 parcours Playwright passent (groupe I).
+
+Le relecteur n'a rien lancé sous Docker et n'a lu qu'en survol les tests, le scénario de charge et `infra/README.md`. Il n'a pas confronté `openapi.yaml` aux contrôleurs.
+
+## Compte rendu du lot 4 (28 novembre 2026)
+
+Le lot 4 est écrit en entier, trois semaines avant son échéance du 21 décembre. Il n'est pas « terminé » au sens de la définition ci-dessous : quatre de ses sept critères demandent une recette, et il n'y a ni VPS, ni domaine, ni dépôt distant.
+
+| Critère de la définition de terminé | État |
+| --- | --- |
+| `php artisan test`, Pint, `npm run build` et `npm run test:e2e` passent | Rempli : 832 tests, 27 parcours |
+| Un duel complet joué en recette depuis un téléphone, un numéro vérifié par un vrai SMS | Non rempli : duels joués par l'API sur le poste ; ni téléphone, ni fournisseur de SMS |
+| Un déploiement et un retour arrière faits en recette | Non rempli : faits sur le poste, plusieurs fois |
+| Une restauration complète faite, son temps noté | Rempli sur le poste (4,8 s pour 71 Mo) ; à refaire sur le VPS |
+| Le rapport du test de charge écrit, avec la décision sur le temps réel | Rempli ; l'objectif de 500 duels simultanés n'est pas atteint sur le poste |
+| La liste de contrôle du lancement remplie | Rempli : `docs/lancement.md` |
+| Le compte rendu | Cette section |
+
+Ce qui est testé : la vérification du téléphone et ses plafonds, les cinq attaques de la chasse à la triche, les proxys de confiance, la limite de débit, l'activation de la saison, la mesure de l'audience, la sauvegarde et sa purge, la page « État du système » et son bouton, le nombre de requêtes SQL des deux appels du duel ; l'écran du téléphone dans la PWA.
+
+Ce qui est essayé à la main, sur le poste seulement : la construction des images, la pile de recette derrière Traefik, la bascule sans coupure, le retour arrière automatique (application cassée, PWA cassée) et manuel, la sauvegarde réelle et sa restauration, la charge jusqu'à 1 000 joueurs virtuels, la répétition du lancement.
+
+Ce qui n'est testé nulle part : tout ce qui demande un serveur, un téléphone, un fournisseur de SMS, un stockage extérieur ou GitHub. Les sections de chaque groupe en donnent le détail.
+
+Décisions prises seul pendant le lot, à confirmer ou à défaire :
+
+- FrankenPHP en mode « worker » (Laravel Octane), un domaine par environnement réparti par chemin, Horizon sans adresse publique.
+- Bascule conteneur par conteneur dans une seule pile, plutôt que deux piles « bleue » et « verte ».
+- Copie des sauvegardes vers un stockage compatible S3 ; pas de restauration depuis l'administration.
+- Le temps réel n'est pas branché pour le lancement.
+- La date d'usage d'un jeton n'est plus écrite qu'au plus toutes les cinq minutes.
+
+Questions ouvertes, qui sont à Gislain :
+
+- Les sept points bloquants de `docs/lancement.md`, dont le contenu (12 questions sur 500, pas de valideur).
+- Que faire si le VPS ne tient pas la charge : plafond de duels par heure, ou serveur plus fort.
+- Les trois décisions de produit de la revue de sécurité : classements réservés aux numéros vérifiés, expiration des jetons, seuil des comptes complices.
+- Deux écrans à ajouter au plan une fois les textes rédigés : règlement, données personnelles.
+
+Reste à faire côté dépôt avant toute mise en service : fusionner les dix branches du lot 4 dans `main`.
+
 ## Définition de terminé
 
 - `php artisan test`, Pint, `npm run build` et `npm run test:e2e` passent.

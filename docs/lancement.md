@@ -27,16 +27,16 @@ Le point 3 est le plus en retard : il demande des semaines de rédaction et de v
 | Tests du backend | Fait | — | Vérifié : 829 tests Pest passent, Pint passe |
 | Tests de la PWA | Fait | — | Vérifié : 27 parcours Playwright passent, la PWA se construit |
 | Copie du code hors du poste | À faire | Oui | Vérifié : aucun dépôt distant. Une panne du disque emporte tout le projet |
-| Lot 4 dans `main` | À faire | Oui | Vérifié : 9 branches du lot 4 non fusionnées. Le flux de déploiement ne part que de `main` |
+| Lot 4 dans `main` | À faire | Oui | Vérifié : 10 branches du lot 4 non fusionnées. Le flux de déploiement ne part que de `main` |
 | VPS, nom de domaine, DNS, certificat | À faire | Oui | Rien n'existe. Le certificat Let's Encrypt n'a jamais été obtenu |
 | Environnement de recette | Écrit, pas en service | Oui | Procédure dans `infra/README.md`, suivie sur le poste seulement |
 | Environnement de production | À faire | Oui | Seule la recette est décrite. Il manque son fichier d'environnement, son environnement GitHub avec approbation manuelle, et le choix : même VPS que la recette ou un second |
 | Intégration continue et flux de déploiement | Écrits, jamais exécutés | Oui | Faute de dépôt GitHub. Seule la syntaxe des quatre flux est contrôlée |
-| Déploiement sans coupure | Fait sur le poste | Non | Répété ce jour : bascule en 49 s. Une requête sur 287 a reçu une erreur 504 pendant les deux bascules : à traiter au groupe K |
+| Déploiement sans coupure | Fait sur le poste | Non | Répété ce jour : bascule en 49 s. Une requête sur 287 avait reçu une erreur 504 ; corrigé au groupe K, puis six bascules et 1 421 requêtes sans erreur |
 | Retour arrière, automatique et manuel | Fait sur le poste | Non | Automatique : essayé au groupe F avec une version cassée. Manuel : répété ce jour en 58 s, duels joués ensuite sans erreur |
 | Règle des migrations | Fait | — | Écrite dans `infra/README.md` |
 | Charge : 500 duels simultanés | Non démontré | À décider | Sur le poste : 100 duels tiennent sous 500 ms, 150 non. À mesurer sur le VPS. À défaut, un plafond de duels par heure se règle depuis l'administration |
-| Démarrage à froid après une bascule | À faire | Non | Les premières requêtes d'un conteneur neuf sont lentes. À traiter au groupe K |
+| Requêtes isolées très lentes sous charge | Non traité | Non | Dans chaque test de charge, quelques requêtes dépassent 20 s. La cause n'est pas établie (je soupçonne des connexions refusées puis retentées, pas le démarrage à froid) : à regarder sur le VPS, avec le journal de Traefik |
 | Sauvegarde quotidienne | Fait | — | Vérifié : planifiée à 3 h, heure de Cotonou ; 30 jours de conservation ; répétée ce jour |
 | Copie des sauvegardes hors du serveur | À faire | Oui | Le code est prêt (stockage compatible S3). Aucun stockage n'est choisi ; testé sur un disque simulé seulement |
 | Restauration | Faite sur le poste | Non | 71 Mo restaurés en 4,8 s au groupe G. À refaire sur le VPS |

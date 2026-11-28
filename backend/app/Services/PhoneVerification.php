@@ -96,6 +96,10 @@ class PhoneVerification
 
             DB::table('phone_verifications')->where('id', $pending->id)->update(['verified_at' => now(), 'updated_at' => now()]);
 
+            // Deux comptes qui confirment le même numéro au même instant passent l'un après l'autre : sans ce
+            // verrou, aucun ne voit l'autre comme propriétaire et le second bute sur l'index unique (erreur 500).
+            DB::select('select pg_advisory_xact_lock(hashtext(?))', ["phone:{$pending->phone}"]);
+
             $owner = Player::where('phone', $pending->phone)->whereNotNull('phone_verified_at')->whereKeyNot($player->id)->lockForUpdate()->first();
 
             if ($owner === null) {

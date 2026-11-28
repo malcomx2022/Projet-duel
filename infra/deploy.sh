@@ -48,9 +48,13 @@ wait_healthy() {
     return 1
 }
 
-# Remplace les conteneurs d'un service par un conteneur de la nouvelle image, sans coupure.
-rollout() {
-    local service=$1 old new id
+NEW_IDS=()
+OLD_IDS=()
+
+# Démarre la nouvelle version d'un service à côté de l'ancienne et attend son contrôle de santé.
+# En cas d'échec, retire toutes les nouvelles versions déjà démarrées : aucune ancienne n'a encore été touchée.
+start_new() {
+    local service=$1 old new
     old=$(dc ps -q "$service")
     if [ -z "$old" ]; then
         dc up -d --no-deps --wait "$service"
@@ -59,19 +63,18 @@ rollout() {
 
     dc up -d --no-deps --no-recreate --scale "$service=$(($(echo "$old" | wc -l) + 1))" "$service"
     new=$(dc ps -q "$service" | grep -vxF "$old")
+    # shellcheck disable=SC2206 # un identifiant par mot, voulu
+    NEW_IDS+=($new)
+    # shellcheck disable=SC2206
+    OLD_IDS+=($old)
 
     if ! wait_healthy "$new"; then
         echo "ÉCHEC : la nouvelle version de « $service » ne passe pas son contrôle de santé." >&2
         docker logs --tail 30 "$new" >&2 || true
-        docker rm -f "$new" >/dev/null
-        echo "Retour arrière fait : l'ancienne version sert toujours." >&2
+        docker rm -f "${NEW_IDS[@]}" >/dev/null
+        echo "Retour arrière fait : l'ancienne version sert toujours, pour l'API comme pour la PWA." >&2
         exit 1
     fi
-
-    for id in $old; do
-        docker stop "$id" >/dev/null
-        docker rm "$id" >/dev/null
-    done
 }
 
 echo "Déploiement de $APP_IMAGE et $PWA_IMAGE"
@@ -81,16 +84,32 @@ dc up -d --wait traefik postgres redis
 # L'ancienne version tourne encore pendant et après la migration : voir « Migrations » dans infra/README.md.
 dc run --rm --no-deps migrate
 
-rollout app
-rollout pwa
-# Sans joueur au bout : un court arrêt ne se voit pas. Les tâches en file attendent dans Redis.
-dc up -d --no-deps reverb horizon scheduler
+# L'API et la PWA basculent ensemble : les deux nouvelles versions doivent être saines avant qu'une
+# ancienne soit retirée. Sinon un échec de la seconde laisserait une version de l'une avec l'autre de l'autre.
+start_new app
+start_new pwa
+for id in ${OLD_IDS[@]+"${OLD_IDS[@]}"}; do
+    docker stop "$id" >/dev/null
+    docker rm "$id" >/dev/null
+done
 
+# Les joueurs sont sur la nouvelle version : c'est elle que l'état décrit, quoi qu'il arrive ensuite.
 # La version remplacée devient la « précédente », sauf si on redéploie la même.
 NEW_STATE="APP_IMAGE=$APP_IMAGE"$'\n'"PWA_IMAGE=$PWA_IMAGE"
 if [ -f "$CURRENT" ] && [ "$(cat "$CURRENT")" != "$NEW_STATE" ]; then
     cp "$CURRENT" "$PREVIOUS"
 fi
 echo "$NEW_STATE" >"$CURRENT"
+
+# Sans joueur au bout : un court arrêt ne se voit pas. Les tâches en file attendent dans Redis.
+dc up -d --no-deps reverb horizon scheduler
+sleep 5
+for service in reverb horizon scheduler; do
+    if [ -z "$(dc ps -q --status running "$service")" ]; then
+        echo "ÉCHEC : « $service » ne tourne pas après son redémarrage. Le jeu est sur la nouvelle version ;" >&2
+        echo "voir « dc logs $service », puis corriger ou lancer le retour arrière." >&2
+        exit 1
+    fi
+done
 
 echo "Déployé : $APP_IMAGE"

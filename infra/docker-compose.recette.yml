@@ -31,8 +31,13 @@ services:
       - --entrypoints.web.http.redirections.entrypoint.to=websecure
       - --entrypoints.web.http.redirections.entrypoint.scheme=https
       - --entrypoints.websecure.address=:443
-      # Un conteneur retiré par une bascule ne répond plus : abandonner vite, pour réessayer sur l'autre.
-      - --serverstransport.forwardingtimeouts.dialtimeout=1s
+      # Journal des seules réponses en erreur : de quoi comprendre une panne après coup (dc logs traefik).
+      - --accesslog=true
+      - --accesslog.filters.statuscodes=400-599
+      # Un conteneur retiré par une bascule ne répond plus : abandonner vite, pour réessayer sur l'autre,
+      # et apprendre vite de Docker qu'il est parti (2 s par défaut).
+      - --serverstransport.forwardingtimeouts.dialtimeout=500ms
+      - --providers.providersthrottleduration=500ms
       - --certificatesresolvers.le.acme.email=${ACME_EMAIL}
       - --certificatesresolvers.le.acme.storage=/letsencrypt/acme.json
       - --certificatesresolvers.le.acme.httpchallenge.entrypoint=web
@@ -75,7 +80,9 @@ services:
       - traefik.http.routers.app.middlewares=securite,reessai
       - traefik.http.services.app.loadbalancer.server.port=8000
       # Pendant une bascule, une requête tombée sur le conteneur qui s'arrête repart vers l'autre.
-      - traefik.http.middlewares.reessai.retry.attempts=3
+      # Six tentatives : tant que Traefik croit l'ancien conteneur présent, une tentative sur deux le vise.
+      # À trois, une requête sur huit de cette fenêtre finissait en erreur 504 (répétition du lancement).
+      - traefik.http.middlewares.reessai.retry.attempts=6
       - traefik.http.middlewares.reessai.retry.initialinterval=100ms
       # En-têtes de sécurité, pour l'application comme pour la PWA.
       - traefik.http.middlewares.securite.headers.stsSeconds=31536000

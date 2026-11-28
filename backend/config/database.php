@@ -161,6 +161,8 @@ return [
             'password' => env('REDIS_PASSWORD'),
             'port' => env('REDIS_PORT', '6379'),
             'database' => env('REDIS_DB', '0'),
+            // Une prise persistante par connexion : la file (base 0) et le cache (base 1) ne la partagent pas.
+            'persistent_id' => 'default',
         ],
 
         'cache' => [
@@ -170,6 +172,7 @@ return [
             'password' => env('REDIS_PASSWORD'),
             'port' => env('REDIS_PORT', '6379'),
             'database' => env('REDIS_CACHE_DB', '1'),
+            'persistent_id' => 'cache',
         ],
 
     ],

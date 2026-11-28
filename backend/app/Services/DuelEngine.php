@@ -31,7 +31,11 @@ use Throwable;
  */
 class DuelEngine
 {
-    /** @var array<string, int> Nombre de questions par duel, le temps de cette instance (voir total) */
+    /**
+     * @var array<string, int> Nombre de questions par duel, le temps de cette instance (voir total).
+     *                         Ne jamais déclarer le moteur en service partagé (singleton) : ce compte se périmerait
+     *                         d'une requête à l'autre, et la question décisive ajoutée ailleurs ne serait pas vue.
+     */
     private array $totals = [];
 
     public function __construct(

@@ -158,10 +158,10 @@ L'étiquette est l'identifiant complet du commit : le flux `images` publie chaqu
 
 1. Télécharge les deux images.
 2. Migre la base avec la nouvelle version. Si la migration échoue, tout s'arrête ici : rien n'a changé pour les joueurs.
-3. Démarre un conteneur de la nouvelle version à côté de l'ancien. Traefik ne lui envoie personne tant que son contrôle de santé (`/api/v1/health` : base, cache, file d'attente) n'est pas passé.
-4. Contrôle passé : l'ancien conteneur est retiré. Contrôle en échec après trois minutes au plus : le nouveau est retiré, le script affiche ses derniers journaux et sort en erreur. L'ancienne version n'a jamais cessé de servir : c'est le retour arrière automatique.
-5. Même bascule pour la PWA, puis redémarrage de Reverb, de Horizon et des tâches planifiées (aucun joueur n'y est branché ; les tâches en file attendent dans Redis).
-6. Note la version en service dans `/srv/duel-benin/images.env`, et celle qu'elle remplace dans `images.precedent.env`.
+3. Démarre un conteneur de la nouvelle version de l'API à côté de l'ancien, puis un de la PWA. Traefik n'envoie personne à un conteneur tant que son contrôle de santé (`/api/v1/health` pour l'API : base, cache, file d'attente) n'est pas passé.
+4. Les deux contrôles passés : les deux anciens conteneurs sont retirés. Un contrôle en échec après trois minutes au plus : les nouveaux conteneurs sont retirés, le script affiche les derniers journaux et sort en erreur. L'ancienne version n'a jamais cessé de servir, pour l'API comme pour la PWA : c'est le retour arrière automatique.
+5. Note la version en service dans `/srv/duel-benin/images.env`, et celle qu'elle remplace dans `images.precedent.env`.
+6. Redémarre Reverb, Horizon et les tâches planifiées (aucun joueur n'y est branché ; les tâches en file attendent dans Redis), puis vérifie qu'ils tournent. Sinon le script sort en erreur : le jeu est déjà sur la nouvelle version, c'est à vous de lire `dc logs` et de corriger ou de lancer le retour arrière.
 
 ### Retour arrière manuel
 
@@ -199,7 +199,8 @@ Sur le VPS, le compte de déploiement est membre du groupe `docker`, propriétai
 
 ### Limites connues
 
-- Pendant la seconde où l'ancien conteneur s'arrête, une requête peut attendre une seconde de plus : Traefik la renvoie vers le nouveau.
+- Pendant la demi-seconde où Traefik apprend que l'ancien conteneur est parti, une requête peut attendre jusqu'à trois secondes : Traefik la renvoie vers le nouveau, six fois s'il le faut. Essayé sur six bascules et 1 421 requêtes : aucune erreur, dix requêtes de plus de 0,9 s.
+- `dc logs traefik` ne montre que les réponses en erreur (codes 400 à 599) : c'est là qu'on lit ce qui s'est passé pendant une bascule ou une panne.
 - Pendant la bascule de la PWA, les deux versions servent ensemble quelques secondes ; un joueur peut recevoir la page de l'une et un fichier de l'autre. Recharger la page suffit.
 - Modifier la configuration de Traefik lui-même le redémarre : coupure de quelques secondes, à faire hors des heures de jeu.
 - Le retour arrière remet les images, pas le fichier `docker-compose.recette.yml` : après un changement du compose, vérifier qu'il convient à l'ancienne version.

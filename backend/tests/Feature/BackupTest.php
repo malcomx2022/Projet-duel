@@ -8,7 +8,10 @@ use App\Models\AuditLog;
 use App\Services\SystemHealth;
 use Illuminate\Console\Scheduling\Schedule;
 use Illuminate\Contracts\Filesystem\Filesystem;
+use Illuminate\Process\Exceptions\ProcessTimedOutException;
 use Illuminate\Process\PendingProcess;
+use Illuminate\Process\ProcessResult;
+use Illuminate\Queue\TimeoutExceededException;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Process;
 use Illuminate\Support\Facades\Queue;
@@ -233,5 +236,37 @@ it('fait la sauvegarde quand la tâche s\'exécute, et la met en échec si la co
     expect(Storage::disk('backups')->files())->toHaveCount(1);
 
     bkFakeDump(ok: false);
-    expect(fn () => (new RunBackup)->handle())->toThrow(RuntimeException::class);
+    expect(fn () => (new RunBackup)->handle())->toThrow(DomainException::class);
+});
+
+// --- Relecture du lot 4 (groupe K) ---
+
+it('écrit au journal quand la file interrompt la sauvegarde manuelle, sans doublon si la commande a déjà noté son échec', function () {
+    (new RunBackup)->failed(new TimeoutExceededException('délai dépassé'));
+    (new RunBackup)->failed(new DomainException('échec déjà noté par la commande'));
+
+    expect(AuditLog::where('action', 'backup.failed')->sole()->after['error'])->toContain('interrompue', 'délai dépassé');
+});
+
+it("supprime une sauvegarde interrompue depuis plus d'un jour, pas celle qui est peut-être en cours", function () {
+    bkExisting('duel-benin-20270101-030000.dump.part', 30);
+    bkExisting('duel-benin-20270102-030000.dump.part', 2);
+    bkFakeDump();
+
+    $this->artisan('backup:run')->assertSuccessful();
+
+    Storage::disk('backups')->assertMissing('duel-benin-20270101-030000.dump.part');
+    Storage::disk('backups')->assertExists('duel-benin-20270102-030000.dump.part');
+});
+
+it("note l'échec quand pg_dump dépasse son délai", function () {
+    Process::fake(fn () => throw new ProcessTimedOutException(
+        new Symfony\Component\Process\Exception\ProcessTimedOutException(new Symfony\Component\Process\Process(['pg_dump']), 1),
+        new ProcessResult(new Symfony\Component\Process\Process(['pg_dump'])),
+    ));
+
+    $this->artisan('backup:run')->assertFailed();
+
+    expect(Storage::disk('backups')->files())->toBeEmpty()
+        ->and(AuditLog::where('action', 'backup.failed')->sole()->after['error'])->toContain('30 minutes');
 });

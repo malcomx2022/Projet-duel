@@ -5,6 +5,7 @@ namespace App\Console\Commands;
 use App\Services\Audit;
 use Illuminate\Console\Command;
 use Illuminate\Contracts\Filesystem\Filesystem;
+use Illuminate\Process\Exceptions\ProcessTimedOutException;
 use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Facades\Process;
 use Illuminate\Support\Facades\Storage;
@@ -31,11 +32,17 @@ class BackupDatabase extends Command
 
         // Le mot de passe passe par l'environnement, jamais par la ligne de commande. Le fichier ne prend
         // son nom définitif qu'une fois complet : une sauvegarde interrompue ne passe pas pour bonne.
-        $dump = Process::timeout(1800)->env(['PGPASSWORD' => (string) $db['password']])->run([
-            'pg_dump', '--format=custom', '--no-owner',
-            '--host='.$db['host'], '--port='.$db['port'], '--username='.$db['username'],
-            '--file='.$path.'.part', $db['database'],
-        ]);
+        try {
+            $dump = Process::timeout(1800)->env(['PGPASSWORD' => (string) $db['password']])->run([
+                'pg_dump', '--format=custom', '--no-owner',
+                '--host='.$db['host'], '--port='.$db['port'], '--username='.$db['username'],
+                '--file='.$path.'.part', $db['database'],
+            ]);
+        } catch (ProcessTimedOutException) {
+            @unlink($path.'.part');
+
+            return $this->giveUp('pg_dump : interrompu après 30 minutes.');
+        }
 
         if ($dump->failed() || ! is_file($path.'.part')) {
             @unlink($path.'.part');
@@ -71,8 +78,13 @@ class BackupDatabase extends Command
     {
         $limit = now()->subDays(config('backup.keep_days'))->getTimestamp();
 
+        // Une sauvegarde interrompue (processus tué) laisse un fichier « .part » : il part au bout d'un jour.
+        $abandoned = now()->subDay()->getTimestamp();
+
         foreach ($disk->files() as $file) {
-            if (str_ends_with($file, '.dump') && $disk->lastModified($file) < $limit) {
+            $modified = $disk->lastModified($file);
+
+            if ((str_ends_with($file, '.dump') && $modified < $limit) || (str_ends_with($file, '.dump.part') && $modified < $abandoned)) {
                 $disk->delete($file);
             }
         }

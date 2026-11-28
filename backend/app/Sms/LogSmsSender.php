@@ -3,6 +3,7 @@
 namespace App\Sms;
 
 use Illuminate\Support\Facades\Log;
+use Illuminate\Support\Str;
 use LogicException;
 
 /**
@@ -17,6 +18,7 @@ class LogSmsSender implements SmsSender
             throw new LogicException('Le pilote SMS « log » est interdit en production : réglez SMS_DRIVER sur le fournisseur.');
         }
 
-        Log::info('SMS (non envoyé, pilote « log »)', ['phone' => $phone, 'message' => $message]);
+        // Le numéro est masqué : la recette peut recevoir de vrais numéros, et un journal se garde longtemps.
+        Log::info('SMS (non envoyé, pilote « log »)', ['phone' => Str::mask($phone, '•', 4, -2), 'message' => $message]);
     }
 }
