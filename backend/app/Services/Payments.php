@@ -8,6 +8,7 @@ use App\Models\Player;
 use App\Payments\Catalog;
 use App\Payments\GatewayUnavailable;
 use App\Payments\PaymentGateway;
+use App\Payments\TransactionNotFound;
 use DomainException;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Log;
@@ -34,7 +35,7 @@ class Payments
         $item = Catalog::find($product); // présent : la requête l'a validé
 
         return DB::transaction(function () use ($player, $product, $idempotencyKey, $item) {
-            // ponytail: le verrou est tenu pendant l'appel à l'agrégateur (15 s au plus). Il ne fait attendre
+            // ponytail: le verrou est tenu pendant les deux appels à l'agrégateur (30 s au plus). Il ne fait attendre
             // que le double clic du même joueur ; passer à une file si un jour il gêne.
             DB::select('select pg_advisory_xact_lock(hashtext(?))', ["payment:{$player->id}:{$idempotencyKey}"]);
 
@@ -134,12 +135,18 @@ class Payments
      */
     public function expire(Payment $payment): Payment
     {
-        $payment = $this->sync($payment);
+        $reason = 'expired';
+        try {
+            $payment = $this->sync($payment);
+        } catch (TransactionNotFound) {
+            // Définitif : sans cela le paiement resterait en attente pour toujours.
+            $reason = 'not_found';
+        }
 
-        return DB::transaction(function () use ($payment) {
+        return DB::transaction(function () use ($payment, $reason) {
             $payment = Payment::lockForUpdate()->findOrFail($payment->id);
             if ($payment->status === Payment::PENDING) {
-                $payment->forceFill(['status' => Payment::FAILED, 'failure_reason' => 'expired'])->save();
+                $payment->forceFill(['status' => Payment::FAILED, 'failure_reason' => $reason])->save();
             }
 
             return $payment;

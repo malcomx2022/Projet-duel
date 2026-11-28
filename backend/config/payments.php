@@ -3,7 +3,8 @@
 return [
 
     // Agrégateur de paiement. « fake » simule l'agrégateur en mémoire : tests et développement seulement,
-    // il est refusé en production. « fedapay » passe par la bibliothèque officielle.
+    // il est refusé en production, et ses transactions ne vivent que dans un processus : il ne sert pas à essayer
+    // le jeu à la main. « fedapay » passe par la bibliothèque officielle.
     'driver' => env('PAYMENT_DRIVER', 'fake'),
 
     // Clés de FedaPay : dans l'environnement du serveur, jamais dans le dépôt. Bac à sable seulement pour l'instant.

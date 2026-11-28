@@ -69,7 +69,7 @@ class FakeGateway implements PaymentGateway
     {
         $this->failIfDown();
 
-        return self::$transactions[$reference] ?? throw new GatewayUnavailable("Transaction inconnue : {$reference}");
+        return self::$transactions[$reference] ?? throw new TransactionNotFound("Transaction inconnue : {$reference}");
     }
 
     public function webhookReference(string $payload, ?string $signature): string

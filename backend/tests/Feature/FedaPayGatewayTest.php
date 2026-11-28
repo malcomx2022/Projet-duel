@@ -5,6 +5,7 @@ use App\Payments\FedaPayGateway;
 use App\Payments\GatewayUnavailable;
 use App\Payments\InvalidWebhookSignature;
 use App\Payments\PaymentGateway;
+use App\Payments\TransactionNotFound;
 use FedaPay\HttpClient\ClientInterface;
 use FedaPay\Requestor;
 
@@ -117,10 +118,12 @@ it('refuse un webhook mal signé', function (string $case) {
         'corps modifié' => fedapaySignature($payload.' '),
         'trop ancien' => fedapaySignature($payload, at: time() - 3600),
         'illisible' => 'pas une signature',
+        'sans valeur' => 't',
+        'signature sans valeur' => 't=1,s',
     };
 
     expect(fn () => fedapay()->webhookReference($payload, $signature))->toThrow(InvalidWebhookSignature::class);
-})->with(['sans signature', 'autre secret', 'corps modifié', 'trop ancien', 'illisible']);
+})->with(['sans signature', 'autre secret', 'corps modifié', 'trop ancien', 'illisible', 'sans valeur', 'signature sans valeur']);
 
 it('refuse tout webhook quand le secret n\'est pas configuré', function () {
     $payload = json_encode(['name' => 'transaction.approved', 'entity' => ['id' => 4821]]);
@@ -137,4 +140,10 @@ it('se branche par PAYMENT_DRIVER=fedapay', function () {
     config(['payments.driver' => 'fedapay', 'payments.fedapay.secret_key' => 'sk_sandbox_test']);
 
     expect(app(PaymentGateway::class))->toBeInstanceOf(FedaPayGateway::class)->name()->toBe('fedapay');
+});
+
+it('distingue une transaction introuvable d\'une panne', function () {
+    fedapayHttp([404, ['message' => 'Transaction introuvable']]);
+
+    expect(fn () => fedapay()->fetch('4821'))->toThrow(TransactionNotFound::class);
 });

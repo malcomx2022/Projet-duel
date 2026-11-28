@@ -128,3 +128,49 @@ Parcours, cadeaux et part du créateur (lot 6) ; webhooks sortants `payment.succ
 - Groupe E : la ligne « Agrégateur de paiement » n'appelle pas FedaPay à l'affichage. Elle dit si l'agrégateur est simulé, si les clés manquent, le mode, et la date du dernier webhook bien signé (gardée en cache : elle repart de zéro si Redis est vidé).
 - Groupe E : les paiements comptés dans les revenus de la saison sont ceux réglés entre le premier et le dernier jour de la saison, à l'heure de Cotonou ; un paiement n'est pas rattaché à une saison en base.
 - Groupe E : le compteur « paiement(s) en attente » de la rubrique « À traiter » de la démo n'est pas fait : il n'était pas dans le plan, et un paiement en attente se dénoue seul. À décider.
+- Groupe F : `refunded_by` n'est rempli que par le geste « Rembourser ». Un remboursement constaté d'abord par un webhook ou par « Vérifier » passe à « Remboursé » sans nom : le journal dit alors « système » ou le membre qui a vérifié (constat 3 de la relecture, assumé).
+
+## Compte rendu du lot 5
+
+Écrit le 28 novembre 2026. Le lot est fait, sur les branches `lot-5/*`, non fusionné dans `main` (constat 11).
+
+### Ce qui est livré
+
+| Groupe | Contenu | Commit |
+| --- | --- | --- |
+| A | Plan, table `payments`, modèle, catalogue, agrégateur simulé | `54f9486` |
+| B | Passerelle FedaPay, `POST /payments`, `GET /payments/{payment}` | `542e103` |
+| C | `POST /webhooks/payments/{provider}`, tâche `payments:expire` | `3968057` |
+| D | Module « Paiements » de l'administration | `ca1e7ac` |
+| E | Ligne « Agrégateur de paiement », paiements dans les revenus | `f3fedcd` |
+| F | Relecture indépendante, corrections, ce compte rendu | commit de clôture |
+
+### Relecture indépendante
+
+Faite par un relecteur distinct, sur tout le lot. Aucun défaut critique ni élevé. Les chemins d'argent tiennent à la lecture : pas de double livraison, pas de livraison sans paiement, un statut ne redescend pas, l'idempotence est tenue par un verrou et par une contrainte unique, le corps d'un webhook n'est jamais cru.
+
+| N° | Gravité | Constat | Suite |
+| --- | --- | --- | --- |
+| 1 | Moyenne | Un en-tête de signature malformé (« t », « t=1,s ») faisait répondre 500 au lieu de 400 : la bibliothèque FedaPay lève alors une erreur PHP, pas son exception | Corrigé, deux cas de test ajoutés |
+| 2 | Moyenne | Une transaction que FedaPay ne connaît plus passait pour une panne : 502 sans fin sur le webhook (jusqu'à sa désactivation), paiement « En attente » pour toujours | Corrigé : réponse 200 au webhook, et la tâche d'expiration classe le paiement « Échoué » (motif `not_found`) |
+| 3 | Faible | `refunded_by` peut rester vide, ou désigner l'administrateur qui clique juste après un webhook | Assumé, noté dans les écarts |
+| 4 | Faible | Le commentaire annonçait 15 s de verrou, il y a deux appels de 15 s | Commentaire corrigé |
+| 5 | Faible | L'agrégateur simulé, pilote par défaut, ne vit que dans un processus | Documenté ; `infra/recette.env.example` pose `PAYMENT_DRIVER=fedapay` |
+
+### Ce qui n'a pas été vérifié
+
+- **Aucun échange réel avec FedaPay**, ni appel ni webhook : il n'y a ni clés du bac à sable ni adresse publique. Restent à confirmer au premier essai : la forme du corps des webhooks (`name`, `entity.id`), le champ `mode` employé comme moyen de paiement, et le code HTTP d'une transaction supprimée (supposé 404).
+- **La concurrence réelle** : le verrou de ligne et le verrou consultatif sont jugés justes à la lecture et par des tests qui rejouent à la suite, pas par deux connexions simultanées.
+- **Le remboursement de bout en bout** : il passe par le tableau de bord de FedaPay.
+- **L'image Docker** n'a pas été reconstruite avec la bibliothèque FedaPay ; **Octane** à plusieurs processus n'a pas été essayé avec les paiements.
+- **L'écran de l'administration** n'a pas été regardé dans un navigateur : il est vérifié par les tests.
+
+### Ce qui reste à décider ou à faire
+
+- Fusionner le lot dans `main` : après le lancement du 28 décembre, sauf demande contraire.
+- Ouvrir le compte FedaPay et poser les deux clés du bac à sable ; refaire alors un paiement et un webhook réels.
+- Le compteur de la rubrique « À traiter » : paiements en attente (démo), remboursements proposés, ou aucun.
+- Que vend-on ? Le catalogue ne contient qu'un article d'essai, fermé en production (constat 1).
+- L'euro pour la diaspora : FedaPay ne mentionne que le XOF (constat 5), à rediscuter avant le lot 6.
+- Le passage en production : la passerelle refuse aujourd'hui tout autre environnement que le bac à sable.
+- Sept avis de sécurité sur trois paquets Symfony (`composer audit`), antérieurs au lot : mise à jour à prévoir avant le lancement.

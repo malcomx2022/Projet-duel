@@ -6,6 +6,7 @@ use App\Http\Controllers\Controller;
 use App\Models\Payment;
 use App\Payments\InvalidWebhookSignature;
 use App\Payments\PaymentGateway;
+use App\Payments\TransactionNotFound;
 use App\Services\Payments;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
@@ -34,7 +35,12 @@ class PaymentWebhookController extends Controller
         // réessaie puis désactive le webhook. Une panne de l'agrégateur pendant la relecture répond 502 : il réessaiera.
         $payment = $reference === '' ? null : Payment::where('provider', $provider)->where('provider_reference', $reference)->first();
         if ($payment) {
-            $payments->sync($payment);
+            try {
+                $payments->sync($payment);
+            } catch (TransactionNotFound) {
+                // L'agrégateur ne connaît plus la transaction (supprimée) : un 502 serait renvoyé sans fin,
+                // jusqu'à faire désactiver le webhook. La tâche d'expiration classera le paiement.
+            }
         }
 
         return response()->json(['data' => ['received' => true]]);

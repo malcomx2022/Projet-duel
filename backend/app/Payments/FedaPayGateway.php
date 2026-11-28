@@ -4,13 +4,12 @@ namespace App\Payments;
 
 use App\Models\Payment;
 use FedaPay\Error\Base as FedaPayError;
-use FedaPay\Error\SignatureVerification;
 use FedaPay\FedaPay;
 use FedaPay\HttpClient\CurlClient;
 use FedaPay\Transaction;
 use FedaPay\Webhook;
 use LogicException;
-use UnexpectedValueException;
+use Throwable;
 
 /**
  * FedaPay, par sa bibliothèque officielle (fedapay/fedapay-php). Bac à sable seulement dans le lot 5 :
@@ -89,6 +88,10 @@ class FedaPayGateway implements PaymentGateway
         try {
             $transaction = Transaction::retrieve($reference);
         } catch (FedaPayError $e) {
+            if ($e->getHttpStatus() === 404) {
+                throw new TransactionNotFound($e->getMessage(), 0, $e);
+            }
+
             throw new GatewayUnavailable($e->getMessage(), 0, $e);
         }
 
@@ -109,7 +112,8 @@ class FedaPayGateway implements PaymentGateway
 
         try {
             Webhook::constructEvent($payload, $signature, $this->webhookSecret);
-        } catch (SignatureVerification|UnexpectedValueException $e) {
+        } catch (Throwable $e) {
+            // Throwable : sur un en-tête malformé (« t », « t=1,s ») la bibliothèque lève une erreur PHP, pas son exception.
             throw new InvalidWebhookSignature($e->getMessage(), 0, $e);
         }
 

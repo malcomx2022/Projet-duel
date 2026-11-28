@@ -20,6 +20,7 @@ interface PaymentGateway
     /**
      * Relit une transaction chez l'agrégateur : c'est cette lecture qui fait foi, jamais le corps d'un webhook.
      *
+     * @throws TransactionNotFound L'agrégateur ne connaît pas cette transaction : définitif
      * @throws GatewayUnavailable
      */
     public function fetch(string $reference): GatewayTransaction;

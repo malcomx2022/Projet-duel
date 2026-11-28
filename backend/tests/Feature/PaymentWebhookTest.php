@@ -171,3 +171,22 @@ it('planifie la tâche d\'expiration', function () {
 
     expect($commands)->toContain('payments:expire');
 });
+
+it('répond 200 quand l\'agrégateur ne connaît plus la transaction, pour ne pas faire désactiver le webhook', function () {
+    $payment = openPayment();
+    unset(FakeGateway::$transactions[$payment->provider_reference]); // supprimée chez l'agrégateur
+
+    hook($payment->provider_reference)->assertOk();
+
+    expect($payment->refresh()->status)->toBe(Payment::PENDING);
+});
+
+it('classe en échec un paiement en attente que l\'agrégateur ne connaît plus', function () {
+    $payment = openPayment();
+    unset(FakeGateway::$transactions[$payment->provider_reference]);
+    $this->travel(31)->minutes();
+
+    $this->artisan('payments:expire')->assertSuccessful();
+
+    expect($payment->refresh())->status->toBe(Payment::FAILED)->failure_reason->toBe('not_found');
+});
