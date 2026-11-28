@@ -17,8 +17,8 @@ enum AdminRole: string implements HasLabel
      */
     private const MODULES = [
         'validator' => ['dashboard', 'questions', 'reports'],
-        'sales' => ['dashboard', 'seasons', 'sponsors', 'rewards'],
-        'support' => ['dashboard', 'reports', 'players', 'duels'],
+        'sales' => ['dashboard', 'seasons', 'sponsors', 'rewards', 'payments'],
+        'support' => ['dashboard', 'reports', 'players', 'duels', 'payments'],
     ];
 
     public function allows(string $module): bool

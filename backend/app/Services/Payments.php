@@ -2,11 +2,13 @@
 
 namespace App\Services;
 
+use App\Models\AdminUser;
 use App\Models\Payment;
 use App\Models\Player;
 use App\Payments\Catalog;
 use App\Payments\GatewayUnavailable;
 use App\Payments\PaymentGateway;
+use DomainException;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Log;
 use Symfony\Component\HttpKernel\Exception\ConflictHttpException;
@@ -142,6 +144,52 @@ class Payments
 
             return $payment;
         });
+    }
+
+    /**
+     * Le support propose un remboursement : un motif et une marque sur la ligne. L'argent ne bouge pas.
+     * Le droit se décide dans PaymentPolicy.
+     *
+     * @throws DomainException Le paiement n'est plus « réussi », ou la proposition existe déjà
+     */
+    public function requestRefund(Payment $payment, AdminUser $by, string $reason): Payment
+    {
+        return DB::transaction(function () use ($payment, $by, $reason) {
+            $payment = Payment::lockForUpdate()->findOrFail($payment->id);
+            if ($payment->status !== Payment::SUCCEEDED || $payment->refund_requested_at !== null) {
+                throw new DomainException(__('admin.payments.not_refundable'));
+            }
+
+            $payment->forceFill(['refund_requested_at' => now(), 'refund_requested_by' => $by->id, 'refund_reason' => $reason])->save();
+
+            return $payment;
+        });
+    }
+
+    /**
+     * Enregistre un remboursement déjà fait dans le tableau de bord de l'agrégateur (FedaPay n'a pas d'API pour
+     * rembourser). Rien n'est cru sur parole : l'agrégateur est relu, et c'est sync() qui retire la livraison.
+     *
+     * @throws DomainException L'agrégateur ne confirme pas, ou ne répond pas
+     */
+    public function refund(Payment $payment, AdminUser $by): Payment
+    {
+        if ($payment->status !== Payment::SUCCEEDED) {
+            throw new DomainException(__('admin.payments.not_refundable'));
+        }
+
+        try {
+            $payment = $this->sync($payment);
+        } catch (GatewayUnavailable) {
+            throw new DomainException(__('admin.payments.provider_down'));
+        }
+        if ($payment->status !== Payment::REFUNDED) {
+            throw new DomainException(__('admin.payments.refund_not_confirmed'));
+        }
+
+        $payment->forceFill(['refunded_by' => $by->id])->save();
+
+        return $payment;
     }
 
     /** Pour la lecture par le joueur : relit un paiement en attente, sans marteler l'agrégateur ni échouer s'il est en panne. */

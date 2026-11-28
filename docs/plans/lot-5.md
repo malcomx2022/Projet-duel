@@ -122,3 +122,6 @@ Parcours, cadeaux et part du créateur (lot 6) ; webhooks sortants `payment.succ
 - Groupe C : une panne de l'agrégateur pendant la relecture d'un webhook répond 502, pour que l'agrégateur renvoie le webhook (le plan ne le précisait pas).
 - Groupe C : « deux webhooks simultanés » est tenu par le verrou sur la ligne du paiement ; le test rejoue le webhook trois fois de suite, il ne lance pas deux requêtes réellement en même temps.
 - Groupe C : la tâche `payments:expire` tourne toutes les cinq minutes. Un paiement peut donc rester « En attente » jusqu'à cinq minutes de plus que le réglage.
+- Groupe D : « Vérifier » est offert aussi sur un paiement « Échoué », pas seulement « En attente » comme dans la démo : un paiement abandonné peut avoir été encaissé ensuite, et l'équipe doit pouvoir le retrouver si le webhook s'est perdu.
+- Groupe D : le journal garde la proposition et le remboursement comme des modifications du paiement (« Paiement mis à jour », avec le membre de l'équipe, l'avant et l'après), sans nom d'action propre.
+- Groupe D : la colonne « Objet » montre le libellé de l'article du catalogue ; la catégorie de la démo (Jeu, Parcours, Commerçant) n'existe pas encore, faute de produits.

@@ -135,7 +135,7 @@ it('laisse ouverte l\'activation du second facteur à un membre tout juste activ
 it('ferme les modules du lot à un membre au mot de passe provisoire', function () {
     $this->actingAs(newcomer(), 'admin');
 
-    foreach (['questions', 'reports', 'seasons', 'players', 'duels', 'sponsors', 'rewards'] as $module) {
+    foreach (['questions', 'reports', 'seasons', 'players', 'duels', 'sponsors', 'rewards', 'payments'] as $module) {
         $this->get("/admin/{$module}")->assertRedirect(Filament::getPanel('admin')->getProfileUrl());
     }
 });
@@ -151,6 +151,7 @@ $matrix = [
     'duels' => ['admin', 'support'],
     'sponsors' => ['admin', 'sales'],
     'rewards' => ['admin', 'sales'],
+    'payments' => ['admin', 'sales', 'support'],
     'settings' => ['admin'],
 ];
 
