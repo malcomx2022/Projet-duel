@@ -590,6 +590,42 @@ Non vérifié, à savoir :
 - Les connexions persistantes pendant une bascule de version ou un redémarrage de PostgreSQL.
 - Une bascule de version sous cette charge.
 
+### Groupe H, suite : allègement des deux appels du duel (28 novembre 2026, branche `lot-4/charge`)
+
+« Lire une question » et « envoyer une réponse » font 80 % du trafic. Leurs requêtes SQL ont été comptées une à une, puis regroupées.
+
+| Appel | Requêtes SQL avant | Après |
+| --- | --- | --- |
+| Lire une question | 16 | 11 |
+| Envoyer une réponse | 15 | 12 |
+
+Ce qui a changé, sans toucher à ce que l'API renvoie :
+
+- Le nombre de questions du duel était compté trois fois par requête : une fois.
+- Les réponses de chaque joueur étaient lues séparément, puis recomptées pour savoir si le duel est fini : une seule lecture sert à tout, y compris à trouver la question courante du joueur.
+- Sanctum réécrivait la date d'usage du jeton à chaque requête, soit une écriture en base par appel du jeu. Elle n'est plus réécrite qu'au plus toutes les cinq minutes (`PlayerToken`). Rien ne lit cette date.
+
+Un test (`QueryBudgetTest`) compte les requêtes des deux appels, jeton compris, et échoue si le compte remonte.
+
+Comparaison sous charge, les deux versions en alternance sur la même pile, 200 joueurs, un échauffement avant chaque mesure :
+
+| Mesure | Version | Temps médian | 95e centile | Duels finis | Processeur application | Processeur PostgreSQL |
+| --- | --- | --- | --- | --- | --- | --- |
+| 1 | allégée | 81 ms | 1,67 s | 692 | 2,3 | 1,0 |
+| 2 | avant | 146 ms | 1,53 s | 673 | 6,3 | 2,9 |
+| 3 | allégée | 70 ms | 431 ms | 747 | 4,8 | 2,0 |
+| 4 | avant | 280 ms | 3,03 s | 560 | 6,8 | 3,2 |
+
+Ce que ces chiffres permettent de dire, et pas plus :
+
+- À charge égale, la version allégée répond deux à trois fois plus vite en médiane, finit plus de duels et consomme moins de processeur. Le gain est réel.
+- Le 95e centile varie trop d'une mesure à l'autre (de 431 ms à 1,67 s pour la même version) pour fixer un nouveau palier. Le poste était plus lent ce jour-là que la veille : la version d'avant, mesurée à 93 ms la veille, sort ici entre 1,5 et 3 s. Les chiffres des deux jours ne se comparent pas entre eux.
+- L'objectif de 500 duels simultanés n'est donc ni atteint ni démontré. Seule une mesure sur le VPS, l'outil de test sur une autre machine, tranchera.
+
+Constat de passage, non corrigé : un conteneur tout juste démarré est lent pendant ses premières secondes (workers et OPcache à froid, quelques requêtes à plus de 20 s). Après une bascule de version, les premiers joueurs le sentiraient. À traiter au groupe K ou avec la mesure sur le VPS : échauffer la nouvelle version avant de retirer l'ancienne.
+
+Contrôles : `php artisan test`, 829 tests passent (4 nouveaux) ; Pint passe ; 8 733 joueurs créés et 4 324 duels finis pendant ces essais, aucune erreur serveur, aucune tâche en échec.
+
 ## Définition de terminé
 
 - `php artisan test`, Pint, `npm run build` et `npm run test:e2e` passent.

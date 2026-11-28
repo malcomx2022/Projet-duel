@@ -10,6 +10,7 @@ use App\Models\Player;
 use App\Models\Question;
 use App\Models\QuestionTranslation;
 use Carbon\CarbonInterface;
+use Illuminate\Database\Eloquent\Collection;
 use Illuminate\Support\Facades\DB;
 use Random\Engine\Xoshiro256StarStar;
 use Random\Randomizer;
@@ -30,6 +31,9 @@ use Throwable;
  */
 class DuelEngine
 {
+    /** @var array<string, int> Nombre de questions par duel, le temps de cette instance (voir total) */
+    private array $totals = [];
+
     public function __construct(
         private Settings $settings,
         private QuestionDraw $draw,
@@ -50,18 +54,19 @@ class DuelEngine
     {
         $payload = DB::transaction(function () use ($duel, $player) {
             $duel = $this->lock($duel);
-            $this->settle($duel);
+            $rows = $this->settle($duel);
 
             if ($duel->state !== 'playing') {
                 return null;
             }
 
-            $row = $duel->answers()->where('player_id', $player->id)->orderByDesc('position')->first();
+            // Les réponses du joueur viennent d'être lues par settle : pas de seconde lecture.
+            $row = ($rows[$player->id] ?? collect())->last();
 
             if ($row === null || $row->answered_at !== null) {
                 $position = ($row->position ?? 0) + 1;
 
-                if ($position > $duel->questions()->count()) {
+                if ($position > $this->total($duel)) {
                     return null;
                 }
 
@@ -73,7 +78,7 @@ class DuelEngine
 
             return [
                 'position' => $row->position,
-                'total' => $duel->questions()->count(),
+                'total' => $this->total($duel),
                 'decisive' => (bool) $question->pivot->decisive,
                 'question_id' => $question->id,
                 'theme' => $question->theme,
@@ -212,19 +217,28 @@ class DuelEngine
      *  - une question ouverte dont l'échéance est passée devient un temps écoulé ;
      *  - après duel.resume_seconds sans activité, ses questions restantes deviennent des temps écoulés.
      * Puis le duel se clôt si tout le monde a fini.
+     *
+     * Une seule lecture des réponses du duel sert à tout (test de charge du lot 4) ; elle est rendue, à jour,
+     * à l'appelant.
+     *
+     * @return array<string, Collection<int, DuelAnswer>> Réponses de chaque joueur présent, par position
      */
-    private function settle(Duel $duel): void
+    private function settle(Duel $duel): array
     {
         if ($duel->state !== 'playing') {
-            return;
+            return [];
         }
 
-        $total = $duel->questions()->count();
+        $total = $this->total($duel);
         $limit = $this->limitMs();
         $now = now();
+        $playerIds = $duel->livePlayerIds();
+        $all = $duel->answers()->whereIn('player_id', $playerIds)->orderBy('position')->get()->groupBy('player_id');
+        $byPlayer = [];
+        $everyoneDone = true;
 
-        foreach ($duel->livePlayerIds() as $playerId) {
-            $rows = $duel->answers()->where('player_id', $playerId)->orderBy('position')->get();
+        foreach ($playerIds as $playerId) {
+            $rows = $byPlayer[$playerId] = $all->get($playerId, new Collection);
             $last = $rows->last();
             $deadline = $last?->served_at->copy()->addMilliseconds($limit);
             $open = $last !== null && $last->answered_at === null;
@@ -252,15 +266,25 @@ class DuelEngine
                 }
 
                 for ($position = ($last->position ?? 0) + 1; $position <= $total; $position++) {
-                    $duel->answers()->create([
+                    $rows->push($duel->answers()->create([
                         'player_id' => $playerId, 'position' => $position, 'served_at' => $now, 'answered_at' => $now,
                         'elapsed_ms' => $limit, 'is_correct' => false, 'points' => 0,
-                    ]);
+                    ]));
                 }
+
+                $finished = true;
             }
+
+            $everyoneDone = $everyoneDone && $finished;
         }
 
-        $this->finishIfDone($duel, $total);
+        // Fini : toutes ses questions servies, la dernière close. Une question n'est servie qu'une fois la
+        // précédente close, donc « toutes servies et la dernière close » vaut « toutes closes ».
+        if ($everyoneDone) {
+            $this->finishIfDone($duel, $total);
+        }
+
+        return $byPlayer;
     }
 
     private function timeOut(Duel $duel, DuelAnswer $row, CarbonInterface $deadline): void
@@ -271,14 +295,9 @@ class DuelEngine
         Question::whereKey($this->questionAt($duel, $row->position)->id)->increment('plays_count');
     }
 
+    /** À appeler quand chaque joueur présent a clos toutes ses questions (voir settle). */
     private function finishIfDone(Duel $duel, int $total): void
     {
-        foreach ($duel->livePlayerIds() as $playerId) {
-            if ($duel->answers()->where('player_id', $playerId)->whereNotNull('answered_at')->count() < $total) {
-                return;
-            }
-        }
-
         $decisive = $duel->questions()->wherePivot('decisive', true)->first();
 
         // Égalité en duel direct : une question décisive, une seule fois. Le duel reste en cours.
@@ -307,6 +326,7 @@ class DuelEngine
         }
 
         $duel->questions()->attach($questionId, ['position' => $total + 1, 'decisive' => true]);
+        unset($this->totals[$duel->id]);
 
         return true;
     }
@@ -451,6 +471,12 @@ class DuelEngine
             ->where('player_id', $duel->player_b_id)
             ->where('position', '<=', $upTo ?? $duel->questions()->count())
             ->sum('points');
+    }
+
+    /** Nombre de questions du duel, compté une fois par requête. Seule la question décisive le change. */
+    private function total(Duel $duel): int
+    {
+        return $this->totals[$duel->id] ??= $duel->questions()->count();
     }
 
     private function lock(Duel $duel): Duel

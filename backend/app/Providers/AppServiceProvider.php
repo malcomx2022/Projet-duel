@@ -7,6 +7,7 @@ use App\Models\AuditLog;
 use App\Models\CheatFlag;
 use App\Models\Duel;
 use App\Models\Player;
+use App\Models\PlayerToken;
 use App\Models\Question;
 use App\Models\QuestionReport;
 use App\Models\QuestionTranslation;
@@ -22,6 +23,7 @@ use Illuminate\Database\Eloquent\Relations\Relation;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\RateLimiter;
 use Illuminate\Support\ServiceProvider;
+use Laravel\Sanctum\Sanctum;
 use LogicException;
 
 class AppServiceProvider extends ServiceProvider
@@ -40,6 +42,9 @@ class AppServiceProvider extends ServiceProvider
 
     public function boot(): void
     {
+        // Jeton qui n'écrit pas en base à chaque requête (voir PlayerToken).
+        Sanctum::usePersonalAccessTokenModel(PlayerToken::class);
+
         // Noms courts et stables dans les colonnes *_type (jetons, journal d'audit)
         Relation::enforceMorphMap([
             'player' => Player::class,
