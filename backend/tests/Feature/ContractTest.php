@@ -2,6 +2,8 @@
 
 use App\Jobs\SendVerificationCode;
 use App\Models\Duel;
+use App\Payments\FakeGateway;
+use App\Services\Settings;
 use Database\Factories\QuestionFactory;
 use Illuminate\Support\Facades\Queue;
 use Illuminate\Testing\TestResponse;
@@ -185,6 +187,24 @@ it('respecte le contrat pour le défi du jour et le défi par lien', function ()
     $source = recording();
     expectContract(startDuel(gamer(), ['challenge' => "{$source->id}-a"]), 'post', '/duels');
     expectContract(startDuel(gamer(), ['challenge' => '01jd0000000000000000000000-a']), 'post', '/duels'); // 404
+});
+
+it('respecte le contrat pour les paiements', function () {
+    app(Settings::class)->set('features', ['trails' => false, 'purchases' => true, 'tournaments' => false, 'whatsapp_bot' => false]);
+    FakeGateway::reset();
+    $player = gamer();
+    $pay = fn (array $body = ['product' => 'test_item'], array $headers = ['Idempotency-Key' => 'cle-1']) => $this->actingAs($player, 'sanctum')
+        ->postJson('/api/v1/payments', $body, $headers);
+
+    $created = $pay();
+    expectContract($created, 'post', '/payments'); // 201
+    expectContract($pay(), 'post', '/payments'); // 200
+    expectContract($pay(headers: []), 'post', '/payments'); // 422
+    expectContract($this->getJson('/api/v1/payments/'.$created->json('data.id')), 'get', '/payments/{payment}');
+    expectContract($this->getJson('/api/v1/payments/01ARZ3NDEKTSV4RRFFQ69G5FAV'), 'get', '/payments/{payment}'); // 404
+
+    FakeGateway::$down = true;
+    expectContract($pay(headers: ['Idempotency-Key' => 'cle-2']), 'post', '/payments'); // 502
 });
 
 it('signale un écart dans les deux sens', function () {

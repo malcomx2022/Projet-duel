@@ -1,0 +1,123 @@
+<?php
+
+namespace App\Payments;
+
+use App\Models\Payment;
+use FedaPay\Error\Base as FedaPayError;
+use FedaPay\Error\SignatureVerification;
+use FedaPay\FedaPay;
+use FedaPay\HttpClient\CurlClient;
+use FedaPay\Transaction;
+use FedaPay\Webhook;
+use LogicException;
+use UnexpectedValueException;
+
+/**
+ * FedaPay, par sa bibliothèque officielle (fedapay/fedapay-php). Bac à sable seulement dans le lot 5 :
+ * le passage en production se décide avec la validation du compte marchand, pas par une variable d'environnement.
+ *
+ * Notre référence est l'identifiant numérique de la transaction FedaPay : c'est lui qui sert à la relire.
+ */
+class FedaPayGateway implements PaymentGateway
+{
+    /** Statuts de FedaPay (lus dans sa bibliothèque et sa documentation) ramenés aux quatre du projet. */
+    private const STATUSES = [
+        'pending' => Payment::PENDING,
+        'approved' => Payment::SUCCEEDED,
+        'transferred' => Payment::SUCCEEDED,
+        // Remboursé en partie : le joueur a toujours payé. Le remboursement partiel se traite à la main.
+        'approved_partially_refunded' => Payment::SUCCEEDED,
+        'transferred_partially_refunded' => Payment::SUCCEEDED,
+        'refunded' => Payment::REFUNDED,
+        'declined' => Payment::FAILED,
+        'canceled' => Payment::FAILED,
+        'expired' => Payment::FAILED,
+    ];
+
+    public function __construct(string $secretKey, private readonly string $webhookSecret, string $environment)
+    {
+        if ($environment !== 'sandbox') {
+            throw new LogicException('FedaPay : seul le bac à sable est permis pour l\'instant (FEDAPAY_ENVIRONMENT=sandbox).');
+        }
+        if ($secretKey === '') {
+            throw new LogicException('FedaPay : FEDAPAY_SECRET_KEY manque dans l\'environnement du serveur.');
+        }
+
+        FedaPay::setApiKey($secretKey);
+        FedaPay::setEnvironment($environment);
+        // Par défaut la bibliothèque attend 80 s : un joueur n'attend pas si longtemps.
+        CurlClient::instance()->setTimeout(15)->setConnectTimeout(5);
+    }
+
+    public function name(): string
+    {
+        return 'fedapay';
+    }
+
+    public function create(Payment $payment): GatewayTransaction
+    {
+        try {
+            // Aucune donnée personnelle du joueur n'est envoyée : FedaPay demande lui-même le numéro ou la carte.
+            $transaction = Transaction::create([
+                'description' => "Duel Bénin : {$payment->product}",
+                'amount' => $payment->amount,
+                'currency' => ['iso' => $payment->currency],
+                'callback_url' => rtrim(config('duel.frontend_url'), '/')."/paiement/{$payment->id}",
+                'custom_metadata' => ['payment_id' => $payment->id],
+            ]);
+            $token = $transaction->generateToken();
+        } catch (FedaPayError $e) {
+            throw new GatewayUnavailable($e->getMessage(), 0, $e);
+        }
+
+        return new GatewayTransaction(
+            (string) $transaction->id,
+            self::status((string) $transaction->status),
+            (string) $transaction->status,
+            null,
+            (string) $token->url,
+        );
+    }
+
+    public function fetch(string $reference): GatewayTransaction
+    {
+        try {
+            $transaction = Transaction::retrieve($reference);
+        } catch (FedaPayError $e) {
+            throw new GatewayUnavailable($e->getMessage(), 0, $e);
+        }
+
+        return new GatewayTransaction(
+            (string) $transaction->id,
+            self::status((string) $transaction->status),
+            (string) $transaction->status,
+            $transaction->mode ? (string) $transaction->mode : null,
+        );
+    }
+
+    public function webhookReference(string $payload, ?string $signature): string
+    {
+        // Sans secret, la signature se calculerait avec une clé vide que n'importe qui connaît.
+        if ($this->webhookSecret === '' || $signature === null) {
+            throw new InvalidWebhookSignature;
+        }
+
+        try {
+            Webhook::constructEvent($payload, $signature, $this->webhookSecret);
+        } catch (SignatureVerification|UnexpectedValueException $e) {
+            throw new InvalidWebhookSignature($e->getMessage(), 0, $e);
+        }
+
+        // ponytail: forme du corps (name, entity.id) lue dans les exemples de FedaPay, sans schéma officiel ;
+        // à confirmer au premier vrai webhook. Un événement qui ne concerne pas une transaction est ignoré.
+        $event = json_decode($payload, true);
+
+        return str_starts_with((string) ($event['name'] ?? ''), 'transaction.') ? (string) ($event['entity']['id'] ?? '') : '';
+    }
+
+    /** Un statut inconnu reste « en attente » : rien n'est livré, et il sera relu. */
+    private static function status(string $providerStatus): string
+    {
+        return self::STATUSES[$providerStatus] ?? Payment::PENDING;
+    }
+}

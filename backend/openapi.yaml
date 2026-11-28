@@ -596,6 +596,85 @@ paths:
               schema: { $ref: '#/components/schemas/Error' }
         '422': { $ref: '#/components/responses/Error' }
         '503': { $ref: '#/components/responses/Error' }
+  /payments:
+    post:
+      summary: Ouvrir un paiement
+      description: >
+        Ouvre une transaction chez l'agrégateur et renvoie l'adresse de sa page de paiement. Le montant vient
+        du catalogue du serveur. La même clé d'idempotence rejouée avec le même article renvoie le paiement
+        déjà ouvert (200) : un double clic ne débite qu'une fois. Fermé tant que les achats sont coupés dans
+        les réglages (503 endpoint_disabled).
+      operationId: createPayment
+      security:
+        - bearer: []
+      parameters:
+        - $ref: '#/components/parameters/AcceptLanguage'
+        - name: Idempotency-Key
+          in: header
+          required: true
+          schema: { type: string, maxLength: 255 }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [product]
+              properties:
+                product:
+                  type: string
+                  description: Code de l'article dans le catalogue du serveur.
+      responses:
+        '200':
+          description: Paiement déjà ouvert avec cette clé.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/PaymentEnvelope' }
+        '201':
+          description: Paiement ouvert.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/PaymentEnvelope' }
+        '401': { $ref: '#/components/responses/Error' }
+        '403': { $ref: '#/components/responses/Error' }
+        '409':
+          description: La clé d'idempotence a déjà servi pour un autre article.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Error' }
+        '422': { $ref: '#/components/responses/Error' }
+        '429': { $ref: '#/components/responses/Error' }
+        '502':
+          description: L'agrégateur ne répond pas (payment_provider_unavailable). Rien n'est enregistré ni débité.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Error' }
+        '503': { $ref: '#/components/responses/Error' }
+  /payments/{payment}:
+    get:
+      summary: Lire un paiement
+      description: >
+        Réservé au payeur. Un paiement en attente est relu chez l'agrégateur, au plus une fois toutes les
+        dix secondes : à appeler au retour de la page de paiement.
+      operationId: showPayment
+      security:
+        - bearer: []
+      parameters:
+        - name: payment
+          in: path
+          required: true
+          schema: { type: string, description: ULID du paiement, minLength: 26, maxLength: 26 }
+        - $ref: '#/components/parameters/AcceptLanguage'
+      responses:
+        '200':
+          description: Le paiement.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/PaymentEnvelope' }
+        '401': { $ref: '#/components/responses/Error' }
+        '403': { $ref: '#/components/responses/Error' }
+        '404': { $ref: '#/components/responses/Error' }
+        '429': { $ref: '#/components/responses/Error' }
 components:
   securitySchemes:
     bearer:
@@ -795,6 +874,26 @@ components:
         score: { type: integer }
         opponent_score: { type: [integer, 'null'], description: Nul pour le défi du jour }
         finished: { type: boolean, description: Vrai quand le duel est clos }
+    PaymentEnvelope:
+      type: object
+      required: [data]
+      properties:
+        data: { $ref: '#/components/schemas/Payment' }
+    Payment:
+      type: object
+      required: [id, status, amount, currency, product, checkout_url, created_at]
+      properties:
+        id: { type: string, description: ULID }
+        status:
+          type: string
+          enum: [pending, succeeded, failed, refunded]
+        amount: { type: integer, description: 'Entier, dans l''unité de la devise.' }
+        currency: { type: string, enum: [XOF] }
+        product: { type: string }
+        checkout_url:
+          type: [string, 'null']
+          description: Page de paiement de l'agrégateur. Nul une fois le paiement terminé.
+        created_at: { type: string, format: date-time }
     Health:
       type: object
       required: [data]
@@ -819,7 +918,7 @@ components:
           properties:
             code:
               type: string
-              enum: [unauthenticated, forbidden, not_found, method_not_allowed, conflict, validation_failed, rate_limited, maintenance, endpoint_disabled, http_error, server_error]
+              enum: [unauthenticated, forbidden, not_found, method_not_allowed, conflict, validation_failed, rate_limited, maintenance, endpoint_disabled, payment_provider_unavailable, http_error, server_error]
             message: { type: string }
             details:
               type: [object, 'null']

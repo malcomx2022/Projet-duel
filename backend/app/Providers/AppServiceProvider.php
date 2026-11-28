@@ -17,6 +17,7 @@ use App\Models\Season;
 use App\Models\Setting;
 use App\Models\Sponsor;
 use App\Payments\FakeGateway;
+use App\Payments\FedaPayGateway;
 use App\Payments\PaymentGateway;
 use App\Services\Settings;
 use App\Sms\LogSmsSender;
@@ -42,9 +43,14 @@ class AppServiceProvider extends ServiceProvider
             default => throw new LogicException('Pilote SMS inconnu : '.config('sms.driver')),
         });
 
-        // Agrégateur de paiement : simulé tant que FedaPay n'est pas branché (config/payments.php).
+        // Agrégateur de paiement : simulé par défaut, FedaPay par PAYMENT_DRIVER (config/payments.php).
         $this->app->bind(PaymentGateway::class, fn () => match (config('payments.driver')) {
             'fake' => new FakeGateway,
+            'fedapay' => new FedaPayGateway(
+                (string) config('payments.fedapay.secret_key'),
+                (string) config('payments.fedapay.webhook_secret'),
+                (string) config('payments.fedapay.environment'),
+            ),
             default => throw new LogicException('Agrégateur de paiement inconnu : '.config('payments.driver')),
         });
     }

@@ -3,9 +3,15 @@
 return [
 
     // Agrégateur de paiement. « fake » simule l'agrégateur en mémoire : tests et développement seulement,
-    // il est refusé en production. « fedapay » arrive au groupe B du lot 5 ; ses clés viendront de
-    // l'environnement du serveur, jamais du dépôt.
+    // il est refusé en production. « fedapay » passe par la bibliothèque officielle.
     'driver' => env('PAYMENT_DRIVER', 'fake'),
+
+    // Clés de FedaPay : dans l'environnement du serveur, jamais dans le dépôt. Bac à sable seulement pour l'instant.
+    'fedapay' => [
+        'secret_key' => env('FEDAPAY_SECRET_KEY', ''),
+        'webhook_secret' => env('FEDAPAY_WEBHOOK_SECRET', ''),
+        'environment' => env('FEDAPAY_ENVIRONMENT', 'sandbox'),
+    ],
 
     // Catalogue : ce qu'un joueur peut payer. Le montant est lu ici, jamais dans la requête du client.
     // « production » à false : l'article est refusé en production.

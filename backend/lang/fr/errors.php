@@ -14,6 +14,7 @@ return [
     'code_invalid' => "Ce code n'est pas le bon.",
     'code_expired' => "Ce code n'est plus valable. Demandez-en un nouveau.",
     'challenge_self' => 'Vous ne pouvez pas relever votre propre défi.',
+    'payment_provider_unavailable' => "Le service de paiement ne répond pas. Rien n'a été débité : réessayez dans un moment.",
     'http_error' => "La demande n'a pas pu être traitée.",
     'server_error' => 'Erreur du serveur. Réessayez dans un moment.',
 ];

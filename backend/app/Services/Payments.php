@@ -1,0 +1,140 @@
+<?php
+
+namespace App\Services;
+
+use App\Models\Payment;
+use App\Models\Player;
+use App\Payments\Catalog;
+use App\Payments\GatewayUnavailable;
+use App\Payments\PaymentGateway;
+use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Log;
+use Symfony\Component\HttpKernel\Exception\ConflictHttpException;
+
+/** Les paiements : création idempotente, et mise à jour d'après ce que dit l'agrégateur. */
+class Payments
+{
+    /** Un paiement en attente n'est pas relu chez l'agrégateur plus souvent que cela. */
+    public const RECHECK_SECONDS = 10;
+
+    public function __construct(private PaymentGateway $gateway) {}
+
+    /**
+     * Ouvre un paiement, ou rend celui que la même clé d'idempotence a déjà ouvert (double clic).
+     *
+     * @return array{0: Payment, 1: bool} Le paiement, et vrai s'il vient d'être créé
+     *
+     * @throws ConflictHttpException La clé a déjà servi pour un autre article
+     * @throws GatewayUnavailable Rien n'est alors enregistré
+     */
+    public function start(Player $player, string $product, string $idempotencyKey): array
+    {
+        $item = Catalog::find($product); // présent : la requête l'a validé
+
+        return DB::transaction(function () use ($player, $product, $idempotencyKey, $item) {
+            // ponytail: le verrou est tenu pendant l'appel à l'agrégateur (15 s au plus). Il ne fait attendre
+            // que le double clic du même joueur ; passer à une file si un jour il gêne.
+            DB::select('select pg_advisory_xact_lock(hashtext(?))', ["payment:{$player->id}:{$idempotencyKey}"]);
+
+            $existing = Payment::where('player_id', $player->id)->where('idempotency_key', $idempotencyKey)->first();
+            if ($existing) {
+                if ($existing->product !== $product) {
+                    throw new ConflictHttpException;
+                }
+
+                return [$existing, false];
+            }
+
+            // Le montant vient du catalogue, jamais de la requête.
+            $payment = new Payment([
+                'player_id' => $player->id,
+                'product' => $product,
+                'amount' => $item['amount'],
+                'currency' => $item['currency'],
+                'country' => $player->country,
+                'provider' => $this->gateway->name(),
+                'idempotency_key' => $idempotencyKey,
+            ]);
+            $payment->id = $payment->newUniqueId();
+
+            // La ligne n'est écrite qu'une fois la transaction ouverte chez l'agrégateur.
+            $transaction = $this->gateway->create($payment);
+            $payment->forceFill([
+                'status' => Payment::PENDING,
+                'provider_reference' => $transaction->reference,
+                'provider_status' => $transaction->providerStatus,
+                'checkout_url' => $transaction->checkoutUrl,
+            ])->save();
+
+            return [$payment, true];
+        });
+    }
+
+    /**
+     * Relit le paiement chez l'agrégateur et applique ce qu'il dit : seul chemin par lequel un statut change.
+     * La livraison a lieu au passage vers « réussi », le retrait au passage vers « remboursé ».
+     *
+     * @throws GatewayUnavailable
+     */
+    public function sync(Payment $payment): Payment
+    {
+        if ($payment->provider_reference === null || $payment->provider !== $this->gateway->name()) {
+            return $payment;
+        }
+
+        $transaction = $this->gateway->fetch($payment->provider_reference);
+
+        return DB::transaction(function () use ($payment, $transaction) {
+            // Verrou sur la ligne : deux lectures simultanées ne livrent qu'une fois.
+            $payment = Payment::lockForUpdate()->findOrFail($payment->id);
+            $from = $payment->status;
+            $to = $transaction->status;
+
+            $payment->forceFill([
+                'last_checked_at' => now(),
+                'provider_status' => $transaction->providerStatus,
+                'method' => $transaction->method ?? $payment->method,
+            ]);
+
+            match (true) {
+                $to === $from, $to === Payment::PENDING => null,
+                // Y compris après un « échoué » pour expiration : l'argent encaissé prime.
+                $to === Payment::SUCCEEDED && $from !== Payment::REFUNDED => $payment->forceFill([
+                    'status' => Payment::SUCCEEDED,
+                    'paid_at' => now(),
+                    'delivered_at' => now(), // ponytail: l'article d'essai n'a rien d'autre à livrer ; le lot 6 branche ici les parcours
+                    'failure_reason' => null,
+                ]),
+                $to === Payment::FAILED && $from === Payment::PENDING => $payment->forceFill([
+                    'status' => Payment::FAILED,
+                    'failure_reason' => $transaction->providerStatus,
+                ]),
+                $to === Payment::REFUNDED => $payment->forceFill([
+                    'status' => Payment::REFUNDED,
+                    'refunded_at' => now(),
+                    'delivered_at' => null, // ce qui a été livré est retiré
+                ]),
+                // Un paiement réussi ou remboursé ne redescend jamais sur la foi d'une lecture.
+                default => Log::warning('Paiement : statut de l\'agrégateur ignoré', ['payment' => $payment->id, 'from' => $from, 'to' => $to]),
+            };
+
+            $payment->save();
+
+            return $payment;
+        });
+    }
+
+    /** Pour la lecture par le joueur : relit un paiement en attente, sans marteler l'agrégateur ni échouer s'il est en panne. */
+    public function refresh(Payment $payment): Payment
+    {
+        if ($payment->status !== Payment::PENDING || $payment->last_checked_at?->gt(now()->subSeconds(self::RECHECK_SECONDS))) {
+            return $payment;
+        }
+
+        try {
+            return $this->sync($payment);
+        } catch (GatewayUnavailable) {
+            return $payment;
+        }
+    }
+}

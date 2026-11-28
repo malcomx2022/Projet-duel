@@ -113,3 +113,9 @@ Parcours, cadeaux et part du créateur (lot 6) ; webhooks sortants `payment.succ
 - Groupe A : le catalogue est dans `config/payments.php` (clé `products`), avec le choix de l'agrégateur, plutôt que dans un fichier `config/products.php` à part.
 - Groupe A : `openapi.yaml` n'est pas touché. Un test existant (`ApiBaseTest`) exige que chaque chemin documenté soit une vraie route : les chemins s'écrivent donc avec leurs routes, aux groupes B et C.
 - Groupe A : les classes de livraison et de retrait ne sont pas créées ; elles viendront au groupe C, avec le code qui les appelle.
+- Groupe B : `sync()`, prévu au groupe C, est écrit ici : `GET /payments/{payment}` en a besoin pour relire un paiement en attente. Le groupe C y ajoute le webhook et la tâche d'expiration.
+- Groupe B : pas de classe de livraison par article. L'article d'essai n'a rien à livrer : le passage à « Réussi » horodate `delivered_at`, le remboursement le remet à vide. Le lot 6 branchera les parcours à cet endroit.
+- Groupe B : la référence gardée est l'identifiant numérique de la transaction FedaPay (c'est lui qui sert à la relire), pas sa référence lisible.
+- Groupe B : la passerelle refuse tout autre environnement que le bac à sable, et refuse tout webhook si le secret n'est pas configuré.
+- Groupe B : la signature des webhooks est maintenant connue, lue dans la bibliothèque : en-tête `t=<horodatage>,s=<HMAC-SHA256 de « horodatage.corps »>`, tolérance de cinq minutes. La forme du corps (`name`, `entity.id`) reste à confirmer au premier vrai webhook.
+- Groupe B : l'adresse de retour donnée à FedaPay est `/paiement/{id}` sur la PWA ; cet écran n'existe pas encore (constat 12).

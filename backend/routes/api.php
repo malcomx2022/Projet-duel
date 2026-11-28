@@ -7,6 +7,7 @@ use App\Http\Controllers\Api\V1\DuelPlayController;
 use App\Http\Controllers\Api\V1\HealthController;
 use App\Http\Controllers\Api\V1\LeaderboardController;
 use App\Http\Controllers\Api\V1\MeController;
+use App\Http\Controllers\Api\V1\PaymentController;
 use App\Http\Controllers\Api\V1\PhoneVerificationController;
 use App\Http\Controllers\Api\V1\PlayerController;
 use App\Http\Controllers\Api\V1\QuestionReportController;
@@ -33,5 +34,8 @@ Route::prefix('v1')->group(function () {
         Route::get('/duels/{duel}', [DuelController::class, 'show']);
         Route::get('/duels/{duel}/question', [DuelPlayController::class, 'question']);
         Route::post('/duels/{duel}/answers', [DuelPlayController::class, 'answer']);
+        // Paiements (lot 5). La lecture reste ouverte quand les achats sont coupés : un paiement lancé doit pouvoir se suivre.
+        Route::post('/payments', [PaymentController::class, 'store'])->middleware(['feature:purchases', 'throttle:10,1']);
+        Route::get('/payments/{payment}', [PaymentController::class, 'show']);
     });
 });
