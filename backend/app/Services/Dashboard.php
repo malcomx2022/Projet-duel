@@ -5,6 +5,7 @@ namespace App\Services;
 use App\Enums\AdminRole;
 use App\Models\Season;
 use Carbon\CarbonInterface;
+use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\DB;
 
@@ -94,17 +95,27 @@ class Dashboard
     }
 
     /**
-     * Revenus de la saison en cours. Une seule source avant le lot 5 : les sponsors au statut Payé.
+     * Revenus de la saison en cours, en FCFA : les sponsors au statut Payé, et les paiements des joueurs réussis
+     * (donc non remboursés) pendant la saison, comptée en jours de Cotonou.
      *
-     * @return array{season: ?string, sponsors: int}
+     * @return array{season: ?string, sponsors: int, payments: int}
      */
     public function revenue(): array
     {
         $season = Season::current();
+        if ($season === null) {
+            return ['season' => null, 'sponsors' => 0, 'payments' => 0];
+        }
+
+        $zone = config('duel.timezone');
 
         return [
-            'season' => $season?->name,
-            'sponsors' => $season === null ? 0 : (int) DB::table('sponsors')->where('season_id', $season->id)->where('status', 'paid')->sum('amount'),
+            'season' => $season->name,
+            'sponsors' => (int) DB::table('sponsors')->where('season_id', $season->id)->where('status', 'paid')->sum('amount'),
+            'payments' => (int) DB::table('payments')->where('status', 'succeeded')->where('currency', 'XOF')
+                ->where('paid_at', '>=', Carbon::parse($season->starts_on->toDateString(), $zone)->utc())
+                ->where('paid_at', '<', Carbon::parse($season->ends_on->toDateString(), $zone)->addDay()->utc())
+                ->sum('amount'),
         ];
     }
 }

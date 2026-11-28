@@ -310,6 +310,7 @@ return [
         ],
         'revenue' => 'Revenus de la saison',
         'sponsors_paid' => 'Sponsors encaissés',
+        'payments_paid' => 'Paiements encaissés',
         'no_season' => 'Aucune saison en cours',
         'duels_per_day' => 'Duels par jour',
         'duels_per_day_help' => '14 derniers jours · maximum :max',
@@ -409,6 +410,7 @@ return [
             'database' => 'PostgreSQL',
             'queue' => "Redis et files d'attente",
             'backup' => 'Sauvegarde de la base',
+            'payments' => 'Agrégateur de paiement',
         ],
         'states' => [
             'ok' => 'Opérationnel',
@@ -424,7 +426,18 @@ return [
             'queue' => 'Tâches en attente : :pending · en échec depuis 24 h : :failed',
             'backup' => 'Dernière sauvegarde : :date · :size · conservée :days jours · :offsite',
             'backup_none' => 'Aucune sauvegarde sur ce serveur',
+            'payments' => 'FedaPay · mode :mode · :webhook',
+            'payments_fake' => 'Agrégateur simulé : aucun paiement réel sur ce serveur',
+            'payments_unconfigured' => "Clés de FedaPay absentes de l'environnement du serveur",
             'unreachable' => 'Injoignable',
+        ],
+        'payment_modes' => [
+            'sandbox' => 'test',
+            'live' => 'production',
+        ],
+        'webhook' => [
+            'last' => 'dernier webhook reçu le :date',
+            'none' => 'aucun webhook reçu',
         ],
         'offsite' => [
             'done' => 'copiée hors du serveur',

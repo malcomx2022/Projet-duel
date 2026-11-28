@@ -9,6 +9,7 @@ use App\Payments\PaymentGateway;
 use App\Services\Payments;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Cache;
 
 /**
  * Confirmation de l'agrégateur. Pas de jeton : la signature fait foi. Le corps ne sert qu'à savoir quelle
@@ -25,6 +26,9 @@ class PaymentWebhookController extends Controller
         } catch (InvalidWebhookSignature) {
             abort(400);
         }
+
+        // Lu par « État du système » : la preuve que l'agrégateur nous joint.
+        Cache::forever('payments:last_webhook_at', now()->toIso8601String());
 
         // Transaction inconnue de nous, ou événement sans transaction : 200 quand même, sinon l'agrégateur
         // réessaie puis désactive le webhook. Une panne de l'agrégateur pendant la relecture répond 502 : il réessaiera.

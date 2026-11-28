@@ -125,3 +125,6 @@ Parcours, cadeaux et part du créateur (lot 6) ; webhooks sortants `payment.succ
 - Groupe D : « Vérifier » est offert aussi sur un paiement « Échoué », pas seulement « En attente » comme dans la démo : un paiement abandonné peut avoir été encaissé ensuite, et l'équipe doit pouvoir le retrouver si le webhook s'est perdu.
 - Groupe D : le journal garde la proposition et le remboursement comme des modifications du paiement (« Paiement mis à jour », avec le membre de l'équipe, l'avant et l'après), sans nom d'action propre.
 - Groupe D : la colonne « Objet » montre le libellé de l'article du catalogue ; la catégorie de la démo (Jeu, Parcours, Commerçant) n'existe pas encore, faute de produits.
+- Groupe E : la ligne « Agrégateur de paiement » n'appelle pas FedaPay à l'affichage. Elle dit si l'agrégateur est simulé, si les clés manquent, le mode, et la date du dernier webhook bien signé (gardée en cache : elle repart de zéro si Redis est vidé).
+- Groupe E : les paiements comptés dans les revenus de la saison sont ceux réglés entre le premier et le dernier jour de la saison, à l'heure de Cotonou ; un paiement n'est pas rattaché à une saison en base.
+- Groupe E : le compteur « paiement(s) en attente » de la rubrique « À traiter » de la démo n'est pas fait : il n'était pas dans le plan, et un paiement en attente se dénoue seul. À décider.

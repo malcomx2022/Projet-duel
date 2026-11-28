@@ -33,6 +33,8 @@ class RevenueStats extends StatsOverviewWidget
         return [
             Stat::make(__('admin.dashboard.sponsors_paid'), __('admin.fcfa', ['amount' => number_format($revenue['sponsors'], 0, ',', ' ')]))
                 ->description($revenue['season'] ?? __('admin.dashboard.no_season')),
+            Stat::make(__('admin.dashboard.payments_paid'), __('admin.fcfa', ['amount' => number_format($revenue['payments'], 0, ',', ' ')]))
+                ->description($revenue['season'] ?? __('admin.dashboard.no_season')),
         ];
     }
 }

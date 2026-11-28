@@ -26,6 +26,7 @@ class SystemHealth
             $this->database(),
             $this->queue(),
             $this->backup(),
+            $this->payments(),
         ];
     }
 
@@ -119,6 +120,29 @@ class SystemHealth
                 'offsite' => __("admin.system.offsite.{$offsite}"),
             ],
         );
+    }
+
+    /**
+     * Agrégateur de paiement : ce que le serveur sait sans l'appeler (aucune requête vers FedaPay à l'affichage).
+     * La date est celle du dernier webhook bien signé, notée par PaymentWebhookController.
+     */
+    private function payments(): array
+    {
+        if (config('payments.driver') !== 'fedapay') {
+            return $this->row('payments', 'off', 'payments_fake');
+        }
+        if (blank(config('payments.fedapay.secret_key')) || blank(config('payments.fedapay.webhook_secret'))) {
+            return $this->row('payments', 'down', 'payments_unconfigured');
+        }
+
+        $last = rescue(fn () => Cache::get('payments:last_webhook_at'), null, false);
+
+        return $this->row('payments', 'ok', 'payments', [
+            'mode' => __('admin.system.payment_modes.'.config('payments.fedapay.environment')),
+            'webhook' => $last
+                ? __('admin.system.webhook.last', ['date' => Carbon::parse($last)->timezone(config('duel.timezone'))->format('d/m/Y H:i')])
+                : __('admin.system.webhook.none'),
+        ]);
     }
 
     /** Number::fileSize écrit « KB » : l'interface est en français. */
