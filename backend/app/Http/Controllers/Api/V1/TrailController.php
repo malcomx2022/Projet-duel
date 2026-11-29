@@ -10,6 +10,7 @@ use App\Http\Resources\TrailResource;
 use App\Models\Trail;
 use App\Models\TrailPurchase;
 use App\Payments\Catalog;
+use App\Services\Analytics;
 use App\Services\Trails;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
@@ -23,11 +24,16 @@ class TrailController extends Controller
     }
 
     /** Un parcours et ses étapes ; le récit n'est rendu qu'à celui qui possède le parcours. */
-    public function show(Request $request, Trail $trail, Trails $trails): JsonResponse
+    public function show(Request $request, Trail $trail, Trails $trails, Analytics $analytics): JsonResponse
     {
         $trail = $trails->detail($trail, $request->user());
         // Dépublié : il n'existe plus que pour ceux qui le possèdent.
         abort_unless($trail->status === Trail::PUBLISHED || $trail->ownedPurchase, 404);
+
+        // La PWA ouvre le parcours avec « ?source=offer » quand le joueur suit l'offre de l'écran de résultat.
+        if ($request->query('source') === 'offer') {
+            $analytics->track('trail_offer_opened', $request->user()->id, ['trail_id' => $trail->id, 'type' => $trail->type]);
+        }
 
         return response()->json(['data' => (new TrailResource($trail))->resolve($request)]);
     }

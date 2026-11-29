@@ -7,6 +7,7 @@ use App\Models\Player;
 use App\Services\Cards;
 use App\Services\DuelEngine;
 use App\Services\Settings;
+use App\Services\Trails;
 use Illuminate\Http\Request;
 use Illuminate\Http\Resources\Json\JsonResource;
 
@@ -66,6 +67,8 @@ class DuelResource extends JsonResource
             'challenge_url' => $finished && $duel->mode !== 'daily'
                 ? rtrim(config('duel.frontend_url'), '/')."/#/defi/{$duel->id}-{$side}"
                 : null,
+            // Offre de parcours après une victoire : décidée ici, jamais dans le navigateur (lot 6).
+            'trail_offer' => $finished ? app(Trails::class)->offerAfter($duel, $me) : null,
         ];
     }
 }

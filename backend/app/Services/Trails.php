@@ -2,6 +2,7 @@
 
 namespace App\Services;
 
+use App\Models\Duel;
 use App\Models\Payment;
 use App\Models\Player;
 use App\Models\Trail;
@@ -10,6 +11,7 @@ use App\Payments\GatewayUnavailable;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Collection;
 use Illuminate\Database\UniqueConstraintViolationException;
+use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Str;
@@ -83,6 +85,78 @@ class Trails
     }
 
     /**
+     * L'offre de parcours à montrer sur l'écran de résultat de ce duel, ou nul. C'est le serveur qui décide :
+     * après une victoire seulement, pour un parcours en vente dont le thème a été joué dans ce duel et que le
+     * joueur ne possède pas, une fois par jour. Relire le même duel rend la même offre.
+     *
+     * @return array{trail_id: int, name: string, theme: string, mastery: int|null}|null
+     */
+    public function offerAfter(Duel $duel, Player $player): ?array
+    {
+        $features = app(Settings::class)->get('features', []);
+        if ($duel->state !== 'finished' || $duel->winner_id !== $player->id || ! ($features['trails'] ?? false) || ! ($features['purchases'] ?? false)) {
+            return null;
+        }
+
+        $day = now(config('duel.timezone'))->toDateString();
+        $shown = "trail_offer:{$player->id}:{$day}"; // le duel dont l'offre a été montrée ce jour
+        if (Cache::get($shown) !== $duel->id && $player->trail_offer_shown_on?->toDateString() === $day) {
+            return null;
+        }
+
+        $played = DB::table('duel_questions')->join('questions', 'questions.id', '=', 'duel_questions.question_id')
+            ->where('duel_questions.duel_id', $duel->id)->distinct()->pluck('questions.theme');
+
+        $trail = Trail::where('status', Trail::PUBLISHED)->whereIn('type', Trail::SELLABLE_TYPES)
+            ->where('country', config('duel.country'))->whereIn('theme', $played)
+            ->whereNotIn('id', TrailPurchase::where('beneficiary_id', $player->id)->whereIn('status', TrailPurchase::OWNED)->select('trail_id'))
+            ->with('translations')->orderBy('id')->first();
+        if ($trail === null) {
+            return null;
+        }
+
+        // La date sur le joueur fait foi (une offre par jour, même si le cache se vide) ; le cache dit pour quel duel.
+        $first = Player::whereKey($player->id)
+            ->where(fn (Builder $query) => $query->whereNull('trail_offer_shown_on')->orWhere('trail_offer_shown_on', '<', $day))
+            ->update(['trail_offer_shown_on' => $day]) === 1;
+        if ($first) {
+            Cache::put($shown, $duel->id, now()->addDay());
+            app(Analytics::class)->track('trail_offer_seen', $player->id, ['trail_id' => $trail->id, 'type' => $trail->type]);
+        } elseif (Cache::get($shown) !== $duel->id) {
+            return null; // un autre duel du joueur vient de prendre l'offre du jour
+        }
+
+        return [
+            'trail_id' => $trail->id,
+            'name' => (string) $trail->text($player->locale)?->name,
+            'theme' => $trail->theme,
+            'mastery' => $this->mastery($player, $trail->theme),
+        ];
+    }
+
+    /** Part de bonnes réponses du joueur sur ce thème, en pourcentage ; nul en dessous de cinq réponses. */
+    private function mastery(Player $player, string $theme): ?int
+    {
+        $answers = DB::table('duel_answers')
+            ->join('duel_questions', fn ($join) => $join
+                ->on('duel_questions.duel_id', '=', 'duel_answers.duel_id')
+                ->on('duel_questions.position', '=', 'duel_answers.position'))
+            ->join('questions', 'questions.id', '=', 'duel_questions.question_id')
+            ->where('duel_answers.player_id', $player->id)->whereNotNull('duel_answers.answered_at')
+            ->where('questions.theme', $theme)
+            ->selectRaw('count(*) as total, sum(case when duel_answers.is_correct then 1 else 0 end) as correct')
+            ->first();
+
+        return $answers->total >= 5 ? (int) round(100 * $answers->correct / $answers->total) : null;
+    }
+
+    /** Propriétés de mesure d'un achat : rien de personnel. */
+    private function measured(TrailPurchase $purchase, Trail $trail): array
+    {
+        return ['trail_id' => $trail->id, 'type' => $trail->type, 'gift' => $purchase->isGift()];
+    }
+
+    /**
      * Valide l'étape n de cet achat : par le code QR sur place, par la réponse à l'énigme à distance.
      * L'ordre est imposé ; la dernière étape termine le parcours.
      *
@@ -115,6 +189,9 @@ class Trails
 
             $last = $n === $trail->steps()->count();
             $purchase->forceFill(['steps_done' => $n] + ($last ? ['status' => TrailPurchase::COMPLETED, 'completed_at' => now()] : []))->save();
+            if ($last) {
+                app(Analytics::class)->track('trail_completed', $purchase->beneficiary_id, $this->measured($purchase, $trail));
+            }
 
             return [
                 'step' => $n,
@@ -167,6 +244,8 @@ class Trails
 
             return false;
         }
+
+        app(Analytics::class)->track('trail_purchased', $purchase->buyer_id, $this->measured($purchase, $trail));
 
         return true;
     }

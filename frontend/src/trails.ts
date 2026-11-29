@@ -51,7 +51,8 @@ export interface StepResult {
 
 export const getTrails = () => api<Trail[]>('/trails')
 
-export const getTrail = (id: number | string) => api<Trail>(`/trails/${id}`)
+/** fromOffer : le joueur arrive par l'offre de l'écran de résultat (le serveur le mesure). */
+export const getTrail = (id: number | string, fromOffer = false) => api<Trail>(`/trails/${id}${fromOffer ? '?source=offer' : ''}`)
 
 /** La même clé rejouée rend le même achat : un double appui ne débite qu'une fois. */
 export const buyTrail = (id: number, idempotencyKey: string, beneficiary?: string) =>

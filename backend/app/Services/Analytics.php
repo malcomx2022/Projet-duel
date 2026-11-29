@@ -18,9 +18,9 @@ use LogicException;
 class Analytics
 {
     /**
-     * Les cinq événements du lot 4, et les seules propriétés que chacun peut porter. Toute autre est écartée :
-     * c'est cette liste qui garantit qu'aucune donnée personnelle ne part. La question à laquelle chaque
-     * événement répond est dans docs/plans/lot-4.md (groupe D).
+     * Les cinq événements du lot 4 et les quatre des parcours (lot 6), et les seules propriétés que chacun peut
+     * porter. Toute autre est écartée : c'est cette liste qui garantit qu'aucune donnée personnelle ne part.
+     * La question à laquelle chaque événement répond est dans docs/plans/lot-4.md (groupe D) et lot-6.md (constat 9).
      */
     public const EVENTS = [
         'player_registered' => ['country', 'city', 'locale'],
@@ -28,6 +28,10 @@ class Analytics
         'daily_challenge_finished' => ['score', 'streak_days'],
         'challenge_accepted' => [],
         'phone_verified' => ['recovered'],
+        'trail_offer_seen' => ['trail_id', 'type'],
+        'trail_offer_opened' => ['trail_id', 'type'],
+        'trail_purchased' => ['trail_id', 'type', 'gift'],
+        'trail_completed' => ['trail_id', 'type', 'gift'],
     ];
 
     public function __construct(private Settings $settings, private Dispatcher $queue) {}

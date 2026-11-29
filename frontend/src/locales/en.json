@@ -175,6 +175,12 @@
     "refunded": "Payment refunded",
     "refundedHint": "This payment was refunded: the trail was removed."
   },
+  "offer": {
+    "title": "You know “{theme}” at {m}%",
+    "titleNew": "Want to go further?",
+    "hint": "The “{name}” trail goes further, and unlocks exclusive cards.",
+    "cta": "See the trail"
+  },
   "soon": "Coming soon.",
   "errors": {
     "network": "Connection failed. Check your network and try again.",

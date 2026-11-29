@@ -25,6 +25,8 @@ export interface GameOptions {
   paymentPolls: number
   /** Le premier achat échoue : l'agrégateur ne répond pas. */
   failPurchaseOnce: boolean
+  /** Le duel gagné porte une offre de parcours. */
+  offer: boolean
 }
 
 export interface Call {
@@ -45,7 +47,7 @@ export const diasporaCities = ['Lagos', 'Paris', 'Abidjan', 'Montréal']
 
 export async function mockGame(page: Page, options: Partial<GameOptions> = {}): Promise<{ calls: Call[]; to: (path: string) => Call[] }> {
   const state = { searchingPolls: 0, remainingMs: 8000, failAnswerOnce: false, city: 'Ouidah', phoneVerified: false, features: [] as string[], country: 'BJ', owned: false, stepsDone: 0, trailType: 'self_guided' as const,
-    paymentStatus: 'succeeded' as const, paymentPolls: 0, failPurchaseOnce: false, gift: false, ...options, answered: 0, score: 0, opponent: 0 }
+    paymentStatus: 'succeeded' as const, paymentPolls: 0, failPurchaseOnce: false, gift: false, offer: false, ...options, answered: 0, score: 0, opponent: 0 }
   const calls: Call[] = []
 
   const me = () => ({
@@ -67,6 +69,7 @@ export async function mockGame(page: Page, options: Partial<GameOptions> = {}): 
         opponent: searching ? null : { nickname: 'Adjoa_B', city: 'Porto-Novo', score: state.opponent },
         card: finished ? { code: 'requin', icon: 'requin', name: 'Requin de Béhanzin' } : null,
         challenge_url: finished ? `http://localhost:5173/#/defi/${DUEL}-a` : null,
+        trail_offer: finished && state.offer ? { trail_id: 1, name: 'Parcours exemple', theme: 'history', mastery: 70 } : null,
       },
     }
   }
@@ -167,7 +170,7 @@ export async function mockGame(page: Page, options: Partial<GameOptions> = {}): 
     }
 
     if (path === '/trails') return ok([trail()])
-    if (path === '/trails/1') return ok(trail(true))
+    if (path === '/trails/1') return ok(trail(true)) // « ?source=offer » compris : la mesure est l'affaire du serveur
     if (path === '/trails/1/purchases') {
       if (state.failPurchaseOnce) {
         state.failPurchaseOnce = false

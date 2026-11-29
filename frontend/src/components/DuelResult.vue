@@ -64,4 +64,21 @@ const shareUrl = computed(() =>
   >
     {{ t('result.share') }}
   </a>
+  <!-- Offre de parcours : présente seulement quand le serveur l'envoie (après une victoire, une fois par jour). -->
+  <section v-if="duel.trail_offer" class="mt-4 cousu bg-kaolin text-nuit rounded-2xl p-5" aria-labelledby="trail-offer">
+    <div class="flex items-center gap-3">
+      <Icone nom="porte" class="w-10 h-10 text-rouge flex-none" />
+      <h3 id="trail-offer" class="font-titre text-lg leading-tight">
+        {{
+          duel.trail_offer.mastery === null
+            ? t('offer.titleNew')
+            : t('offer.title', { theme: t(`themes.${duel.trail_offer.theme}`), m: duel.trail_offer.mastery })
+        }}
+      </h3>
+    </div>
+    <p class="text-sm mt-2">{{ t('offer.hint', { name: duel.trail_offer.name }) }}</p>
+    <RouterLink :to="{ name: 'parcours', query: { offre: duel.trail_offer.trail_id } }" class="btn inline-block bg-rouge text-kaolin px-5 py-2 mt-3">
+      {{ t('offer.cta') }}
+    </RouterLink>
+  </section>
 </template>

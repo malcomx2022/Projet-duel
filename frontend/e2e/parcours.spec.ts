@@ -175,3 +175,38 @@ test('l\'écran des étapes renvoie à la liste qui ne possède pas le parcours'
   await expect(page.getByRole('button', { name: 'Acheter' })).toBeVisible()
   await expect(page).toHaveURL(/#\/parcours$/)
 })
+
+// --- Groupe F : l'offre sur l'écran de résultat ---
+
+async function winDuel(page: import('@playwright/test').Page): Promise<void> {
+  await page.goto('/#/duel')
+  await page.getByRole('button', { name: 'Lancer un duel' }).click()
+  for (let position = 1; position <= 7; position++) {
+    await page.getByRole('button', { name: /Réponse juste/ }).click()
+    await page.getByRole('button', { name: position < 7 ? 'Question suivante' : 'Voir le résultat' }).click()
+  }
+  await expect(page.getByRole('heading', { name: 'Victoire' })).toBeVisible()
+}
+
+test('après une victoire, l\'offre envoyée par le serveur mène au parcours', async ({ page }) => {
+  await signedIn(page)
+  const game = await mockGame(page, { features: open, offer: true })
+  await winDuel(page)
+
+  const offer = page.getByRole('region', { name: 'Tu connais « Histoire » à 70 %' })
+  await expect(offer.getByText('Le parcours « Parcours exemple » va plus loin, et débloque des cartes exclusives.')).toBeVisible()
+  await offer.getByRole('link', { name: 'Voir le parcours' }).click()
+
+  await expect(page.getByRole('heading', { name: 'Parcours exemple' })).toBeVisible()
+  // L'ouverture de l'offre est signalée au serveur, qui la mesure.
+  expect(game.to('/trails/1?source=offer')).toHaveLength(1)
+})
+
+test('sans offre du serveur, l\'écran de résultat n\'en invente pas', async ({ page }) => {
+  await signedIn(page)
+  const game = await mockGame(page, { features: open })
+  await winDuel(page)
+
+  await expect(page.getByRole('link', { name: 'Voir le parcours' })).toHaveCount(0)
+  expect(game.to('/trails/1?source=offer')).toHaveLength(0)
+})

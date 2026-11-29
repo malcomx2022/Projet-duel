@@ -15,6 +15,8 @@ export interface DuelState {
   opponent: { nickname: string; city: string; score: number } | null
   card: { code: string; icon: string; name: string } | null
   challenge_url: string | null
+  /** Parcours proposé après une victoire : le serveur décide, l'écran affiche. */
+  trail_offer: { trail_id: number; name: string; theme: string; mastery: number | null } | null
 }
 
 export interface DuelQuestion {

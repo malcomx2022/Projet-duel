@@ -1,13 +1,14 @@
 <script setup lang="ts">
 import { computed, onMounted, ref } from 'vue'
 import { useI18n } from 'vue-i18n'
-import { useRouter } from 'vue-router'
+import { useRoute, useRouter } from 'vue-router'
 import { ApiError, errorMessage, fieldErrorsOf } from '../api'
 import Icone from '../components/Icone.vue'
 import { useSession } from '../stores/session'
-import { buyTrail, getTrails, money, trailColors, type Trail } from '../trails'
+import { buyTrail, getTrail, getTrails, money, trailColors, type Trail } from '../trails'
 
 const { t, locale } = useI18n()
+const route = useRoute()
 const router = useRouter()
 const session = useSession()
 
@@ -62,7 +63,12 @@ function toggleGift(trail: Trail): void {
   buyError.value = null
 }
 
-onMounted(load)
+onMounted(() => {
+  // Arrivée par l'offre de l'écran de résultat : le serveur le note. Un échec ici ne gêne personne.
+  if (typeof route.query.offre === 'string') void getTrail(route.query.offre, true).catch(() => undefined)
+
+  return load()
+})
 </script>
 
 <template>

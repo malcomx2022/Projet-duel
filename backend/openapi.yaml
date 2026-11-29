@@ -714,6 +714,11 @@ paths:
       parameters:
         - $ref: '#/components/parameters/TrailId'
         - $ref: '#/components/parameters/AcceptLanguage'
+        - name: source
+          in: query
+          required: false
+          schema: { type: string, enum: [offer] }
+          description: « offer » quand le joueur arrive par l'offre de l'écran de résultat (mesure seulement).
       responses:
         '200':
           description: Le parcours.
@@ -1032,7 +1037,7 @@ components:
             duel: { $ref: '#/components/schemas/Duel' }
     Duel:
       type: object
-      required: [id, mode, state, side, outcome, questions_count, seconds, channel, me, opponent, card, challenge_url]
+      required: [id, mode, state, side, outcome, questions_count, seconds, channel, me, opponent, card, challenge_url, trail_offer]
       properties:
         id: { type: string, minLength: 26, maxLength: 26 }
         side: { type: string, enum: [a, b], description: Côté du joueur connecté dans les événements du temps réel }
@@ -1079,6 +1084,21 @@ components:
         challenge_url:
           type: [string, 'null']
           description: Lien à partager pour défier un ami sur cette partie.
+        trail_offer:
+          description: >
+            Parcours à proposer sur l'écran de résultat, ou nul. Décidé par le serveur : après une victoire
+            seulement, pour un parcours en vente dont le thème a été joué dans ce duel, une fois par jour.
+          oneOf:
+            - type: object
+              required: [trail_id, name, theme, mastery]
+              properties:
+                trail_id: { type: integer }
+                name: { type: string }
+                theme: { type: string }
+                mastery:
+                  type: [integer, 'null']
+                  description: Part de bonnes réponses du joueur sur ce thème, en pourcentage. Nul en dessous de cinq réponses.
+            - { type: 'null' }
     DuelQuestion:
       type: object
       required: [position, total, decisive, question_id, theme, prompt, answers, seconds, remaining_ms]

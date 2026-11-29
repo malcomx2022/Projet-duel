@@ -167,3 +167,7 @@ Parcours guidés et de groupe à la vente, épisodes quotidiens, certificat, ré
 - Groupe E : pas de lecteur de code QR dans la PWA. Le code QR imprimé sur un lieu contient l'adresse `{PWA}/#/parcours/{id}?code={code}` : l'appareil photo du téléphone l'ouvre, le champ est rempli, le joueur valide. Le code se saisit aussi à la main.
 - Groupe E : l'adresse de retour donnée à FedaPay devient `{PWA}/#/paiement/{id}` (elle était sans `#`, donc introuvable sur un hébergement statique). Non vérifié : que FedaPay garde la partie après `#` au retour.
 - Groupe E : après un paiement, l'écran mène à la liste des parcours, pas au parcours lui-même (un parcours offert n'est pas chez celui qui paie).
+- Groupe F : le déclenchement « au passage d'un palier » n'est pas codé à part. Hors défaite, la maîtrise d'un thème ne bouge que si le duel portait une question de ce thème : ce cas est déjà celui de « victoire avec une question du thème ». Une égalité ne déclenche rien.
+- Groupe F : `mastery` est nul en dessous de cinq réponses sur le thème ; l'écran dit alors « Envie d'aller plus loin ? » au lieu d'un pourcentage.
+- Groupe F : `trail_offer_seen` porte `trail_id` et `type` ; `trail_purchased` et `trail_completed` portent en plus `gift`. Aucun ne porte la maîtrise ni rien de personnel.
+- Groupe F : l'offre mène à la liste des parcours (`/parcours?offre={id}`), d'où part `GET /trails/{id}?source=offer`.

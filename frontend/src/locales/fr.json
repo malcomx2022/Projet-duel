@@ -175,6 +175,12 @@
     "refunded": "Paiement remboursé",
     "refundedHint": "Ce paiement a été remboursé : le parcours a été retiré."
   },
+  "offer": {
+    "title": "Tu connais « {theme} » à {m} %",
+    "titleNew": "Envie d'aller plus loin ?",
+    "hint": "Le parcours « {name} » va plus loin, et débloque des cartes exclusives.",
+    "cta": "Voir le parcours"
+  },
   "soon": "Bientôt disponible.",
   "errors": {
     "network": "Connexion impossible. Vérifie ton réseau et réessaie.",
