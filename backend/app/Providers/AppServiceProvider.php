@@ -3,6 +3,8 @@
 namespace App\Providers;
 
 use App\Models\AdminUser;
+use App\Models\ApiEndpointSetting;
+use App\Models\ApiKey;
 use App\Models\AuditLog;
 use App\Models\CheatFlag;
 use App\Models\Creator;
@@ -22,6 +24,7 @@ use App\Models\TrailPurchase;
 use App\Models\TrailStep;
 use App\Models\TrailStepTranslation;
 use App\Models\TrailTranslation;
+use App\Models\Webhook;
 use App\Payments\FakeGateway;
 use App\Payments\FedaPayGateway;
 use App\Payments\PaymentGateway;
@@ -87,6 +90,9 @@ class AppServiceProvider extends ServiceProvider
             'trail_step' => TrailStep::class,
             'trail_step_translation' => TrailStepTranslation::class,
             'trail_purchase' => TrailPurchase::class,
+            'api_key' => ApiKey::class,
+            'api_endpoint_setting' => ApiEndpointSetting::class,
+            'webhook' => Webhook::class,
         ]);
 
         // Par joueur et par jour : sans plafond, quelques comptes feraient repasser toute la banque « À valider ».
