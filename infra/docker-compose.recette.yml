@@ -49,11 +49,11 @@ services:
       - certificats:/letsencrypt
     networks: [interne]
 
-  # Migre la base, puis s'arrête. L'application ne démarre qu'après.
+  # Migre la base et met « Points d'accès » à jour, puis s'arrête. L'application ne démarre qu'après.
   migrate:
     <<: *app
     restart: "no"
-    command: php artisan migrate --force
+    command: sh -c "php artisan migrate --force && php artisan api:sync-endpoints"
 
   # API et administration (FrankenPHP).
   app:

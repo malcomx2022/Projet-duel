@@ -3,6 +3,7 @@
 use App\Exceptions\ApiExceptionRenderer;
 use App\Http\Middleware\AuthenticatePartner;
 use App\Http\Middleware\CheckMaintenance;
+use App\Http\Middleware\EnforceEndpointSetting;
 use App\Http\Middleware\EnsureFeatureEnabled;
 use App\Http\Middleware\EnsurePlayerActive;
 use App\Http\Middleware\SetApiLocale;
@@ -21,7 +22,7 @@ return Application::configure(basePath: dirname(__DIR__))
     // Autorisation des canaux privés : /api/v1/broadcasting/auth, avec le jeton du joueur, comme le reste du jeu.
     ->withBroadcasting(__DIR__.'/../routes/channels.php', [
         'prefix' => 'api/v1',
-        'middleware' => ['api', 'auth:sanctum', EnsurePlayerActive::class],
+        'middleware' => ['api', EnforceEndpointSetting::class, 'auth:sanctum', EnsurePlayerActive::class],
     ])
     ->withMiddleware(function (Middleware $middleware) {
         // Sans jeton, l'API répond 401 en JSON, même si le client n'envoie pas Accept: application/json.
@@ -32,7 +33,12 @@ return Application::configure(basePath: dirname(__DIR__))
 
         // « feature:trails » sur une route : 503 endpoint_disabled tant que la fonctionnalité est coupée dans les réglages.
         // « partner:trails:read » : clé d'API d'un partenaire, avec la portée demandée (lot 7).
-        $middleware->alias(['feature' => EnsureFeatureEnabled::class, 'partner' => AuthenticatePartner::class]);
+        // « endpoint » : réglage du point d'accès (coupé, limite par minute), sur toutes les routes de l'API.
+        $middleware->alias([
+            'feature' => EnsureFeatureEnabled::class,
+            'partner' => AuthenticatePartner::class,
+            'endpoint' => EnforceEndpointSetting::class,
+        ]);
 
         $middleware->redirectGuestsTo(fn (Request $request) => $request->is('api/*') ? null : '/admin/login');
     })

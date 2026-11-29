@@ -4,6 +4,7 @@ use App\Models\Duel;
 use App\Models\Player;
 use App\Models\Question;
 use App\Services\DuelEngine;
+use App\Services\Endpoints;
 use Database\Factories\QuestionFactory;
 use Illuminate\Database\Events\QueryExecuted;
 use Illuminate\Support\Facades\DB;
@@ -23,6 +24,10 @@ beforeEach(function () {
         $this->duel->questions()->attach($question->id, ['position' => $index + 1]);
     }
     $this->token = $this->a->createToken('game')->plainTextToken;
+
+    // Les réglages des points d'accès (lot 7) vivent en cache jusqu'à leur prochain changement :
+    // leur premier chargement n'est pas le coût d'un appel du jeu.
+    app(Endpoints::class)->for('GET', '/api/v1/cards');
 });
 
 /** @return array{0: TestResponse, 1: list<string>} La réponse et les requêtes SQL qu'elle a coûtées */

@@ -1,0 +1,100 @@
+<?php
+
+namespace App\Services;
+
+use App\Models\ApiEndpointSetting;
+use Illuminate\Routing\Route as RoutingRoute;
+use Illuminate\Support\Collection;
+use Illuminate\Support\Facades\Cache;
+use Illuminate\Support\Facades\Route;
+
+/**
+ * Réglages des points d'accès de l'API (module « Points d'accès ») : activé ou non, limite par minute.
+ * Lus en cache : aucune requête en base de plus par appel du jeu. Le cache se vide dès qu'un réglage change
+ * (App\Models\ApiEndpointSetting).
+ */
+class Endpoints
+{
+    public const CACHE_KEY = 'api:endpoints';
+
+    /** Ne se coupe jamais : c'est lui qui dit si le service répond. */
+    public const ALWAYS_OPEN = ['GET /api/v1/health'];
+
+    /** Fermés tant qu'un administrateur ne les ouvre pas (constat 6 du plan du lot 7), même sans ligne en base. */
+    public const CLOSED_BY_DEFAULT = ['GET /api/v1/partner/questions'];
+
+    /** @return array{enabled: bool, limit: ?int} */
+    public function for(string $method, string $path): array
+    {
+        $key = "{$method} {$path}";
+
+        if (in_array($key, self::ALWAYS_OPEN, true)) {
+            return ['enabled' => true, 'limit' => null];
+        }
+
+        $settings = Cache::rememberForever(self::CACHE_KEY, fn () => ApiEndpointSetting::all()
+            ->mapWithKeys(fn (ApiEndpointSetting $setting) => [
+                "{$setting->method} {$setting->path}" => ['enabled' => $setting->enabled, 'limit' => $setting->limit_per_minute],
+            ])->all());
+
+        // Une route que la synchronisation n'a pas encore vue est ouverte, sauf celles qui naissent fermées.
+        return $settings[$key] ?? ['enabled' => ! in_array($key, self::CLOSED_BY_DEFAULT, true), 'limit' => null];
+    }
+
+    public static function flush(): void
+    {
+        Cache::forget(self::CACHE_KEY);
+    }
+
+    /**
+     * Ajoute une ligne par route nouvelle de l'API. Ne touche à aucun réglage déjà fait, et ne supprime rien :
+     * une route disparue est seulement signalée.
+     *
+     * @return array{added: list<string>, missing: list<string>}
+     */
+    public function sync(): array
+    {
+        $routes = $this->routes();
+        $known = ApiEndpointSetting::all()->keyBy(fn (ApiEndpointSetting $setting) => "{$setting->method} {$setting->path}");
+        $added = [];
+
+        foreach ($routes as $key => $route) {
+            if ($known->has($key)) {
+                continue;
+            }
+
+            [$method, $path] = explode(' ', $key, 2);
+            ApiEndpointSetting::create([
+                'method' => $method,
+                'path' => $path,
+                'auth' => $this->auth($route),
+                'enabled' => ! in_array($key, self::CLOSED_BY_DEFAULT, true),
+            ]);
+            $added[] = $key;
+        }
+
+        return ['added' => $added, 'missing' => $known->keys()->diff($routes->keys())->values()->all()];
+    }
+
+    /** @return Collection<string, RoutingRoute> « GET /api/v1/cards » => la route */
+    private function routes(): Collection
+    {
+        return collect(Route::getRoutes()->getRoutes())
+            ->filter(fn (RoutingRoute $route) => str_starts_with($route->uri(), 'api/v1/'))
+            ->flatMap(fn (RoutingRoute $route) => collect($route->methods())
+                ->reject(fn (string $method) => $method === 'HEAD')
+                ->mapWithKeys(fn (string $method) => ["{$method} /{$route->uri()}" => $route]));
+    }
+
+    private function auth(RoutingRoute $route): string
+    {
+        $middleware = array_filter($route->gatherMiddleware(), 'is_string');
+
+        return match (true) {
+            in_array('auth:sanctum', $middleware, true) => 'player',
+            preg_grep('/^partner:/', $middleware) !== [] => 'api_key',
+            str_contains($route->uri(), 'webhooks/payments') => 'signature',
+            default => 'none',
+        };
+    }
+}

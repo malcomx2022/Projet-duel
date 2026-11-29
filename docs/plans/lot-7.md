@@ -150,3 +150,12 @@ Les événements partent après la transaction, par la file d'attente : un envoi
 - **Le onzième webhook d'une clé** répond `409 conflict`.
 - **L'adresse d'un webhook** est jugée sur toutes les adresses IPv4 et IPv6 de son nom ; un nom qui ne se résout pas est refusé. Le contrôle sera rejoué à chaque envoi (groupe E), car un nom peut changer d'adresse après la déclaration.
 - **`Leaderboards::cities()`** accepte désormais l'absence de joueur ; le champ `mine` ne sort alors pas.
+
+### Groupe D (points d'accès réglables)
+
+- **L'intergiciel `endpoint` passe avant l'authentification.** Un point d'accès coupé répond 503 à tout le monde, clé ou non, et cet appel n'est pas au journal des appels. La limite réglée se compte par jeton présenté, à défaut par adresse : elle borne un joueur ou un partenaire, pas un flot de jetons inventés, que l'authentification rejette de toute façon.
+- **Une route à objet lié** (`/duels/{duel}`, `/payments/{payment}`…) répond 404 avant 503 quand l'objet n'existe pas : la liaison se fait plus tôt.
+- **`GET /partner/questions` naît fermé** par `Endpoints::CLOSED_BY_DEFAULT`, avec ou sans ligne en base ; la fonctionnalité provisoire `partner_questions` du groupe C a disparu.
+- **Une route que la synchronisation n'a pas encore vue est ouverte** : un déploiement ne coupe rien par oubli. `api:sync-endpoints` suit la migration dans `infra/docker-compose.recette.yml`.
+- **La colonne `description` reste vide** à la synchronisation : `openapi.yaml` ne se lit pas en production (`symfony/yaml` n'y est pas installé). Elle se remplira à la main dans l'administration.
+- **`GET /health` a sa ligne** dans la table, pour figurer dans la liste, mais son réglage n'est jamais lu.

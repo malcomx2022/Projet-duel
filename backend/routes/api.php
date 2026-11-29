@@ -17,7 +17,8 @@ use App\Http\Controllers\Api\V1\TrailController;
 use App\Http\Middleware\EnsurePlayerActive;
 use Illuminate\Support\Facades\Route;
 
-Route::prefix('v1')->group(function () {
+// « endpoint » : chaque route peut être coupée ou limitée depuis « Points d'accès » (sauf /health).
+Route::prefix('v1')->middleware('endpoint')->group(function () {
     Route::get('/health', HealthController::class);
     Route::post('/players', [PlayerController::class, 'store'])->middleware('throttle:player-creation');
     // Confirmation de l'agrégateur de paiement : pas de jeton, la signature du webhook fait foi.
@@ -59,8 +60,8 @@ Route::prefix('v1')->group(function () {
         // Les parcours coupés dans le jeu ne se montrent pas non plus aux partenaires.
         Route::get('/trails', [PartnerController::class, 'trails'])->middleware(['partner:trails:read', 'feature:trails']);
         // Livre des questions avec leur bonne réponse : fermé tant que personne ne l'ouvre (constat 6 du plan).
-        // « partner_questions » n'est dans aucun réglage : l'interrupteur arrive avec « Points d'accès » (groupe D).
-        Route::get('/questions', [PartnerController::class, 'questions'])->middleware(['partner:questions:read', 'feature:partner_questions']);
+        // L'interrupteur est dans « Points d'accès » (App\Services\Endpoints::CLOSED_BY_DEFAULT).
+        Route::get('/questions', [PartnerController::class, 'questions'])->middleware('partner:questions:read');
         Route::post('/webhooks', [PartnerController::class, 'storeWebhook'])->middleware('partner:webhooks:manage');
     });
 });

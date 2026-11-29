@@ -1,14 +1,13 @@
 <?php
 
+use App\Models\ApiEndpointSetting;
 use App\Models\ApiKey;
-use App\Models\ApiRequestLog;
 use App\Models\AuditLog;
 use App\Models\Player;
 use App\Models\Question;
 use App\Models\Trail;
 use App\Models\Webhook;
 use App\Rules\PublicHttpsUrl;
-use App\Services\Settings;
 use Illuminate\Support\Facades\DB;
 
 // Lot 7, groupe C : les quatre points d'accès des partenaires.
@@ -24,9 +23,7 @@ function asPartner(string ...$scopes): array
 
 function partnerQuestionsOn(): void
 {
-    app(Settings::class)->set('features', [
-        'trails' => false, 'purchases' => false, 'tournaments' => false, 'whatsapp_bot' => false, 'partner_questions' => true,
-    ]);
+    ApiEndpointSetting::create(['method' => 'GET', 'path' => '/api/v1/partner/questions', 'auth' => 'api_key', 'enabled' => true]);
 }
 
 const PARTNER_WEBHOOK = ['url' => 'https://8.8.8.8/duelbenin/evenements', 'events' => ['trail.completed']];
@@ -47,6 +44,8 @@ it('rend le classement des villes à un partenaire, sans le champ « mine »', f
 });
 
 it('exige une clé et la bonne portée sur chaque route', function () {
+    partnerQuestionsOn();
+
     foreach (['/leaderboards/cities', '/trails', '/questions?theme=history'] as $path) {
         expectContract($this->getJson("/api/v1/partner{$path}")->assertStatus(401), 'get', '/partner'.strtok($path, '?'));
         expectContract($this->getJson("/api/v1/partner{$path}", asPartner('webhooks:manage'))->assertStatus(403), 'get', '/partner'.strtok($path, '?'));
@@ -98,8 +97,10 @@ it('garde les questions fermées par défaut, même avec la portée', function (
         ->assertStatus(503)->assertJsonPath('error.code', 'endpoint_disabled');
     expectContract($response, 'get', '/partner/questions');
 
-    expect($response->getContent())->not->toContain('correct_index')
-        ->and(ApiRequestLog::sole()->status_code)->toBe(503);
+    expect($response->getContent())->not->toContain('correct_index');
+
+    // Fermé avant même la lecture de la clé : rien à apprendre sans y être invité.
+    $this->getJson('/api/v1/partner/questions?theme=history')->assertStatus(503);
 });
 
 it('rend, une fois ouvert, les questions publiées du thème demandé', function () {
