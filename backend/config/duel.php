@@ -46,4 +46,7 @@ return [
 
     'player_creation_per_hour' => (int) env('DUEL_PLAYER_CREATION_PER_HOUR', 30),
 
+    // Jours de conservation du journal des appels des partenaires et des envois des webhooks (lot 7).
+    'api_log_keep_days' => 90,
+
 ];

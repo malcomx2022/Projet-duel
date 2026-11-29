@@ -131,3 +131,12 @@ Les événements partent après la transaction, par la file d'attente : un envoi
 ## Hors du lot
 
 `GET /partner/reports/sponsors/{id}` et les rapports sponsors (lot 8), le module « Intégrations », la collection Postman, les packs de questions de la marque blanche, un mode test des clés, la rotation automatique des secrets, un portail où le partenaire gère lui-même ses clés.
+
+## Écarts constatés en cours de lot
+
+### Groupe B (clés d'API)
+
+- **Le journal des appels ne garde que les appels passés sous le quota.** Une clé inconnue ou révoquée (401) et un appel au-delà du quota (429) n'écrivent rien : sinon, insister suffirait à remplir la base. Un refus de portée (403) est noté.
+- **Une clé révoquée reste révoquée**, même régénérée : il faut en créer une autre.
+- **La purge passe par `model:prune`** de Laravel, planifié chaque nuit à 3 h 30, plutôt que par une commande du projet. La durée est dans `config/duel.php` (`api_log_keep_days`, 90).
+- **Les routes des partenaires arrivent au groupe C** : l'intergiciel `partner` est vérifié sur une route d'essai, déclarée dans le test seulement.

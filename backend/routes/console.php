@@ -14,3 +14,6 @@ Schedule::command('backup:run')->dailyAt('03:00')->timezone(config('duel.timezon
 
 // Paiements restés en attente (lot 5) : relus chez l'agrégateur, puis abandonnés passé le délai des réglages.
 Schedule::command('payments:expire')->everyFiveMinutes()->withoutOverlapping();
+
+// Journal des appels des partenaires et envois des webhooks (lot 7) : purgés après 90 jours, après la sauvegarde.
+Schedule::command('model:prune')->dailyAt('03:30')->timezone(config('duel.timezone'))->withoutOverlapping();

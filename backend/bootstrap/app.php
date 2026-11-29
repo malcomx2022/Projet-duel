@@ -1,6 +1,7 @@
 <?php
 
 use App\Exceptions\ApiExceptionRenderer;
+use App\Http\Middleware\AuthenticatePartner;
 use App\Http\Middleware\CheckMaintenance;
 use App\Http\Middleware\EnsureFeatureEnabled;
 use App\Http\Middleware\EnsurePlayerActive;
@@ -30,7 +31,8 @@ return Application::configure(basePath: dirname(__DIR__))
         $middleware->append([SetApiLocale::class, CheckMaintenance::class]);
 
         // « feature:trails » sur une route : 503 endpoint_disabled tant que la fonctionnalité est coupée dans les réglages.
-        $middleware->alias(['feature' => EnsureFeatureEnabled::class]);
+        // « partner:trails:read » : clé d'API d'un partenaire, avec la portée demandée (lot 7).
+        $middleware->alias(['feature' => EnsureFeatureEnabled::class, 'partner' => AuthenticatePartner::class]);
 
         $middleware->redirectGuestsTo(fn (Request $request) => $request->is('api/*') ? null : '/admin/login');
     })
