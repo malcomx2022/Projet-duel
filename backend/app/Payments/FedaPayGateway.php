@@ -66,7 +66,7 @@ class FedaPayGateway implements PaymentGateway
                 'description' => "Duel Bénin : {$payment->product}",
                 'amount' => $payment->amount,
                 'currency' => ['iso' => $payment->currency],
-                'callback_url' => rtrim(config('duel.frontend_url'), '/')."/paiement/{$payment->id}",
+                'callback_url' => rtrim(config('duel.frontend_url'), '/')."/#/paiement/{$payment->id}", // adresses en #, comme la PWA
                 'custom_metadata' => ['payment_id' => $payment->id],
             ]);
             $token = $transaction->generateToken();

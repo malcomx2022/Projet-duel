@@ -5,8 +5,10 @@ import Arrivee from './views/Arrivee.vue'
 import Carnet from './views/Carnet.vue'
 import Duel from './views/Duel.vue'
 import Ligues from './views/Ligues.vue'
+import Paiement from './views/Paiement.vue'
+import Parcours from './views/Parcours.vue'
+import ParcoursEtapes from './views/ParcoursEtapes.vue'
 import Telephone from './views/Telephone.vue'
-import Vide from './views/Vide.vue'
 
 // Les cinq entrées de la navigation basse, dans l'ordre de demo/jeu/index.html, avec leur icône.
 export const navigation = [
@@ -30,8 +32,12 @@ export const router = createRouter({
     { path: '/carnet', name: 'carnet', component: Carnet },
     // Hors navigation basse : on y entre depuis l'accueil (écart avec la démo, constat 2 du plan du lot 4).
     { path: '/telephone', name: 'telephone', component: Telephone },
-    // Décision du 19 novembre 2026 : l'onglet reste visible, « Bientôt disponible », jusqu'au lot 6.
-    { path: '/parcours', name: 'parcours', component: Vide },
+    // Parcours (lot 6). L'onglet affiche « Bientôt disponible » tant que la fonctionnalité est coupée.
+    { path: '/parcours', name: 'parcours', component: Parcours },
+    // Le code QR d'un lieu mène ici, avec « ?code=… ».
+    { path: '/parcours/:id', name: 'parcours-etapes', component: ParcoursEtapes },
+    // Retour de la page de l'agrégateur de paiement.
+    { path: '/paiement/:id', name: 'paiement', component: Paiement },
     { path: '/:pathMatch(.*)*', redirect: '/' },
   ],
 })

@@ -163,3 +163,7 @@ Parcours guidés et de groupe à la vente, épisodes quotidiens, certificat, ré
 - Groupe D : un parcours dépublié reste lisible et jouable par ceux qui le possèdent (`GET /trails`, `GET /trails/{trail}`) ; il n'est plus vendu.
 - Groupe D : le module « Paiements » affiche « Parcours « nom » » et signale un paiement encaissé qui n'a rien livré.
 - Groupe D : le code du QR s'affiche en texte dans l'administration ; l'image du code QR et son impression ne sont pas faites.
+- Groupe E : l'achat et le cadeau se font depuis la liste, comme dans la démo ; l'écran des étapes (`/parcours/{id}`) n'existe que pour celui qui possède le parcours. La liste ne détaille pas les étapes d'un parcours possédé : elle donne l'avancement et mène à l'écran des étapes.
+- Groupe E : pas de lecteur de code QR dans la PWA. Le code QR imprimé sur un lieu contient l'adresse `{PWA}/#/parcours/{id}?code={code}` : l'appareil photo du téléphone l'ouvre, le champ est rempli, le joueur valide. Le code se saisit aussi à la main.
+- Groupe E : l'adresse de retour donnée à FedaPay devient `{PWA}/#/paiement/{id}` (elle était sans `#`, donc introuvable sur un hébergement statique). Non vérifié : que FedaPay garde la partie après `#` au retour.
+- Groupe E : après un paiement, l'écran mène à la liste des parcours, pas au parcours lui-même (un parcours offert n'est pas chez celui qui paie).

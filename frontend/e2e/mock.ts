@@ -13,29 +13,46 @@ export interface GameOptions {
   failAnswerOnce: boolean
   city: string
   phoneVerified: boolean
+  /** Fonctionnalités actives rendues par /me (trails, purchases). */
+  features: string[]
+  country: string
+  /** Parcours : le joueur le possède déjà, avec ce nombre d'étapes faites. */
+  owned: boolean
+  stepsDone: number
+  trailType: 'self_guided' | 'remote'
+  /** Statut final du paiement, après « paymentPolls » lectures en attente. */
+  paymentStatus: 'succeeded' | 'failed'
+  paymentPolls: number
+  /** Le premier achat échoue : l'agrégateur ne répond pas. */
+  failPurchaseOnce: boolean
 }
 
 export interface Call {
   method: string
   path: string
   body: unknown
+  /** En-tête Idempotency-Key, quand il est envoyé. */
+  key?: string
 }
 
 const DUEL = '01jd0000000000000000000001'
 const TOTAL = 7
+const PURCHASE = '01jd0000000000000000000002'
+const PAYMENT = '01jd0000000000000000000003'
 
 export const homeCities = ['Ouidah', 'Cotonou', 'Abomey', 'Abomey-Calavi', 'Parakou', 'Porto-Novo']
 export const diasporaCities = ['Lagos', 'Paris', 'Abidjan', 'Montréal']
 
 export async function mockGame(page: Page, options: Partial<GameOptions> = {}): Promise<{ calls: Call[]; to: (path: string) => Call[] }> {
-  const state = { searchingPolls: 0, remainingMs: 8000, failAnswerOnce: false, city: 'Ouidah', phoneVerified: false, ...options, answered: 0, score: 0, opponent: 0 }
+  const state = { searchingPolls: 0, remainingMs: 8000, failAnswerOnce: false, city: 'Ouidah', phoneVerified: false, features: [] as string[], country: 'BJ', owned: false, stepsDone: 0, trailType: 'self_guided' as const,
+    paymentStatus: 'succeeded' as const, paymentPolls: 0, failPurchaseOnce: false, gift: false, ...options, answered: 0, score: 0, opponent: 0 }
   const calls: Call[] = []
 
   const me = () => ({
-    player: { id: '01jd0000000000000000000000', nickname: 'Koffi_229', city: state.city, country: 'BJ', locale: 'fr', elo: 1200, streak_days: 3, phone_verified: state.phoneVerified },
+    player: { id: '01jd0000000000000000000000', nickname: 'Koffi_229', city: state.city, country: state.country, locale: 'fr', elo: 1200, streak_days: 3, phone_verified: state.phoneVerified },
     cards_count: 2,
     season: { name: 'Vodun', starts_on: '2026-12-28', ends_on: '2027-01-17' },
-    features: [],
+    features: state.features,
   })
 
   const duel = (searching = false) => {
@@ -54,6 +71,31 @@ export async function mockGame(page: Page, options: Partial<GameOptions> = {}): 
     }
   }
 
+  // Un parcours à deux étapes. Le code d'une étape (« CODE-n ») n'apparaît dans aucune réponse, comme sur le serveur.
+  const trail = (withSteps = false) => {
+    const status = (position: number) => (!state.owned || position > state.stepsDone + 1 ? 'locked' : position <= state.stepsDone ? 'done' : 'current')
+
+    return {
+      id: 1, name: 'Parcours exemple', type: state.trailType, summary: 'Deux étapes à pied.', icon: 'porte', steps_count: 2,
+      price: { amount: 2000, currency: 'XOF' },
+      display_price: state.country === 'FR' ? { amount: 10, currency: 'EUR' } : null,
+      purchase: state.owned ? { id: PURCHASE, status: state.stepsDone >= 2 ? 'completed' : 'active', steps_done: state.stepsDone, gift_from: null } : null,
+      ...(withSteps && {
+        steps: [1, 2].map((position) => ({
+          position, title: position === 1 ? 'Le départ' : "L'arrivée", status: status(position),
+          story: status(position) === 'locked' ? null : `Récit de l'étape ${position}.`,
+          riddle: status(position) === 'locked' ? null : `Énigme de l'étape ${position} ?`,
+        })),
+      }),
+    }
+  }
+
+  const payment = (status: string) => ({
+    id: PAYMENT, status, amount: 2000, currency: 'XOF', product: 'trail:1', created_at: '2026-12-28T10:00:00Z',
+    // La vraie page est celle de l'agrégateur ; ici le retour est immédiat.
+    checkout_url: status === 'pending' ? `http://localhost:5173/#/paiement/${PAYMENT}` : null,
+  })
+
   const cities = (kind: string) =>
     (kind === 'diaspora' ? diasporaCities : homeCities).map((city, index) => ({
       rank: index + 1, city, country: 'BJ', points: Math.max(0, 500 - index * 120), mine: city === state.city,
@@ -70,7 +112,7 @@ export async function mockGame(page: Page, options: Partial<GameOptions> = {}): 
     const path = url.pathname.replace('/api/v1', '')
     const method = request.method()
     const body = request.postDataJSON()
-    calls.push({ method, path: path + url.search, body })
+    calls.push({ method, path: path + url.search, body, key: request.headers()['idempotency-key'] })
 
     const ok = (data: unknown, status = 200) => route.fulfill({ status, json: { data } })
     const conflict = () => route.fulfill({ status: 409, json: { error: { code: 'conflict', message: 'Conflit.', details: null } } })
@@ -122,6 +164,40 @@ export async function mockGame(page: Page, options: Partial<GameOptions> = {}): 
         explanation: 'Explication de la réponse.', points: correct ? 143 : 0, elapsed_ms: 1000,
         score: state.score, opponent_score: state.opponent, finished: state.answered >= TOTAL,
       })
+    }
+
+    if (path === '/trails') return ok([trail()])
+    if (path === '/trails/1') return ok(trail(true))
+    if (path === '/trails/1/purchases') {
+      if (state.failPurchaseOnce) {
+        state.failPurchaseOnce = false
+        return route.fulfill({ status: 502, json: { error: { code: 'payment_provider_unavailable', message: 'Le service de paiement ne répond pas.', details: null } } })
+      }
+      if (body.beneficiary === 'Inconnu_000') {
+        return route.fulfill({ status: 422, json: { error: { code: 'validation_failed', message: 'Données invalides.', details: { beneficiary: ['Joueur introuvable.'] } } } })
+      }
+      state.gift = Boolean(body.beneficiary)
+
+      return ok({ id: PURCHASE, status: 'pending', trail_id: 1, gift: state.gift, beneficiary: body.beneficiary ?? null, payment: payment('pending') }, 201)
+    }
+    if (path === `/payments/${PAYMENT}`) {
+      if (state.paymentPolls-- > 0) return ok(payment('pending'))
+      // Un parcours offert s'ouvre chez le proche, pas chez celui qui paie.
+      if (state.paymentStatus === 'succeeded' && !state.gift) state.owned = true
+
+      return ok(payment(state.paymentStatus))
+    }
+    if (path.startsWith(`/trail-purchases/${PURCHASE}/steps/`)) {
+      const position = state.stepsDone + 1
+      if (path !== `/trail-purchases/${PURCHASE}/steps/${position}/complete`) return conflict()
+      const field = state.trailType === 'remote' ? 'answer' : 'code'
+      if (body[field] !== (field === 'code' ? `CODE-${position}` : 'la porte')) {
+        return route.fulfill({ status: 422, json: { error: { code: 'validation_failed', message: 'Données invalides.', details: { [field]: ["Ce n'est pas la bonne réponse. Réessayez."] } } } })
+      }
+      state.stepsDone = position
+      const last = position === 2
+
+      return ok({ step: position, steps_done: position, completed: last, card: last ? { code: 'arbre', icon: 'arbre', name: "Arbre de l'Oubli" } : null, final_duel: last })
     }
 
     return route.fulfill({ status: 404, json: { error: { code: 'not_found', message: 'Introuvable.', details: null } } })

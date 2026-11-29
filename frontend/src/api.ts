@@ -29,11 +29,12 @@ export function setUnauthenticatedHandler(handler: () => void): void {
   onUnauthenticated = handler
 }
 
-/** GET sans corps, POST avec corps, sauf méthode précisée. Renvoie le contenu de « data ». */
-export async function api<T>(path: string, body?: unknown, method?: 'GET' | 'POST' | 'PATCH'): Promise<T> {
+/** GET sans corps, POST avec corps, sauf méthode précisée. « extra » : en-têtes en plus (Idempotency-Key). Renvoie le contenu de « data ». */
+export async function api<T>(path: string, body?: unknown, method?: 'GET' | 'POST' | 'PATCH', extra: Record<string, string> = {}): Promise<T> {
   const headers: Record<string, string> = {
     Accept: 'application/json',
     'Accept-Language': i18n.global.locale.value,
+    ...extra,
   }
   const token = getToken()
   if (token) headers.Authorization = `Bearer ${token}`

@@ -18,7 +18,7 @@ export interface Me {
   player: Player
   cards_count: number
   season: { name: string; starts_on: string; ends_on: string } | null
-  /** Fonctionnalités actives (trails, purchases, tournaments, whatsapp_bot) : rien n'est encore branché dessus. */
+  /** Fonctionnalités actives (trails, purchases, tournaments, whatsapp_bot). L'écran Parcours lit trails et purchases. */
   features: string[]
 }
 

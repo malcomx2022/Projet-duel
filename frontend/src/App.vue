@@ -45,7 +45,7 @@ const otherLocale = computed<Locale>(() => (locale.value === 'fr' ? 'en' : 'fr')
             :key="item.name"
             :to="{ name: item.name }"
             class="flex flex-col items-center gap-1 py-2"
-            :class="route.name === item.name || (item.name === 'duel' && route.name === 'defi') ? 'text-mais' : 'text-kaolin/65'"
+            :class="route.name === item.name || (item.name === 'duel' && route.name === 'defi') || (item.name === 'parcours' && route.name === 'parcours-etapes') ? 'text-mais' : 'text-kaolin/65'"
           >
             <Icone :nom="item.icon" class="w-6 h-6" />
             <span class="text-[11px] font-bold">{{ t(`nav.${item.name}`) }}</span>
