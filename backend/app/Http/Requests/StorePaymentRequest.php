@@ -18,7 +18,8 @@ class StorePaymentRequest extends FormRequest
     {
         return [
             // Seul le code de l'article est lu : le montant vient du catalogue du serveur.
-            'product' => ['bail', 'required', 'string', function (string $attribute, mixed $value, Closure $fail) {
+            // Un parcours ne se paie que par POST /trails/{trail}/purchases : ici, le paiement n'aurait pas d'achat.
+            'product' => ['bail', 'required', 'string', 'not_regex:/^trail:/', function (string $attribute, mixed $value, Closure $fail) {
                 if (Catalog::find($value) === null) {
                     $fail(__('validation.exists', ['attribute' => $attribute]));
                 }

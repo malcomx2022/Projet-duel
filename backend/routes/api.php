@@ -12,6 +12,7 @@ use App\Http\Controllers\Api\V1\PaymentWebhookController;
 use App\Http\Controllers\Api\V1\PhoneVerificationController;
 use App\Http\Controllers\Api\V1\PlayerController;
 use App\Http\Controllers\Api\V1\QuestionReportController;
+use App\Http\Controllers\Api\V1\TrailController;
 use App\Http\Middleware\EnsurePlayerActive;
 use Illuminate\Support\Facades\Route;
 
@@ -40,5 +41,11 @@ Route::prefix('v1')->group(function () {
         // Paiements (lot 5). La lecture reste ouverte quand les achats sont coupés : un paiement lancé doit pouvoir se suivre.
         Route::post('/payments', [PaymentController::class, 'store'])->middleware(['feature:purchases', 'throttle:10,1']);
         Route::get('/payments/{payment}', [PaymentController::class, 'show']);
+        // Parcours (lot 6) : fermés tant que la fonctionnalité est coupée ; l'achat exige aussi les achats.
+        Route::middleware('feature:trails')->group(function () {
+            Route::get('/trails', [TrailController::class, 'index']);
+            Route::get('/trails/{trail}', [TrailController::class, 'show']);
+            Route::post('/trails/{trail}/purchases', [TrailController::class, 'purchase'])->middleware(['feature:purchases', 'throttle:10,1']);
+        });
     });
 });

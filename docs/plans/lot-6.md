@@ -148,3 +148,12 @@ Champ `trail_offer`, vide le plus souvent : `{ "trail_id": 1, "name": "…", "th
 ## Hors du lot
 
 Parcours guidés et de groupe à la vente, épisodes quotidiens, certificat, récit audio, coupons chez les commerçants et réduction « à distance puis sur place » (lot 8), `GET /partner/trails` et webhooks `trail.purchased` et `trail.completed` (lot 7), notification du bénéficiaire (lot 8), parcours offert comme lot de sponsor, pass retour, paiement en euros, reversement automatique, titre d'explorateur.
+
+## Écarts constatés en cours de lot
+
+- Groupe B : le catalogue rend les parcours de **l'édition** (`config('duel.country')`), pas ceux du pays du joueur : un joueur de Paris a `FR` pour pays et ne verrait sinon aucun parcours du Bénin. Son pays ne sert qu'à décider d'afficher le prix en euros.
+- Groupe B : dans `GET /trails`, `purchase` n'est rempli que pour un parcours **possédé** (achat actif ou terminé). Un achat encore en attente de paiement se suit par `GET /payments/{id}`.
+- Groupe B : la réponse d'un achat porte le paiement entier, au format de `GET /payments/{id}` (avec `product` et `created_at`), plutôt qu'un extrait.
+- Groupe B : `POST /payments` refuse un article `trail:{id}` (`422`) : un parcours ne se paie que par son achat.
+- Groupe B : si deux paiements sont réglés pour le même parcours et le même joueur (deux clés d'idempotence différentes), le second est « Réussi » mais ne livre rien (`delivered_at` vide, achat resté en attente, ligne au journal du serveur) : il est à rembourser à la main. Rien ne le signale encore dans l'administration (groupe D).
+- Groupe B : sans créateur désigné sur le parcours, la part due est 0, quel que soit le pourcentage.

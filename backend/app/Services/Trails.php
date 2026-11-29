@@ -1,0 +1,153 @@
+<?php
+
+namespace App\Services;
+
+use App\Models\Payment;
+use App\Models\Player;
+use App\Models\Trail;
+use App\Models\TrailPurchase;
+use App\Payments\GatewayUnavailable;
+use Illuminate\Database\Eloquent\Builder;
+use Illuminate\Database\Eloquent\Collection;
+use Illuminate\Database\UniqueConstraintViolationException;
+use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Log;
+use Illuminate\Validation\ValidationException;
+use Symfony\Component\HttpKernel\Exception\ConflictHttpException;
+
+/** Les parcours : catalogue, achat pour soi ou pour un proche, livraison et retrait d'après le paiement. */
+class Trails
+{
+    public function __construct(private Payments $payments) {}
+
+    /**
+     * Parcours publiés de l'édition, chacun avec l'achat que ce joueur possède (relation « ownedPurchase »).
+     *
+     * @return Collection<int, Trail>
+     */
+    public function catalogue(Player $player): Collection
+    {
+        $trails = Trail::where('status', Trail::PUBLISHED)->where('country', config('duel.country'))
+            ->with('translations')->withCount('steps')->orderBy('id')->get();
+
+        $owned = TrailPurchase::where('beneficiary_id', $player->id)->whereIn('status', TrailPurchase::OWNED)
+            ->with('buyer:id,nickname')->get()->keyBy('trail_id');
+
+        return $trails->each(fn (Trail $trail) => $trail->setRelation('ownedPurchase', $owned->get($trail->id)));
+    }
+
+    /** Le parcours, ses étapes et l'achat que ce joueur possède. */
+    public function detail(Trail $trail, Player $player): Trail
+    {
+        return $trail->load(['translations', 'steps.translations'])->loadCount('steps')
+            ->setRelation('ownedPurchase', $this->owned($trail, $player)->with('buyer:id,nickname')->first());
+    }
+
+    /**
+     * Ouvre l'achat et son paiement, ou rend ceux que la même clé d'idempotence a déjà ouverts.
+     *
+     * @param  string|null  $beneficiary  Numéro ou pseudo du proche ; nul : pour soi
+     * @return array{0: TrailPurchase, 1: bool} L'achat, et vrai s'il vient d'être créé
+     *
+     * @throws ValidationException Bénéficiaire introuvable, suspendu ou ambigu : une seule et même réponse
+     * @throws ConflictHttpException Parcours déjà possédé, ou clé déjà employée pour un autre achat
+     * @throws GatewayUnavailable Rien n'est alors enregistré
+     */
+    public function purchase(Player $buyer, Trail $trail, string $idempotencyKey, ?string $beneficiary): array
+    {
+        $to = $beneficiary === null ? $buyer : $this->beneficiary($buyer, $beneficiary);
+
+        // Une seule transaction : pas de paiement sans achat. Le verrou de Payments::start() tient jusqu'à la fin.
+        return DB::transaction(function () use ($buyer, $trail, $idempotencyKey, $to) {
+            $replayed = Payment::where('player_id', $buyer->id)->where('idempotency_key', $idempotencyKey)->exists();
+            if (! $replayed && $this->owned($trail, $to)->exists()) {
+                throw new ConflictHttpException;
+            }
+
+            [$payment, $created] = $this->payments->start($buyer, "trail:{$trail->id}", $idempotencyKey);
+
+            $purchase = TrailPurchase::firstOrCreate(
+                ['payment_id' => $payment->id],
+                ['trail_id' => $trail->id, 'buyer_id' => $buyer->id, 'beneficiary_id' => $to->id],
+            );
+            if ($purchase->beneficiary_id !== $to->id) {
+                throw new ConflictHttpException; // même clé, autre bénéficiaire
+            }
+
+            return [$purchase->refresh()->setRelation('payment', $payment), $created];
+        });
+    }
+
+    /**
+     * Le paiement vient de réussir : l'achat lié devient actif et la part du créateur est figée.
+     * Appelé par Payments::sync(), dans sa transaction.
+     *
+     * @return bool Faux quand rien n'a pu être livré : le paiement est alors à rembourser
+     */
+    public function deliver(Payment $payment): bool
+    {
+        $purchase = $this->purchaseOf($payment);
+        if ($purchase === null) {
+            return ! str_starts_with($payment->product, 'trail:');
+        }
+        if ($purchase->status !== TrailPurchase::PENDING) {
+            return in_array($purchase->status, TrailPurchase::OWNED, true);
+        }
+
+        $trail = $purchase->trail;
+
+        try {
+            // Transaction imbriquée : si l'index unique refuse, seule cette écriture est défaite.
+            DB::transaction(fn () => $purchase->forceFill([
+                'status' => TrailPurchase::ACTIVE,
+                'activated_at' => now(),
+                'creator_id' => $trail->creator_id,
+                'creator_share_percent' => $trail->creator_share_percent,
+                // Arrondi à l'entier inférieur ; rien sans créateur désigné.
+                'creator_amount' => $trail->creator_id ? intdiv($payment->amount * $trail->creator_share_percent, 100) : 0,
+            ])->save());
+        } catch (UniqueConstraintViolationException) {
+            // Deux paiements réglés pour le même parcours et le même joueur : le second ne livre rien.
+            Log::warning('Parcours : paiement réglé pour un parcours déjà possédé, à rembourser', ['payment' => $payment->id]);
+
+            return false;
+        }
+
+        return true;
+    }
+
+    /** Le paiement vient d'être remboursé : le parcours est retiré et la part du créateur annulée. */
+    public function revoke(Payment $payment): void
+    {
+        $this->purchaseOf($payment)?->forceFill(['status' => TrailPurchase::REVOKED, 'creator_amount' => 0])->save();
+    }
+
+    private function purchaseOf(Payment $payment): ?TrailPurchase
+    {
+        return TrailPurchase::where('payment_id', $payment->id)->lockForUpdate()->first();
+    }
+
+    /** @return Builder<TrailPurchase> */
+    private function owned(Trail $trail, Player $player): Builder
+    {
+        return TrailPurchase::where('trail_id', $trail->id)->where('beneficiary_id', $player->id)
+            ->whereIn('status', TrailPurchase::OWNED);
+    }
+
+    /** Le proche, par son numéro vérifié, ou par son pseudo si un seul joueur actif le porte. */
+    private function beneficiary(Player $buyer, string $raw): Player
+    {
+        $phone = PhoneNumber::normalize($raw, $buyer->country);
+
+        $found = $phone === null ? null
+            : Player::where('status', 'active')->where('phone', $phone)->whereNotNull('phone_verified_at')->first();
+
+        if ($found === null) {
+            $namesakes = Player::where('status', 'active')->where('nickname', trim($raw))->limit(2)->get();
+            $found = $namesakes->count() === 1 ? $namesakes->first() : null;
+        }
+
+        // Introuvable, suspendu ou pseudo partagé : la même réponse, pour ne pas dire qui a un compte.
+        return $found ?? throw ValidationException::withMessages(['beneficiary' => __('errors.beneficiary_invalid')]);
+    }
+}

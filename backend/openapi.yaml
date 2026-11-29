@@ -675,6 +675,124 @@ paths:
         '403': { $ref: '#/components/responses/Error' }
         '404': { $ref: '#/components/responses/Error' }
         '429': { $ref: '#/components/responses/Error' }
+  /trails:
+    get:
+      summary: Catalogue des parcours
+      description: >
+        Parcours publiés de l'édition, dans la langue du joueur (français à défaut). Fermé tant que les
+        parcours sont coupés dans les réglages (503 endpoint_disabled).
+      operationId: listTrails
+      security:
+        - bearer: []
+      parameters:
+        - $ref: '#/components/parameters/AcceptLanguage'
+      responses:
+        '200':
+          description: Les parcours publiés.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [data]
+                properties:
+                  data:
+                    type: array
+                    items: { $ref: '#/components/schemas/Trail' }
+        '401': { $ref: '#/components/responses/Error' }
+        '403': { $ref: '#/components/responses/Error' }
+        '429': { $ref: '#/components/responses/Error' }
+        '503': { $ref: '#/components/responses/Error' }
+  /trails/{trail}:
+    get:
+      summary: Lire un parcours et ses étapes
+      description: >
+        Le récit et l'énigme ne sont rendus que pour les étapes faites et pour l'étape en cours du joueur qui
+        possède le parcours. Le code QR et la réponse ne sont jamais rendus. Parcours non publié : 404.
+      operationId: showTrail
+      security:
+        - bearer: []
+      parameters:
+        - $ref: '#/components/parameters/TrailId'
+        - $ref: '#/components/parameters/AcceptLanguage'
+      responses:
+        '200':
+          description: Le parcours.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [data]
+                properties:
+                  data: { $ref: '#/components/schemas/Trail' }
+        '401': { $ref: '#/components/responses/Error' }
+        '403': { $ref: '#/components/responses/Error' }
+        '404': { $ref: '#/components/responses/Error' }
+        '429': { $ref: '#/components/responses/Error' }
+        '503': { $ref: '#/components/responses/Error' }
+  /trails/{trail}/purchases:
+    post:
+      summary: Acheter un parcours, pour soi ou pour un proche
+      description: >
+        Ouvre l'achat et son paiement chez l'agrégateur. Le prix vient du parcours, jamais de la requête, et
+        part en XOF. La même clé d'idempotence rejouée renvoie l'achat déjà ouvert (200). L'achat ne devient
+        « active » que lorsque le paiement réussit ; un remboursement le passe à « revoked ». Exige les
+        parcours et les achats ouverts dans les réglages (503 endpoint_disabled sinon).
+      operationId: purchaseTrail
+      security:
+        - bearer: []
+      parameters:
+        - $ref: '#/components/parameters/TrailId'
+        - $ref: '#/components/parameters/AcceptLanguage'
+        - name: Idempotency-Key
+          in: header
+          required: true
+          schema: { type: string, maxLength: 255 }
+      requestBody:
+        required: false
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                beneficiary:
+                  type: [string, 'null']
+                  maxLength: 30
+                  description: >
+                    Le proche à qui le parcours est offert : son numéro de téléphone vérifié, ou son pseudo si
+                    un seul joueur le porte. Absent : l'achat est pour soi.
+      responses:
+        '200':
+          description: Achat déjà ouvert avec cette clé.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/TrailPurchaseEnvelope' }
+        '201':
+          description: Achat ouvert.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/TrailPurchaseEnvelope' }
+        '401': { $ref: '#/components/responses/Error' }
+        '403': { $ref: '#/components/responses/Error' }
+        '404': { $ref: '#/components/responses/Error' }
+        '409':
+          description: Le bénéficiaire possède déjà ce parcours, ou la clé d'idempotence a déjà servi pour un autre achat.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Error' }
+        '422':
+          description: >
+            Clé d'idempotence absente, ou bénéficiaire refusé. La réponse est la même que le bénéficiaire soit
+            introuvable, suspendu ou désigné par un pseudo que plusieurs joueurs portent.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Error' }
+        '429': { $ref: '#/components/responses/Error' }
+        '502':
+          description: L'agrégateur ne répond pas (payment_provider_unavailable). Rien n'est enregistré ni débité.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Error' }
+        '503': { $ref: '#/components/responses/Error' }
   /webhooks/payments/{provider}:
     post:
       summary: Confirmation de l'agrégateur de paiement
@@ -725,6 +843,11 @@ components:
       type: http
       scheme: bearer
   parameters:
+    TrailId:
+      name: trail
+      in: path
+      required: true
+      schema: { type: integer, minimum: 1 }
     DuelId:
       name: duel
       in: path
@@ -938,6 +1061,67 @@ components:
           type: [string, 'null']
           description: Page de paiement de l'agrégateur. Nul une fois le paiement terminé.
         created_at: { type: string, format: date-time }
+    Trail:
+      type: object
+      required: [id, name, type, summary, icon, steps_count, price, display_price, purchase]
+      properties:
+        id: { type: integer }
+        name: { type: string }
+        type:
+          type: string
+          enum: [self_guided, guided, remote, remote_kids, group]
+        summary: { type: [string, 'null'] }
+        icon: { type: string, description: 'Identifiant d''une icône de design/icones.svg, sans le préfixe.' }
+        steps_count: { type: integer }
+        price: { $ref: '#/components/schemas/TrailPrice' }
+        display_price:
+          description: Prix en euros, à titre indicatif, pour un joueur hors zone CFA. Le paiement part toujours au prix « price ».
+          oneOf:
+            - { $ref: '#/components/schemas/TrailPrice' }
+            - { type: 'null' }
+        purchase:
+          description: L'achat par lequel le joueur possède ce parcours (pour lui ou offert), ou nul.
+          oneOf:
+            - type: object
+              required: [id, status, steps_done, gift_from]
+              properties:
+                id: { type: string, description: ULID }
+                status: { type: string, enum: [active, completed] }
+                steps_done: { type: integer }
+                gift_from: { type: [string, 'null'], description: Pseudo de celui qui a offert le parcours. }
+            - { type: 'null' }
+        steps:
+          type: array
+          description: Présent à la lecture d'un parcours, absent du catalogue.
+          items:
+            type: object
+            required: [position, title, status, story, riddle]
+            properties:
+              position: { type: integer, minimum: 1 }
+              title: { type: string }
+              status: { type: string, enum: [done, current, locked] }
+              story: { type: [string, 'null'], description: Nul pour une étape verrouillée. }
+              riddle: { type: [string, 'null'], description: Nul pour une étape verrouillée. }
+    TrailPrice:
+      type: object
+      required: [amount, currency]
+      properties:
+        amount: { type: integer, description: 'Entier, dans l''unité de la devise.' }
+        currency: { type: string, enum: [XOF, EUR] }
+    TrailPurchaseEnvelope:
+      type: object
+      required: [data]
+      properties:
+        data:
+          type: object
+          required: [id, status, trail_id, gift, beneficiary, payment]
+          properties:
+            id: { type: string, description: ULID }
+            status: { type: string, enum: [pending, active, completed, revoked] }
+            trail_id: { type: integer }
+            gift: { type: boolean }
+            beneficiary: { type: [string, 'null'], description: 'Pseudo du proche, pour un cadeau.' }
+            payment: { $ref: '#/components/schemas/Payment' }
     Health:
       type: object
       required: [data]

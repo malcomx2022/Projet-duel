@@ -16,7 +16,8 @@ return [
 
     // Catalogue : ce qu'un joueur peut payer. Le montant est lu ici, jamais dans la requête du client.
     // « production » à false : l'article est refusé en production.
-    // Le lot 5 ne vend rien : un seul article d'essai. Les parcours s'ajoutent au lot 6.
+    // Un seul article d'essai ici. Les parcours (lot 6) ne sont pas dans cette liste : leur code est
+    // « trail:{id} » et leur prix se lit sur le parcours (App\Payments\Catalog).
     'products' => [
         'test_item' => ['amount' => 100, 'currency' => 'XOF', 'production' => false],
     ],

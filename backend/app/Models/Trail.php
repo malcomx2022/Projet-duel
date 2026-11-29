@@ -69,6 +69,12 @@ class Trail extends Model
         return $this->hasMany(TrailTranslation::class);
     }
 
+    /** Le texte dans cette langue, en français à défaut. */
+    public function text(string $locale): ?TrailTranslation
+    {
+        return $this->translations->firstWhere('locale', $locale) ?? $this->translations->firstWhere('locale', 'fr');
+    }
+
     /** @return HasOne<TrailTranslation, $this> */
     public function fr(): HasOne
     {

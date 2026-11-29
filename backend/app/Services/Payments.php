@@ -105,7 +105,7 @@ class Payments
                 $to === Payment::SUCCEEDED && $from !== Payment::REFUNDED => $payment->forceFill([
                     'status' => Payment::SUCCEEDED,
                     'paid_at' => now(),
-                    'delivered_at' => now(), // ponytail: l'article d'essai n'a rien d'autre à livrer ; le lot 6 branche ici les parcours
+                    'delivered_at' => now(), // l'article d'essai n'a rien d'autre à livrer ; un parcours se livre plus bas
                     'failure_reason' => null,
                 ]),
                 $to === Payment::FAILED && $from === Payment::PENDING => $payment->forceFill([
@@ -120,6 +120,17 @@ class Payments
                 // Un paiement réussi ou remboursé ne redescend jamais sur la foi d'une lecture.
                 default => Log::warning('Paiement : statut de l\'agrégateur ignoré', ['payment' => $payment->id, 'from' => $from, 'to' => $to]),
             };
+
+            // Parcours (lot 6) : livré au passage à « réussi », retiré au passage à « remboursé ».
+            if ($payment->isDirty('status')) {
+                $trails = app(Trails::class);
+                if ($payment->status === Payment::SUCCEEDED && ! $trails->deliver($payment)) {
+                    $payment->delivered_at = null; // encaissé sans rien livrer : à rembourser
+                }
+                if ($payment->status === Payment::REFUNDED) {
+                    $trails->revoke($payment);
+                }
+            }
 
             $payment->save();
 

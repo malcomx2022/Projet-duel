@@ -40,6 +40,12 @@ class TrailStep extends Model
         return $this->hasMany(TrailStepTranslation::class);
     }
 
+    /** Le texte dans cette langue, en français à défaut. */
+    public function text(string $locale): ?TrailStepTranslation
+    {
+        return $this->translations->firstWhere('locale', $locale) ?? $this->translations->firstWhere('locale', 'fr');
+    }
+
     /** @return HasOne<TrailStepTranslation, $this> */
     public function fr(): HasOne
     {
