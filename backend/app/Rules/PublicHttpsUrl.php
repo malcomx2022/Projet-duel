@@ -47,6 +47,13 @@ class PublicHttpsUrl implements ValidationRule
             $ip = $mapped[1];
         }
 
+        // NAT64 (64:ff9b::/96 et 64:ff9b:1::/48), 6to4 (2002::/16), IPv4 compatible (::/96) ou traduite
+        // (::ffff:0:0:0/96) : ces adresses « publiques » portent une IPv4 qui peut être interne.
+        $hex = bin2hex((string) @inet_pton($ip));
+        if (strlen($hex) === 32 && preg_match('/^(0064ff9b|2002|0{24}|0{16}ffff0000)/', $hex)) {
+            return false;
+        }
+
         return filter_var($ip, FILTER_VALIDATE_IP, FILTER_FLAG_GLOBAL_RANGE) !== false;
     }
 

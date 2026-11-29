@@ -15,7 +15,8 @@ use Symfony\Component\HttpKernel\Exception\TooManyRequestsHttpException;
  * 429 au-delà de sa limite par minute. Posé sur toutes les routes de l'API (alias « endpoint »).
  *
  * Les limites du code (throttle:game, création de joueur…) restent : celle-ci s'y ajoute, la plus basse l'emporte.
- * Il passe avant l'authentification : la limite se compte par jeton présenté, à défaut par adresse.
+ * Il passe avant l'authentification : la limite se compte par jeton présenté sur une route authentifiée,
+ * par adresse sur une route publique (un jeton inventé n'y ouvre pas de compteur neuf).
  */
 class EnforceEndpointSetting
 {
@@ -32,7 +33,8 @@ class EnforceEndpointSetting
         }
 
         if ($setting['limit']) {
-            $bucket = "endpoint:{$method} {$path}:".sha1($request->bearerToken() ?? (string) $request->ip());
+            $authenticated = preg_grep('/^(auth:|partner:)/', array_filter($request->route()->gatherMiddleware(), 'is_string')) !== [];
+            $bucket = "endpoint:{$method} {$path}:".sha1(($authenticated ? $request->bearerToken() : null) ?? (string) $request->ip());
 
             if (RateLimiter::tooManyAttempts($bucket, $setting['limit'])) {
                 throw new TooManyRequestsHttpException(RateLimiter::availableIn($bucket));

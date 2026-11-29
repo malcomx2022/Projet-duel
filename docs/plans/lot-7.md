@@ -184,3 +184,77 @@ Les événements partent après la transaction, par la file d'attente : un envoi
 - **Réactiver un webhook** remet son compteur d'échecs à zéro.
 - **Journal des appels** : lecture seule, filtres par classe de code (2xx, 4xx, 5xx) et par clé ; l'adresse IP est gardée en base mais pas affichée.
 - **Tableau de bord** : deux compteurs « À traiter » de plus pour l'administrateur, « clé(s) d'API inutilisée(s) depuis 90 jours » (clé active, jamais servie ou muette depuis 90 jours) et « webhook(s) désactivé(s) ».
+
+### Groupe G (relecture)
+
+- **Un échec ne compte qu'à l'abandon d'un envoi** (cinquième tentative), et non à chaque tentative : vingt envois abandonnés de suite désactivent le webhook. Écart avec le constat 11, voulu : sinon une panne d'une minute pendant vingt duels coupait le webhook et jetait ses reprises.
+- **Révoquer une clé désactive ses webhooks** (`disabled_reason = key_revoked`).
+- **La limite d'un point d'accès se compte par adresse sur une route publique**, par jeton sur une route authentifiée.
+- **Le cache des réglages des points d'accès vit cinq minutes au plus**, au lieu de « jusqu'au prochain changement » : une requête de plus toutes les cinq minutes.
+- **Le secret d'un webhook se régénère** dans l'administration (constat 10).
+
+## Compte rendu du lot 7
+
+Écrit le 29 novembre 2026. Le lot est fait, sur les branches locales `lot-7/*` (la dernière : `lot-7/relecture`), non poussées, non fusionnées dans `main` (constat 17).
+
+### Ce qui est livré
+
+| Groupe | Contenu | Commit |
+| --- | --- | --- |
+| A | Plan, tables, modèles, fabriques | `ba21baf` |
+| B | Clés d'API : service, intergiciel `partner`, portées, quota, journal des appels, purge | `ea9a7da` |
+| C | `GET /partner/leaderboards/cities`, `GET /partner/trails`, `GET /partner/questions`, `POST /partner/webhooks`, contrat | `d10d2e4` |
+| D | Points d'accès réglables : intergiciel `endpoint`, commande `api:sync-endpoints` | `bf1edac` |
+| E | Webhooks sortants : envoi signé, reprises, désactivation, huit événements | `c78a07c` |
+| F | Administration : Clés d'API, Points d'accès, Webhooks, Journal des appels, signaux du tableau de bord | `acba2e4` |
+| G | Relecture indépendante, corrections, ce compte rendu | commit de clôture |
+
+Contrôles de clôture : suite complète, 1 172 tests réussis, aucun échec (7 407 assertions) ; Pint conforme.
+
+### Relecture indépendante
+
+Faite par deux relecteurs distincts, en lecture seule, sur tout le diff du lot : l'un pour la qualité (rôle `qualite`), l'autre pour la sécurité. Aucun défaut critique. Tiennent à la lecture : la clé jamais stockée ni journalisée en clair et comparée à temps constant, la bonne réponse des questions qui ne sort que par le point d'accès fermé par défaut, l'accès réservé à l'administrateur, l'absence de donnée de joueur dans les huit événements, le refus des adresses internes sous leurs formes décimale, octale, à point final ou avec identifiants.
+
+| N° | Gravité | Constat | Suite |
+| --- | --- | --- | --- |
+| 1 | Élevée | Une clé révoquée gardait ses webhooks actifs : un partenaire parti continuait de recevoir les montants encaissés | Corrigé : la révocation désactive ses webhooks |
+| 2 | Moyenne | Une panne courte du récepteur pendant vingt événements désactivait le webhook et jetait les reprises | Corrigé : un échec ne compte qu'à l'abandon d'un envoi |
+| 3 | Moyenne | Sur une route publique, un jeton inventé ouvrait un compteur neuf : la limite réglée ne s'appliquait pas | Corrigé : compte par adresse sur ces routes |
+| 4 | Moyenne | Des adresses IPv6 de traduction (NAT64, 6to4, IPv4 compatible ou traduite) passaient pour publiques | Corrigé : refusées |
+| 5 | Moyenne | La réponse du récepteur était lue en entier en mémoire | Corrigé : seul le code est lu (`stream`) ; non éprouvé contre un vrai récepteur |
+| 6 | Moyenne | Le secret d'un webhook ne se remplaçait pas, contrairement au constat 10 | Corrigé : « Régénérer le secret », montré une fois, tracé |
+| 7 | Faible | Un réglage périmé pouvait rester en cache sans fin si une lecture croisait un changement | Corrigé : durée de vie de cinq minutes |
+| 8 | Faible | Le compteur « webhook(s) désactivé(s) » comptait ceux coupés exprès | Corrigé : seuls comptent ceux à relire ou coupés après échecs |
+| 9 | Faible | Ouvrir `GET /partner/questions` passait par la confirmation ordinaire | Corrigé : avertissement propre |
+| 10 | Faible | L'écran ne disait pas quelle clé avait déclaré un webhook à relire | Corrigé : nom de la clé affiché |
+| 11 | Faible | Le « ping » de « Tester » entrait dans le pourcentage de réussite | Corrigé : exclu |
+| 12 | Faible | La résolution DNS d'une adresse de webhook n'a pas de délai propre | **Ouvert** : à borner si cela se voit |
+| 13 | Faible | Un partenaire peut déclarer l'adresse publique du serveur lui-même | **Ouvert** : sans effet connu (aucun jeton ni secret de joueur dans l'envoi), et le webhook naît désactivé |
+| 14 | Faible | La clé complète et le secret d'un webhook transitent par le magasin des notifications de Filament jusqu'à leur affichage | **Ouvert** : même mécanisme que le mot de passe provisoire d'un membre ; voir plus bas |
+| 15 | Faible | `duel.completed` porte deux villes, deux scores et l'heure : dans une petite ville, une partie peut se reconnaître | **Ouvert** : à vous de dire s'il faut un seuil ou retirer les villes |
+| 16 | Faible | Un jeton inventé sur une route authentifiée à limite réglée crée des compteurs en cache pendant une minute | **Ouvert** : l'authentification rejette l'appel ; à revoir si le cache gonfle |
+
+### Ce qui n'a pas été vérifié
+
+- **Aucun partenaire réel** : ni appel avec une vraie clé depuis l'extérieur, ni webhook reçu par un vrai serveur. Tous les envois sont simulés.
+- **Le client HTTP réel** : l'épinglage des adresses (`CURLOPT_RESOLVE`, avec plusieurs adresses ou une adresse IPv6), le refus des redirections, la lecture du seul code de réponse et le délai de 5 secondes ne sont jamais exercés contre une vraie connexion. Un mandataire sortant (`HTTPS_PROXY`) rendrait l'épinglage sans effet.
+- **La file d'attente réelle** : les reprises différées jusqu'à 19 heures n'ont pas tourné sous Redis et Horizon, absents du poste. Une tâche perdue laisse un envoi en attente que rien ne reprend.
+- **Le planificateur** : la purge à 90 jours du journal des appels et des envois n'a jamais tourné sur le poste.
+- **La concurrence réelle** : onzième webhook d'une clé, compteur d'échecs, quota d'une clé en rafale ; jugés à la lecture.
+- **Les écrans de l'administration** n'ont pas été regardés dans un navigateur : colonnes, libellés et gestes sont comparés à la démo par le code et les tests.
+- **Le fichier `infra/docker-compose.recette.yml`** modifié (synchronisation des points d'accès après la migration) n'a pas été exécuté.
+- **Le cache des réglages** n'a été essayé qu'avec le cache en mémoire des tests, pas avec Redis.
+- **La résolution d'un vrai nom de domaine** : les tests emploient des adresses IP.
+- **Les deux PDF de spécification** n'ont pas été relus par les relecteurs : la comparaison s'est faite contre ce plan et `backend/openapi.yaml`.
+
+### Ce qui reste à décider ou à faire
+
+- **Constat 6** : garder ou retirer `GET /partner/questions`. Il est construit et fermé ; l'ouvrir affiche un avertissement.
+- **Constat 15 de la relecture** : les villes dans `duel.completed`.
+- **Constat 14 de la relecture** : vérifier sur le serveur que le cache et les sessions sont protégés (`SESSION_ENCRYPT`, accès à Redis), puisque la clé y passe en clair quelques instants. Je n'ai lu aucun fichier `.env`.
+- **Sur le serveur, au déploiement** : lancer `php artisan api:sync-endpoints` après la migration (fait en recette, pas ailleurs), puis remplir le « Rôle » des points d'accès à la main.
+- **Avant le premier partenaire** : un essai de bout en bout avec un vrai récepteur, et la notice de vérification de la signature à lui remettre (elle n'est pas écrite).
+- **Un balayage des envois restés en attente**, si une tâche se perd un jour.
+- **Hors du lot, inchangé** : `GET /partner/reports/sponsors/{id}` (lot 8), le module « Intégrations », la collection Postman, les packs de marque blanche, un mode test des clés, un portail partenaire.
+- **Restes du lot 6, inchangés** : documents de Ouidah et valideur culturel, clés FedaPay, coordonnées de reversement d'un créateur, ouverture de `trails` et `purchases`.
+- **Fusion dans `main`** des lots 5, 6 et 7 : après le lancement du 28 décembre, sauf demande contraire.

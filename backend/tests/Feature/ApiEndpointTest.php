@@ -128,6 +128,14 @@ it('applique la limite par minute du point d\'accès, par jeton, avec Retry-Afte
     $cards($first)->assertOk();
 });
 
+it('compte par adresse sur une route publique : un jeton inventé n\'ouvre pas de compteur neuf', function () {
+    endpointSetting('POST', '/api/v1/players', ['limit_per_minute' => 1]);
+    $create = fn (string $token) => $this->postJson('/api/v1/players', [], ['Authorization' => "Bearer {$token}"]);
+
+    expect($create('jeton-invente-1')->status())->not->toBe(429);
+    $create('jeton-invente-2')->assertStatus(429)->assertJsonPath('error.code', 'rate_limited');
+});
+
 // --- Coût ---
 
 it('ne fait aucune requête de plus par appel du jeu une fois le cache chargé', function () {

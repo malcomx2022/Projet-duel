@@ -13,6 +13,7 @@ use App\Models\Webhook;
 use App\Models\WebhookDelivery;
 use App\Services\ApiKeys;
 use App\Services\Endpoints;
+use App\Services\Webhooks;
 use Filament\Actions\Testing\TestAction;
 use Filament\Notifications\Livewire\Notifications;
 use Filament\Notifications\Notification;
@@ -118,11 +119,20 @@ it('révoque une clé, qui ne se modifie plus ensuite', function () {
     $this->actingAs(paMember(), 'admin');
     [$key, $plain] = app(ApiKeys::class)->create(['name' => 'Clé', 'scopes' => ['trails:read']]);
 
+    $declared = app(Webhooks::class)->register($key, PA_URL, ['payment.succeeded'])[0];
+    $declared->update(['enabled' => true]);
+    $own = Webhook::factory()->create(['url' => PA_URL]);
+
     $page = Livewire::test(ManageApiKeys::class);
     $page->callAction(TestAction::make('revoke')->table($key))->assertNotified('Clé révoquée');
 
     expect($key->refresh()->isRevoked())->toBeTrue()
         ->and(app(ApiKeys::class)->find($plain))->toBeNull();
+
+    // Les webhooks de la clé s'arrêtent avec elle ; celui de l'équipe continue.
+    expect($declared->refresh())->enabled->toBeFalse()->disabled_reason->toBe('key_revoked')
+        ->and($own->refresh()->enabled)->toBeTrue();
+    $this->get('/admin/webhooks')->assertSee('Clé du partenaire révoquée');
 
     foreach (['edit', 'regenerate', 'revoke'] as $action) {
         Livewire::test(ManageApiKeys::class)->assertActionHidden(TestAction::make($action)->table($key));
@@ -182,7 +192,8 @@ it('avertit avant de couper la confirmation de paiement, et ne propose pas de co
         ->instance()->getTable()->getAction('toggle')->record($endpoint)->getModalDescription();
 
     expect($warning($payment))->toContain('ne peut plus confirmer les paiements')
-        ->and($warning($cards))->toContain('répondra 503')->not->toContain('paiements');
+        ->and($warning($cards))->toContain('répondra 503')->not->toContain('paiements')
+        ->and($warning(paEndpoint('GET', '/api/v1/partner/questions', ['auth' => 'api_key', 'enabled' => false])))->toContain('bonne réponse');
     Livewire::test(ManageApiEndpoints::class)->assertActionHidden(TestAction::make('toggle')->table($health));
 
     expect($payment->refresh()->enabled)->toBeTrue(); // ouvrir la confirmation ne coupe rien
@@ -203,7 +214,7 @@ it('affiche les colonnes des webhooks de la démo, et pourquoi un webhook est d�
         ->assertSeeInOrder(['Webhooks', 'Nouveau webhook', 'Adresse', 'Événements', 'Dernier envoi', 'Réussite', 'État'])
         ->assertSee([
             PA_URL, 'payment.succeeded, trail.purchased', '50 %', 'Jamais', 'Activé', 'Désactivé',
-            'Après 20 échecs de suite', 'Déclaré par un partenaire, à relire', 'Tester', 'Activer', 'Désactiver',
+            'Après 20 échecs de suite', 'Déclaré par la clé « Clé de test », à relire', 'Tester', 'Activer', 'Désactiver',
         ])
         ->assertDontSee('whsec_');
 });
@@ -275,8 +286,20 @@ it('réactive un webhook coupé après ses échecs, qui repart de zéro', functi
     expect($webhook->refresh())->enabled->toBeTrue()->consecutive_failures->toBe(0)->disabled_reason->toBeNull();
 
     Livewire::test(ManageWebhooks::class)->callAction(TestAction::make('toggle')->table($webhook))->assertNotified('Webhook désactivé');
-    expect($webhook->refresh()->enabled)->toBeFalse()
+    expect($webhook->refresh())->enabled->toBeFalse()->disabled_reason->toBe('manual') // coupé exprès : plus rien à décider
         ->and(AuditLog::where('action', 'webhook.updated')->count())->toBe(2);
+});
+
+it('régénère le secret d\'un webhook et le montre une seule fois', function () {
+    $this->actingAs(paMember(), 'admin');
+    $webhook = Webhook::factory()->create(['url' => PA_URL]);
+
+    Livewire::test(ManageWebhooks::class)->callAction(TestAction::make('rotate')->table($webhook))->assertHasNoActionErrors();
+
+    expect(preg_match('/whsec_\w{40}/', paShown(), $shown))->toBe(1)
+        ->and($webhook->refresh()->secret)->toBe($shown[0])->not->toBe('whsec_secret_de_test')
+        ->and(AuditLog::where('action', 'webhook.updated')->count())->toBe(1)
+        ->and(AuditLog::all()->toJson())->not->toContain($shown[0]);
 });
 
 it('modifie et supprime un webhook, au journal', function () {

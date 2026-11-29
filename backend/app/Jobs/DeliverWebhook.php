@@ -12,7 +12,7 @@ use Throwable;
 
 /**
  * Une tentative d'envoi d'un événement à un webhook (lot 7) : signe, envoie, puis clôt ou replanifie.
- * Cinq tentatives au plus ; vingt échecs de suite désactivent le webhook. Seul le code reçu est gardé.
+ * Cinq tentatives au plus ; vingt envois abandonnés de suite désactivent le webhook. Seul le code reçu est gardé.
  */
 class DeliverWebhook implements ShouldQueue
 {
@@ -64,8 +64,9 @@ class DeliverWebhook implements ShouldQueue
             return;
         }
 
-        // ponytail: compteur relu puis écrit sans verrou ; deux envois simultanés peuvent n'en compter qu'un.
-        $failures = $webhook->consecutive_failures + 1;
+        // Un échec ne compte qu'à l'abandon de l'envoi : une panne d'une minute, reprise ensuite, ne coupe rien.
+        // ponytail: compteur relu puis écrit sans verrou ; deux abandons simultanés peuvent n'en compter qu'un.
+        $failures = $webhook->consecutive_failures + ($retryIn === null ? 1 : 0);
         $webhook->forceFill(['consecutive_failures' => $failures, 'last_delivery_at' => now()]
             + ($failures >= self::MAX_CONSECUTIVE_FAILURES ? ['enabled' => false, 'disabled_reason' => 'failures'] : []))->save();
 
@@ -95,7 +96,8 @@ class DeliverWebhook implements ShouldQueue
         try {
             return Http::timeout(5)
                 ->withoutRedirecting()
-                ->withOptions(['curl' => [CURLOPT_RESOLVE => ["{$host}:{$port}:{$pinned}"]]])
+                // « stream » : seul le code est lu, un corps énorme ne remplit pas la mémoire.
+                ->withOptions(['stream' => true, 'curl' => [CURLOPT_RESOLVE => ["{$host}:{$port}:{$pinned}"]]])
                 ->withHeaders([
                     'X-DuelBenin-Event' => $delivery->event,
                     'X-DuelBenin-Delivery' => $delivery->id,

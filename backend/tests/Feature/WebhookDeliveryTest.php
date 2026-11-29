@@ -149,7 +149,7 @@ it('reprend aux bons intervalles, garde le même identifiant d\'envoi, et abando
     whAttempt($delivery);
 
     expect($delivery)->attempt->toBe(5)->delivered_at->toBeNull()->next_attempt_at->toBeNull()
-        ->and($webhook->refresh())->consecutive_failures->toBe(5)->enabled->toBeTrue();
+        ->and($webhook->refresh())->consecutive_failures->toBe(1)->enabled->toBeTrue(); // un envoi abandonné, un échec compté
     Queue::assertPushed(DeliverWebhook::class, 5); // la mise en file d'origine et quatre reprises
 
     whAttempt($delivery); // une tâche rejouée après l'abandon n'envoie plus rien
@@ -178,7 +178,11 @@ it('n\'appelle pas une adresse qui n\'est plus publique', function (string $url)
 
     Http::assertNothingSent();
     expect($delivery)->attempt->toBe(1)->status_code->toBeNull()->delivered_at->toBeNull();
-})->with(['https://10.0.0.5/hook', 'https://127.0.0.1/hook', 'http://8.8.8.8/hook', 'https://[::1]/hook']);
+})->with([
+    'https://10.0.0.5/hook', 'https://127.0.0.1/hook', 'http://8.8.8.8/hook', 'https://[::1]/hook',
+    // Adresses IPv6 de traduction, qui portent une IPv4 interne : NAT64, 6to4, IPv4 compatible, IPv4 traduite.
+    'https://[64:ff9b::a00:5]/hook', 'https://[2002:a00:5::1]/hook', 'https://[::a00:5]/hook', 'https://[::ffff:0:7f00:1]/hook',
+]);
 
 it('remet le compteur d\'échecs à zéro au premier succès', function () {
     Http::fake([WH_URL => Http::response('', 200)]);
@@ -191,10 +195,26 @@ it('remet le compteur d\'échecs à zéro au premier succès', function () {
 
 // --- Désactivation ---
 
-it('désactive le webhook au vingtième échec de suite, et le dit au journal', function () {
+it('ne compte pas d\'échec tant que l\'envoi sera repris : une panne courte ne coupe rien', function () {
+    Http::fake([WH_URL => Http::response('', 500)]);
+    $webhook = whHook();
+    Queue::fake();
+
+    // Vingt duels se terminent pendant que le récepteur redémarre : vingt premières tentatives en échec.
+    foreach (range(1, 20) as $n) {
+        app(Webhooks::class)->dispatch('duel.completed', ['id' => $n]);
+    }
+    $webhook->deliveries()->get()->each(fn (WebhookDelivery $delivery) => whAttempt($delivery));
+
+    expect($webhook->refresh())->enabled->toBeTrue()->consecutive_failures->toBe(0)
+        ->and($webhook->deliveries()->whereNotNull('next_attempt_at')->count())->toBe(20); // toutes seront reprises
+});
+
+it('désactive le webhook au vingtième envoi abandonné de suite, et le dit au journal', function () {
     Http::fake([WH_URL => Http::response('', 500)]);
     $webhook = whHook(attributes: ['consecutive_failures' => 19]);
     $delivery = whPending($webhook);
+    $delivery->forceFill(['attempt' => 4])->save(); // la prochaine tentative est la dernière
 
     whAttempt($delivery);
 

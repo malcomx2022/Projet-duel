@@ -32,7 +32,8 @@ class Endpoints
             return ['enabled' => true, 'limit' => null];
         }
 
-        $settings = Cache::rememberForever(self::CACHE_KEY, fn () => ApiEndpointSetting::all()
+        // Cinq minutes au plus : si une lecture croise un changement et remet l'ancienne valeur, elle ne dure pas.
+        $settings = Cache::remember(self::CACHE_KEY, 300, fn () => ApiEndpointSetting::all()
             ->mapWithKeys(fn (ApiEndpointSetting $setting) => [
                 "{$setting->method} {$setting->path}" => ['enabled' => $setting->enabled, 'limit' => $setting->limit_per_minute],
             ])->all());

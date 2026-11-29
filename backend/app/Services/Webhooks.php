@@ -39,6 +39,15 @@ class Webhooks
         return [$webhook, $secret];
     }
 
+    /** Remplace le secret de signature (fuite, départ d'un prestataire) : l'ancien cesse de signer aussitôt. */
+    public function rotateSecret(Webhook $webhook): string
+    {
+        $webhook->secret = $secret = 'whsec_'.Str::random(40);
+        $webhook->save();
+
+        return $secret;
+    }
+
     /**
      * Bouton « Tester » de l'administration : un événement « ping », envoyé tout de suite, une seule fois.
      * Un échec n'est ni repris ni compté : il ne désactive rien.

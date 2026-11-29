@@ -42,6 +42,10 @@ class ApiKeys
     {
         if (! $key->isRevoked()) {
             $key->forceFill(['revoked_at' => now()])->save();
+
+            // Ses webhooks s'arrêtent avec elle : un partenaire parti ne reçoit plus rien. Un par un, pour le journal.
+            $key->webhooks()->where('enabled', true)->get()
+                ->each(fn ($webhook) => $webhook->forceFill(['enabled' => false, 'disabled_reason' => 'key_revoked'])->save());
         }
     }
 

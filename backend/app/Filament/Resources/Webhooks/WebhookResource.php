@@ -59,9 +59,10 @@ class WebhookResource extends Resource
 
     public static function getEloquentQuery(): Builder
     {
-        return parent::getEloquentQuery()->withCount([
-            'deliveries',
-            'deliveries as delivered_count' => fn (Builder $query) => $query->whereNotNull('delivered_at'),
+        // Le « ping » du bouton « Tester » n'est pas un événement du jeu : il ne compte pas dans « Réussite ».
+        return parent::getEloquentQuery()->with('apiKey')->withCount([
+            'deliveries' => fn (Builder $query) => $query->where('event', '!=', 'ping'),
+            'deliveries as delivered_count' => fn (Builder $query) => $query->where('event', '!=', 'ping')->whereNotNull('delivered_at'),
         ]);
     }
 
@@ -116,7 +117,9 @@ class WebhookResource extends Resource
                     ->description(fn (Webhook $record): ?string => match (true) {
                         $record->enabled => null,
                         $record->disabled_reason === 'failures' => __('admin.webhooks.auto_disabled'),
-                        $record->api_key_id !== null => __('admin.webhooks.to_review'),
+                        $record->disabled_reason === 'key_revoked' => __('admin.webhooks.key_revoked'),
+                        $record->disabled_reason === 'manual' => null,
+                        $record->api_key_id !== null => __('admin.webhooks.to_review', ['key' => $record->apiKey?->name]),
                         default => null,
                     }),
             ])
@@ -153,10 +156,22 @@ class WebhookResource extends Resource
                     ->action(function (Webhook $record): void {
                         // Réactivé, il repart de zéro : sinon un seul échec le recouperait aussitôt.
                         $record->forceFill($record->enabled
-                            ? ['enabled' => false]
+                            ? ['enabled' => false, 'disabled_reason' => 'manual']
                             : ['enabled' => true, 'consecutive_failures' => 0, 'disabled_reason' => null])->save();
 
                         Notification::make()->title(__('admin.webhooks.'.($record->enabled ? 'enabled' : 'disabled')))->success()->send();
+                    }),
+                Action::make('rotate')
+                    ->label(__('admin.webhooks.rotate'))
+                    ->color('gray')
+                    ->visible($can)
+                    ->requiresConfirmation()
+                    ->modalDescription(__('admin.webhooks.rotate_confirm'))
+                    ->action(function (Webhook $record): void {
+                        $secret = app(Webhooks::class)->rotateSecret($record);
+
+                        Notification::make()->title(__('admin.webhooks.rotated'))
+                            ->body(__('admin.webhooks.secret_shown', ['secret' => $secret]))->success()->persistent()->send();
                     }),
                 DeleteAction::make(),
             ]);

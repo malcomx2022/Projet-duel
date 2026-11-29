@@ -90,7 +90,9 @@ class Dashboard
             // (déclaré par un partenaire, ou coupé après 20 échecs) attend une décision.
             'api_keys' => fn (): int => DB::table('api_keys')->whereNull('revoked_at')
                 ->whereRaw('coalesce(last_used_at, created_at) < ?', [now()->subDays(90)])->count(),
-            'webhooks' => fn (): int => DB::table('webhooks')->where('enabled', false)->count(),
+            // Ni ceux coupés à la main, ni ceux d'une clé révoquée : il n'y a plus rien à décider.
+            'webhooks' => fn (): int => DB::table('webhooks')->where('enabled', false)
+                ->where(fn ($query) => $query->whereNull('disabled_reason')->orWhere('disabled_reason', 'failures'))->count(),
         ];
 
         return collect($counts)

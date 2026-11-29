@@ -166,6 +166,7 @@ it('ne montre à chaque rôle que les compteurs de ses modules', function (Admin
     ApiKey::factory()->create()->forceFill(['created_at' => now()->subDays(200), 'revoked_at' => now()])->save();
     Webhook::factory()->create();
     Webhook::factory()->count(2)->create(['enabled' => false]);
+    Webhook::factory()->create(['enabled' => false, 'disabled_reason' => 'manual']); // coupé exprès : rien à décider
 
     expect(app(Dashboard::class)->todo($role))->toBe($expected);
 
