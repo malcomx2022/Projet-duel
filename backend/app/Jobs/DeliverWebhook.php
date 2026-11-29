@@ -77,7 +77,7 @@ class DeliverWebhook implements ShouldQueue
     }
 
     /** @return int|null Le code reçu ; nul sans réponse en 5 secondes, ou si l'adresse n'est plus publique */
-    private function send(Webhook $webhook, WebhookDelivery $delivery): ?int
+    public function send(Webhook $webhook, WebhookDelivery $delivery): ?int
     {
         // Rejoué à chaque envoi : un nom peut changer d'adresse après la déclaration.
         $addresses = PublicHttpsUrl::addresses($webhook->url);

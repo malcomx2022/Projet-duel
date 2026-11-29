@@ -74,7 +74,7 @@ class Dashboard
      * Ce qui attend une décision, pour les seuls modules que le rôle peut ouvrir. Non mis en cache :
      * un compteur doit baisser dès que le membre a traité la ligne.
      *
-     * @return array<string, int> Nombre par module (questions, reports, duels, rewards, sponsors)
+     * @return array<string, int> Nombre par module (questions, reports, duels, rewards, sponsors, api_keys, webhooks)
      */
     public function todo(AdminRole $role): array
     {
@@ -86,6 +86,11 @@ class Dashboard
                 ->whereIn('id', DB::table('cheat_flags')->select('duel_id')->where('decision', 'pending'))->count(),
             'rewards' => fn (): int => DB::table('rewards')->where('status', 'to_assign')->count(),
             'sponsors' => fn (): int => DB::table('sponsors')->where('status', 'signed')->count(),
+            // Lot 7 : une clé active qui ne sert plus depuis 90 jours est à révoquer ; un webhook désactivé
+            // (déclaré par un partenaire, ou coupé après 20 échecs) attend une décision.
+            'api_keys' => fn (): int => DB::table('api_keys')->whereNull('revoked_at')
+                ->whereRaw('coalesce(last_used_at, created_at) < ?', [now()->subDays(90)])->count(),
+            'webhooks' => fn (): int => DB::table('webhooks')->where('enabled', false)->count(),
         ];
 
         return collect($counts)

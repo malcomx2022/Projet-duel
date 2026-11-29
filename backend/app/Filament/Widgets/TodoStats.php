@@ -2,11 +2,13 @@
 
 namespace App\Filament\Widgets;
 
+use App\Filament\Resources\ApiKeys\ApiKeyResource;
 use App\Filament\Resources\Duels\DuelResource;
 use App\Filament\Resources\QuestionReports\QuestionReportResource;
 use App\Filament\Resources\Questions\QuestionResource;
 use App\Filament\Resources\Rewards\RewardResource;
 use App\Filament\Resources\Sponsors\SponsorResource;
+use App\Filament\Resources\Webhooks\WebhookResource;
 use App\Services\Dashboard;
 use Filament\Widgets\StatsOverviewWidget;
 use Filament\Widgets\StatsOverviewWidget\Stat;
@@ -24,6 +26,8 @@ class TodoStats extends StatsOverviewWidget
         'duels' => DuelResource::class,
         'rewards' => RewardResource::class,
         'sponsors' => SponsorResource::class,
+        'api_keys' => ApiKeyResource::class,
+        'webhooks' => WebhookResource::class,
     ];
 
     protected function getHeading(): ?string

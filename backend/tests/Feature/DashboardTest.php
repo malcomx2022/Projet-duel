@@ -6,6 +6,7 @@ use App\Filament\Widgets\DuelsPerDayChart;
 use App\Filament\Widgets\RevenueStats;
 use App\Filament\Widgets\TodoStats;
 use App\Models\AdminUser;
+use App\Models\ApiKey;
 use App\Models\CheatFlag;
 use App\Models\Duel;
 use App\Models\DuelAnswer;
@@ -15,6 +16,7 @@ use App\Models\QuestionReport;
 use App\Models\Reward;
 use App\Models\Season;
 use App\Models\Sponsor;
+use App\Models\Webhook;
 use App\Services\Dashboard;
 use Illuminate\Support\Carbon;
 use Livewire\Livewire;
@@ -158,12 +160,19 @@ it('ne montre à chaque rôle que les compteurs de ses modules', function (Admin
     Reward::create(['label' => 'Lot C', 'season_id' => $season->id, 'status' => 'delivered']);
     Sponsor::create(['name' => 'Signé', 'tier' => 'gold', 'status' => 'signed']);
     Sponsor::create(['name' => 'Payé', 'tier' => 'gold', 'status' => 'paid']);
+    // Lot 7 : une clé active muette depuis 90 jours ; ni la clé récente, ni la révoquée. Deux webhooks désactivés sur trois.
+    ApiKey::factory()->create(['last_used_at' => now()->subDays(91)]);
+    ApiKey::factory()->create(['last_used_at' => now()->subDays(89)]);
+    ApiKey::factory()->create()->forceFill(['created_at' => now()->subDays(200), 'revoked_at' => now()])->save();
+    Webhook::factory()->create();
+    Webhook::factory()->count(2)->create(['enabled' => false]);
 
     expect(app(Dashboard::class)->todo($role))->toBe($expected);
 
     $labels = [
         'questions' => 'question(s) à valider', 'reports' => 'signalement(s) ouvert(s)', 'duels' => 'duel(s) suspect(s)',
         'rewards' => 'lot(s) à attribuer', 'sponsors' => 'sponsor(s) signé(s) non payé(s)',
+        'api_keys' => "clé(s) d'API inutilisée(s) depuis 90 jours", 'webhooks' => 'webhook(s) désactivé(s)',
     ];
     $this->actingAs(dbMember($role), 'admin');
 
@@ -171,7 +180,7 @@ it('ne montre à chaque rôle que les compteurs de ses modules', function (Admin
         ->assertSee(['À traiter', ...array_values(array_intersect_key($labels, $expected))])
         ->assertDontSee(array_values(array_diff_key($labels, $expected)));
 })->with([
-    'administrateur' => [AdminRole::Admin, ['questions' => 1, 'reports' => 2, 'duels' => 1, 'rewards' => 2, 'sponsors' => 1]],
+    'administrateur' => [AdminRole::Admin, ['questions' => 1, 'reports' => 2, 'duels' => 1, 'rewards' => 2, 'sponsors' => 1, 'api_keys' => 1, 'webhooks' => 2]],
     'valideur' => [AdminRole::Validator, ['questions' => 1, 'reports' => 2]],
     'commercial' => [AdminRole::Sales, ['rewards' => 2, 'sponsors' => 1]],
     'support' => [AdminRole::Support, ['reports' => 2, 'duels' => 1]],

@@ -172,3 +172,15 @@ Les événements partent après la transaction, par la file d'attente : un envoi
 - **`last_delivery_at`** est la date de la dernière tentative, réussie ou non.
 - **Le compteur d'échecs** se lit puis s'écrit sans verrou : deux envois simultanés en échec peuvent n'en compter qu'un.
 - **Coût pour le jeu** : une lecture de `webhooks` par événement, après la transaction ; aucun appel sortant dans la requête du joueur quand la file n'est pas immédiate.
+
+### Groupe F (administration)
+
+- **Quatre modules, rôle admin seul**, en tête du groupe « Technique » dans l'ordre de la démo : Clés d'API, Points d'accès, Webhooks, Journal des appels. « Intégrations » reste hors du lot.
+- **Clés d'API** : la portée se coche parmi les cinq portées du plan, au lieu de « Lecture seule / Lecture et écriture » ; le client « Application du jeu » n'existe pas (le jeu passe par le jeton du joueur) ; une clé ne se supprime pas, elle se révoque, et révoquée elle ne se modifie plus. Le quota va de 1 à 6000.
+- **La clé complète et le secret d'un webhook** se montrent une fois, dans une notification qui reste à l'écran jusqu'à sa fermeture, comme le mot de passe provisoire d'un membre. Ni l'un ni l'autre n'est au journal.
+- **Points d'accès** : ni création ni suppression (les lignes viennent de `api:sync-endpoints`) ; une limite vide veut dire « pas de limite réglée » ; `GET /health` n'a pas de bouton « Désactiver ». Couper la route signée par l'agrégateur affiche un avertissement propre avant confirmation.
+- **Webhooks** : les événements se cochent parmi les huit, au lieu d'un texte libre ; un webhook créé par l'équipe naît activé (`Webhooks::register` sans clé). « Réussite » se compte sur les envois gardés (90 jours). L'état dit pourquoi un webhook est désactivé : après 20 échecs, ou déclaré par un partenaire et à relire.
+- **« Tester »** envoie un événement `ping` signé, une seule fois, écrit `webhook.tested` au journal ; un échec n'est ni repris ni compté. Comme dans la démo, un webhook désactivé ne se teste pas.
+- **Réactiver un webhook** remet son compteur d'échecs à zéro.
+- **Journal des appels** : lecture seule, filtres par classe de code (2xx, 4xx, 5xx) et par clé ; l'adresse IP est gardée en base mais pas affichée.
+- **Tableau de bord** : deux compteurs « À traiter » de plus pour l'administrateur, « clé(s) d'API inutilisée(s) depuis 90 jours » (clé active, jamais servie ou muette depuis 90 jours) et « webhook(s) désactivé(s) ».

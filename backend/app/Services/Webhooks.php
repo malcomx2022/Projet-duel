@@ -17,25 +17,48 @@ class Webhooks
 
     /**
      * Webhook déclaré par un partenaire : il naît désactivé, un administrateur le relit et l'active.
+     * Sans clé, c'est l'équipe qui le crée dans l'administration : il naît activé, sans plafond.
      *
      * @param  list<string>  $events
      * @return array{0: Webhook, 1: string} le webhook, et son secret de signature à rendre une seule fois
      *
      * @throws ConflictHttpException La clé a déjà ses dix webhooks
      */
-    public function register(ApiKey $key, string $url, array $events): array
+    public function register(?ApiKey $key, string $url, array $events): array
     {
         // ponytail: compte sans verrou, deux déclarations au même instant peuvent passer à onze ; verrouiller la clé si cela compte.
-        if ($key->webhooks()->count() >= self::MAX_PER_KEY) {
+        if ($key && $key->webhooks()->count() >= self::MAX_PER_KEY) {
             throw new ConflictHttpException;
         }
 
         $secret = 'whsec_'.Str::random(40);
-        $webhook = new Webhook(['url' => $url, 'events' => array_values($events), 'enabled' => false, 'api_key_id' => $key->id]);
+        $webhook = new Webhook(['url' => $url, 'events' => array_values($events), 'enabled' => $key === null, 'api_key_id' => $key?->id]);
         $webhook->secret = $secret;
         $webhook->save();
 
         return [$webhook, $secret];
+    }
+
+    /**
+     * Bouton « Tester » de l'administration : un événement « ping », envoyé tout de suite, une seule fois.
+     * Un échec n'est ni repris ni compté : il ne désactive rien.
+     *
+     * @return int|null Le code reçu ; nul sans réponse, ou si l'adresse n'est pas publique
+     */
+    public function test(Webhook $webhook): ?int
+    {
+        $delivery = (new WebhookDelivery)->forceFill(['webhook_id' => $webhook->id, 'event' => 'ping', 'payload' => [
+            'id' => (string) Str::ulid(), 'event' => 'ping', 'created_at' => now()->utc()->toIso8601ZuluString(), 'data' => [],
+        ]]);
+        $delivery->save();
+
+        $status = (new DeliverWebhook($delivery->id))->send($webhook, $delivery);
+
+        $delivery->forceFill(['attempt' => 1, 'status_code' => $status, 'delivered_at' => $status >= 200 && $status < 300 ? now() : null])->save();
+        $webhook->forceFill(['last_delivery_at' => now()])->save();
+        Audit::record('webhook.tested', $webhook, null, ['url' => $webhook->url, 'status_code' => $status]);
+
+        return $status;
     }
 
     /**
