@@ -4,6 +4,7 @@ namespace App\Filament\Resources\Payments;
 
 use App\Filament\Resources\Payments\Pages\ManagePayments;
 use App\Models\Payment;
+use App\Models\Trail;
 use App\Payments\GatewayUnavailable;
 use App\Services\Payments;
 use DomainException;
@@ -107,7 +108,14 @@ class PaymentResource extends Resource
                     ->searchable(),
                 TextColumn::make('product')
                     ->label(__('admin.payments.product'))
-                    ->formatStateUsing(fn (string $state): string => trans()->has("admin.payments.products.{$state}") ? __("admin.payments.products.{$state}") : $state),
+                    // ponytail: une requête par ligne de parcours (25 lignes par page) ; à charger d'un bloc si la page ralentit.
+                    ->formatStateUsing(fn (string $state): string => match (true) {
+                        str_starts_with($state, 'trail:') => __('admin.payments.trail_product', [
+                            'name' => Trail::withTrashed()->with('fr')->find((int) substr($state, 6))?->fr?->name ?? $state,
+                        ]),
+                        trans()->has("admin.payments.products.{$state}") => __("admin.payments.products.{$state}"),
+                        default => $state,
+                    }),
                 TextColumn::make('amount')
                     ->label(__('admin.payments.amount'))
                     ->formatStateUsing(fn (int $state): string => __('admin.fcfa', ['amount' => number_format($state, 0, ',', ' ')]))
@@ -123,7 +131,8 @@ class PaymentResource extends Resource
                     ->formatStateUsing(fn (string $state): string => __("admin.payments.statuses.{$state}"))
                     ->description(fn (Payment $record): ?string => $record->status === Payment::SUCCEEDED && $record->refund_requested_at
                         ? __('admin.payments.refund_requested', ['reason' => $record->refund_reason])
-                        : null)
+                        // Deux paiements réglés pour le même parcours : le second n'a rien livré (lot 6).
+                        : ($record->status === Payment::SUCCEEDED && $record->delivered_at === null ? __('admin.payments.undelivered') : null))
                     ->badge()
                     ->color(fn (string $state): string => match ($state) {
                         Payment::SUCCEEDED => 'success',

@@ -17,7 +17,7 @@ enum AdminRole: string implements HasLabel
      */
     private const MODULES = [
         'validator' => ['dashboard', 'questions', 'reports'],
-        'sales' => ['dashboard', 'seasons', 'sponsors', 'rewards', 'payments'],
+        'sales' => ['dashboard', 'seasons', 'sponsors', 'rewards', 'trails', 'payments'],
         'support' => ['dashboard', 'reports', 'players', 'duels', 'payments'],
     ];
 

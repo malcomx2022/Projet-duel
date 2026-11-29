@@ -157,3 +157,9 @@ Parcours guidés et de groupe à la vente, épisodes quotidiens, certificat, ré
 - Groupe B : `POST /payments` refuse un article `trail:{id}` (`422`) : un parcours ne se paie que par son achat.
 - Groupe B : si deux paiements sont réglés pour le même parcours et le même joueur (deux clés d'idempotence différentes), le second est « Réussi » mais ne livre rien (`delivered_at` vide, achat resté en attente, ligne au journal du serveur) : il est à rembourser à la main. Rien ne le signale encore dans l'administration (groupe D).
 - Groupe B : sans créateur désigné sur le parcours, la part due est 0, quel que soit le pourcentage.
+- Groupe D : les étapes se saisissent par un geste « Étapes » sur la ligne du parcours (une fenêtre, une ligne par étape), pas par un onglet : le module est une liste à fenêtres, comme les autres.
+- Groupe D : la part due s'affiche par parcours (colonne « Dû au créateur »), à côté du nom du créateur, et non en un total par créateur.
+- Groupe D : une fois le parcours possédé par un joueur, ses étapes se corrigent ou s'ajoutent à la fin ; elles ne se retirent ni ne se déplacent (les achats comptent les étapes faites par leur position).
+- Groupe D : un parcours dépublié reste lisible et jouable par ceux qui le possèdent (`GET /trails`, `GET /trails/{trail}`) ; il n'est plus vendu.
+- Groupe D : le module « Paiements » affiche « Parcours « nom » » et signale un paiement encaissé qui n'a rien livré.
+- Groupe D : le code du QR s'affiche en texte dans l'administration ; l'image du code QR et son impression ne sont pas faites.

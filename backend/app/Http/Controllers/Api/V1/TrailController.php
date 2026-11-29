@@ -22,12 +22,14 @@ class TrailController extends Controller
         return response()->json(['data' => TrailResource::collection($trails->catalogue($request->user()))->resolve($request)]);
     }
 
-    /** Un parcours publié et ses étapes ; le récit n'est rendu qu'à celui qui possède le parcours. */
+    /** Un parcours et ses étapes ; le récit n'est rendu qu'à celui qui possède le parcours. */
     public function show(Request $request, Trail $trail, Trails $trails): JsonResponse
     {
-        abort_unless($trail->status === Trail::PUBLISHED, 404);
+        $trail = $trails->detail($trail, $request->user());
+        // Dépublié : il n'existe plus que pour ceux qui le possèdent.
+        abort_unless($trail->status === Trail::PUBLISHED || $trail->ownedPurchase, 404);
 
-        return response()->json(['data' => (new TrailResource($trails->detail($trail, $request->user())))->resolve($request)]);
+        return response()->json(['data' => (new TrailResource($trail))->resolve($request)]);
     }
 
     /** Achète le parcours, pour soi ou pour un proche : 201, ou 200 quand la même clé rejoue la même demande. */

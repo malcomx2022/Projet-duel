@@ -28,11 +28,14 @@ class Trails
      */
     public function catalogue(Player $player): Collection
     {
-        $trails = Trail::where('status', Trail::PUBLISHED)->where('country', config('duel.country'))
-            ->with('translations')->withCount('steps')->orderBy('id')->get();
-
         $owned = TrailPurchase::where('beneficiary_id', $player->id)->whereIn('status', TrailPurchase::OWNED)
             ->with('buyer:id,nickname')->get()->keyBy('trail_id');
+
+        // Un parcours dépublié sort du catalogue, sauf pour ceux qui l'ont payé ou reçu.
+        $trails = Trail::where(fn (Builder $query) => $query
+            ->where(fn (Builder $published) => $published->where('status', Trail::PUBLISHED)->where('country', config('duel.country')))
+            ->orWhereIn('id', $owned->keys()))
+            ->with('translations')->withCount('steps')->orderBy('id')->get();
 
         return $trails->each(fn (Trail $trail) => $trail->setRelation('ownedPurchase', $owned->get($trail->id)));
     }
