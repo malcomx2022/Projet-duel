@@ -165,6 +165,7 @@
   "payment": {
     "succeeded": "Paiement reçu",
     "succeededHint": "Le parcours est ouvert. Si tu l'as offert, il attend ton proche dans son onglet Parcours.",
+    "undeliveredHint": "Ce parcours était déjà ouvert : ce paiement n'a rien ajouté. Il est signalé à l'équipe pour être remboursé.",
     "toTrails": "Voir mes parcours",
     "pending": "Paiement en cours de vérification",
     "pendingHint": "Cela prend quelques secondes. Garde cette page ouverte.",

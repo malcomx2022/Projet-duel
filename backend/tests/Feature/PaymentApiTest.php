@@ -45,7 +45,7 @@ it('ouvre un paiement au montant du catalogue, quoi que dise le client', functio
         ->assertJsonPath('data.currency', 'XOF')
         ->assertJsonPath('data.product', 'test_item');
     expect($response->json('data.checkout_url'))->toStartWith('https://')
-        ->and(array_keys($response->json('data')))->toBe(['id', 'status', 'amount', 'currency', 'product', 'checkout_url', 'created_at']);
+        ->and(array_keys($response->json('data')))->toBe(['id', 'status', 'amount', 'currency', 'product', 'checkout_url', 'delivered', 'created_at']);
 
     $payment = Payment::sole();
     expect($payment->player_id)->toBe($player->id)

@@ -94,7 +94,7 @@ export async function mockGame(page: Page, options: Partial<GameOptions> = {}): 
   }
 
   const payment = (status: string) => ({
-    id: PAYMENT, status, amount: 2000, currency: 'XOF', product: 'trail:1', created_at: '2026-12-28T10:00:00Z',
+    id: PAYMENT, status, amount: 2000, currency: 'XOF', product: 'trail:1', delivered: status === 'succeeded', created_at: '2026-12-28T10:00:00Z',
     // La vraie page est celle de l'agrégateur ; ici le retour est immédiat.
     checkout_url: status === 'pending' ? `http://localhost:5173/#/paiement/${PAYMENT}` : null,
   })

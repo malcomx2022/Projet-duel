@@ -16,8 +16,9 @@ class TrailPurchaseResource extends JsonResource
             'status' => $this->status,
             'trail_id' => $this->trail_id,
             'gift' => $this->isGift(),
-            // Rendu seulement une fois l'achat ouvert : chercher un joueur ne dit rien avant.
-            'beneficiary' => $this->isGift() ? $this->beneficiary->nickname : null,
+            // Rendu seulement une fois le parcours payé : sans cela, ouvrir un achat sans le régler
+            // suffirait à relier un numéro de téléphone à un pseudo.
+            'beneficiary' => $this->isGift() && in_array($this->status, TrailPurchase::OWNED, true) ? $this->beneficiary->nickname : null,
             'payment' => (new PaymentResource($this->payment))->resolve($request),
         ];
     }

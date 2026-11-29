@@ -15,7 +15,11 @@ use Illuminate\Support\Str;
  */
 class TrailAdmin
 {
-    /** Crée (en brouillon) ou modifie un parcours et ses textes. */
+    /**
+     * Crée (en brouillon) ou modifie un parcours et ses textes.
+     *
+     * @throws DomainException La modification rendrait un parcours publié invendable ou injouable
+     */
     public function save(?Trail $trail, array $data): Trail
     {
         return DB::transaction(function () use ($trail, $data) {
@@ -37,6 +41,11 @@ class TrailAdmin
 
             $this->saveTexts($trail, $data, 'name', ['name', 'summary']);
 
+            // Modifier un parcours publié ne doit pas le rendre invendable ou injouable : tout est alors défait.
+            if ($trail->status === Trail::PUBLISHED) {
+                $this->assertPlayable($trail);
+            }
+
             return $trail;
         });
     }
@@ -51,26 +60,36 @@ class TrailAdmin
         DB::transaction(function () use ($trail) {
             $this->lock($trail, Trail::DRAFT);
 
-            if (! in_array($trail->type, Trail::SELLABLE_TYPES, true)) {
-                throw new DomainException(__('admin.trails.not_sellable'));
-            }
-            if ($trail->price_xof <= 0) {
-                throw new DomainException(__('admin.trails.no_price'));
-            }
-
-            $steps = $trail->steps()->with('fr')->get();
-            if ($steps->isEmpty()) {
-                throw new DomainException(__('admin.trails.no_steps'));
-            }
-            foreach ($steps as $step) {
-                // Sans son secret, une étape ne se valide jamais : le joueur resterait bloqué après avoir payé.
-                if (blank($step->fr?->title) || blank($trail->onSite() ? $step->qr_code : $step->answer)) {
-                    throw new DomainException(__('admin.trails.step_incomplete', ['position' => $step->position]));
-                }
-            }
+            $this->assertPlayable($trail);
 
             $trail->update(['status' => Trail::PUBLISHED]);
         });
+    }
+
+    /**
+     * Ce qui doit rester vrai d'un parcours publié : il se vend, et se joue jusqu'au bout.
+     *
+     * @throws DomainException Type non vendu, prix nul, aucune étape, ou étape incomplète
+     */
+    private function assertPlayable(Trail $trail): void
+    {
+        if (! in_array($trail->type, Trail::SELLABLE_TYPES, true)) {
+            throw new DomainException(__('admin.trails.not_sellable'));
+        }
+        if ($trail->price_xof <= 0) {
+            throw new DomainException(__('admin.trails.no_price'));
+        }
+
+        $steps = $trail->steps()->with('fr')->get();
+        if ($steps->isEmpty()) {
+            throw new DomainException(__('admin.trails.no_steps'));
+        }
+        foreach ($steps as $step) {
+            // Sans son secret, une étape ne se valide jamais : le joueur resterait bloqué après avoir payé.
+            if (blank($step->fr?->title) || blank($trail->onSite() ? $step->qr_code : $step->answer)) {
+                throw new DomainException(__('admin.trails.step_incomplete', ['position' => $step->position]));
+            }
+        }
     }
 
     /** Publié → Brouillon : le parcours sort du catalogue. Ceux qui le possèdent le gardent. */
@@ -127,6 +146,10 @@ class TrailAdmin
             $after = array_values(array_filter($ids));
             if ($after !== $before) {
                 Audit::record('trail.steps_reordered', $trail, ['steps' => $before], ['steps' => $after]);
+            }
+
+            if ($trail->status === Trail::PUBLISHED) {
+                $this->assertPlayable($trail);
             }
         });
     }

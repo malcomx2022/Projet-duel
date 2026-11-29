@@ -57,7 +57,7 @@ onUnmounted(() => clearTimeout(timer))
     <template v-else-if="payment.status === 'succeeded'">
       <Icone nom="ok" class="w-16 h-16 text-feuille inline-block" />
       <h1 class="font-titre text-2xl mt-3">{{ t('payment.succeeded') }}</h1>
-      <p class="mt-2 text-kaolin/85">{{ t('payment.succeededHint') }}</p>
+      <p class="mt-2 text-kaolin/85">{{ payment.delivered ? t('payment.succeededHint') : t('payment.undeliveredHint') }}</p>
       <RouterLink :to="{ name: 'parcours' }" class="btn cousu inline-block mt-6 bg-mais text-nuit px-6 py-3">{{ t('payment.toTrails') }}</RouterLink>
     </template>
 

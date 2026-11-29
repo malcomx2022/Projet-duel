@@ -14,7 +14,7 @@ class Catalog
     {
         // « trail:{id} » : le prix est celui du parcours, en XOF (docs/plans/lot-6.md, constat 2).
         if (preg_match('/^trail:(\d+)$/', $code, $match)) {
-            $trail = Trail::where('status', Trail::PUBLISHED)->whereIn('type', Trail::SELLABLE_TYPES)
+            $trail = Trail::where('status', Trail::PUBLISHED)->whereIn('type', Trail::SELLABLE_TYPES)->where('country', config('duel.country'))
                 ->where('price_xof', '>', 0)->find((int) $match[1]);
 
             return $trail ? ['amount' => $trail->price_xof, 'currency' => 'XOF', 'production' => true] : null;

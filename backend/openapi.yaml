@@ -1140,7 +1140,7 @@ components:
         data: { $ref: '#/components/schemas/Payment' }
     Payment:
       type: object
-      required: [id, status, amount, currency, product, checkout_url, created_at]
+      required: [id, status, amount, currency, product, checkout_url, delivered, created_at]
       properties:
         id: { type: string, description: ULID }
         status:
@@ -1152,6 +1152,9 @@ components:
         checkout_url:
           type: [string, 'null']
           description: Page de paiement de l'agrégateur. Nul une fois le paiement terminé.
+        delivered:
+          type: boolean
+          description: Vrai quand le paiement a livré ce qui était acheté. Un paiement réussi non livré est à rembourser.
         created_at: { type: string, format: date-time }
     Trail:
       type: object
@@ -1212,7 +1215,7 @@ components:
             status: { type: string, enum: [pending, active, completed, revoked] }
             trail_id: { type: integer }
             gift: { type: boolean }
-            beneficiary: { type: [string, 'null'], description: 'Pseudo du proche, pour un cadeau.' }
+            beneficiary: { type: [string, 'null'], description: 'Pseudo du proche, pour un cadeau, une fois le paiement réussi. Nul avant.' }
             payment: { $ref: '#/components/schemas/Payment' }
     Health:
       type: object

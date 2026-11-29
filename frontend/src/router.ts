@@ -48,7 +48,8 @@ router.beforeEach((to) => {
   if (connected) return true
 
   // Un ami arrive par un lien de défi sans compte : on garde le lien pour après son inscription.
-  if (to.name === 'defi') sessionStorage.setItem('pending', to.fullPath)
+  // De même pour le code QR d'un lieu et pour le retour de la page de paiement.
+  if (['defi', 'parcours-etapes', 'paiement'].includes(String(to.name))) sessionStorage.setItem('pending', to.fullPath)
 
   return { name: 'arrivee' }
 })

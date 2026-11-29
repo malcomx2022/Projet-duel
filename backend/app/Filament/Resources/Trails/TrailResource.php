@@ -73,7 +73,9 @@ class TrailResource extends Resource
         return parent::getEloquentQuery()
             ->with(['fr', 'creator'])
             ->withCount(['purchases as sales_count' => $owned])
-            ->withSum(['purchases as creator_due' => $owned], 'creator_amount');
+            // Seulement les ventes dont la part a été figée pour le créateur affiché : après un changement
+            // de créateur, la part de l'ancien ne passe pas au nouveau.
+            ->withSum(['purchases as creator_due' => fn (Builder $query) => $owned($query)->whereColumn('trail_purchases.creator_id', 'trails.creator_id')], 'creator_amount');
     }
 
     /** @return array<string, string> */
@@ -289,7 +291,15 @@ class TrailResource extends Resource
             ->recordActions([
                 EditAction::make()
                     ->mutateRecordDataUsing(fn (Trail $record): array => self::formData($record))
-                    ->using(fn (Trail $record, array $data): Trail => app(TrailAdmin::class)->save($record, $data)),
+                    ->using(function (Trail $record, array $data, EditAction $action): Trail {
+                        try {
+                            return app(TrailAdmin::class)->save($record, $data);
+                        } catch (DomainException $refusal) {
+                            // Un parcours publié doit rester vendable et jouable : la fenêtre reste ouverte.
+                            Notification::make()->title($refusal->getMessage())->danger()->send();
+                            $action->halt();
+                        }
+                    }),
                 Action::make('steps')
                     ->label(__('admin.trails.steps'))
                     ->modalHeading(fn (Trail $record): string => __('admin.trails.steps_of', ['name' => $record->fr?->name]))

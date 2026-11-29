@@ -44,10 +44,11 @@ Route::prefix('v1')->group(function () {
         // Parcours (lot 6) : fermés tant que la fonctionnalité est coupée ; l'achat exige aussi les achats.
         Route::middleware('feature:trails')->group(function () {
             Route::get('/trails', [TrailController::class, 'index']);
-            Route::get('/trails/{trail}', [TrailController::class, 'show']);
+            Route::get('/trails/{trail}', [TrailController::class, 'show'])->whereNumber('trail');
             Route::post('/trail-purchases/{purchase}/steps/{n}/complete', [TrailController::class, 'completeStep'])
-                ->whereNumber('n')->middleware('throttle:trail-steps');
-            Route::post('/trails/{trail}/purchases', [TrailController::class, 'purchase'])->middleware(['feature:purchases', 'throttle:10,1']);
+                ->where('n', '[0-9]{1,4}')->middleware('throttle:trail-steps');
+            Route::post('/trails/{trail}/purchases', [TrailController::class, 'purchase'])
+                ->whereNumber('trail')->middleware(['feature:purchases', 'throttle:10,1']);
         });
     });
 });

@@ -87,8 +87,8 @@ it('ne supprime aucun parcours', function () {
 it('affiche les colonnes et les libellés de la démo, les ventes et la part due', function () {
     $creator = Creator::factory()->create(['name' => 'Guide exemple']);
     $trail = Trail::factory()->published()->create(['creator_id' => $creator->id, 'creator_share_percent' => 30]);
-    trOwned($trail, ['creator_amount' => 600]);
-    trOwned($trail, ['creator_amount' => 600, 'status' => TrailPurchase::COMPLETED]);
+    trOwned($trail, ['creator_id' => $creator->id, 'creator_amount' => 600]);
+    trOwned($trail, ['creator_id' => $creator->id, 'creator_amount' => 600, 'status' => TrailPurchase::COMPLETED]);
     TrailPurchase::factory()->create(['trail_id' => $trail->id]); // en attente : ni vente ni part
     TrailPurchase::factory()->create(['trail_id' => $trail->id, 'status' => TrailPurchase::REVOKED, 'creator_amount' => 0]);
     Trail::factory()->create(['type' => 'remote_kids', 'price_xof' => 3300, 'price_eur' => 5]);
@@ -299,4 +299,49 @@ it('nomme le parcours dans le module Paiements et signale un paiement encaissé 
 
     $response->assertSee('Parcours « Parcours de test »')->assertSee('Encaissé, rien de livré : à rembourser');
     expect(substr_count($response->getContent(), 'Encaissé, rien de livré'))->toBe(1);
+});
+
+// --- Groupe H : corrections de la relecture ---
+
+it('refuse une modification qui rendrait un parcours publié invendable ou injouable', function () {
+    $trail = trReady(['type' => 'remote']);
+    $admin = app(TrailAdmin::class);
+    $admin->publish($trail);
+    [$first, $second] = $trail->steps()->get()->all();
+    $kept = [trStep('Départ', ['id' => $first->id]), trStep('Arrivée', ['id' => $second->id])];
+
+    // Type qui ne se vend pas, prix nul, plus aucune étape, étape ajoutée sans réponse : tout est défait.
+    expect(fn () => $admin->save($trail->fresh(), trData(['type' => 'guided'])))->toThrow(DomainException::class)
+        ->and(fn () => $admin->save($trail->fresh(), trData(['type' => 'remote', 'price_xof' => 0])))->toThrow(DomainException::class)
+        ->and(fn () => $admin->saveSteps($trail->fresh(), []))->toThrow(DomainException::class)
+        ->and(fn () => $admin->saveSteps($trail->fresh(), [...$kept, trStep('Sans réponse', ['answer' => null])]))->toThrow(DomainException::class);
+
+    expect($trail->fresh())->type->toBe('remote')->price_xof->toBe(2000)->status->toBe(Trail::PUBLISHED)
+        ->and($trail->steps()->count())->toBe(2);
+
+    // Une modification saine passe toujours.
+    $admin->save($trail->fresh(), trData(['type' => 'remote', 'price_xof' => 2500]));
+    $admin->saveSteps($trail->fresh(), [...$kept, trStep('Bonus')]);
+    expect($trail->fresh()->price_xof)->toBe(2500)->and($trail->steps()->count())->toBe(3);
+});
+
+it('dit pourquoi la fiche d\'un parcours publié n\'est pas enregistrée', function () {
+    $trail = trReady();
+    app(TrailAdmin::class)->publish($trail);
+
+    trPage()->callAction(TestAction::make('edit')->table($trail), ['type' => 'guided'])
+        ->assertNotified('Ce type de parcours ne se vend pas encore par le jeu : il reste en brouillon.');
+
+    expect($trail->fresh()->type)->toBe('self_guided');
+});
+
+it('ne reporte pas sur un nouveau créateur la part due à l\'ancien', function () {
+    $former = Creator::factory()->create();
+    $trail = Trail::factory()->published()->create(['creator_id' => $former->id, 'creator_share_percent' => 30]);
+    trOwned($trail, ['creator_id' => $former->id, 'creator_amount' => 600]);
+    $this->actingAs(trMember(), 'admin')->get('/admin/trails')->assertSee('600 FCFA');
+
+    $trail->update(['creator_id' => Creator::factory()->create(['name' => 'Nouveau créateur'])->id]);
+
+    $this->get('/admin/trails')->assertSee('Nouveau créateur')->assertDontSee('600 FCFA');
 });

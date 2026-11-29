@@ -195,12 +195,14 @@ it('offre un parcours à un proche, par son numéro vérifié ou par son pseudo'
 
     $response = buyTrail($buyer, $trail, ['beneficiary' => $how === 'numéro' ? '+229 01 97 00 00 00' : 'Koffi_229'])->assertCreated();
 
-    $response->assertJsonPath('data.gift', true)->assertJsonPath('data.beneficiary', 'Koffi_229');
+    // Tant que rien n'est payé, le pseudo du proche n'est pas rendu : un numéro ne se relie pas à un pseudo pour rien.
+    $response->assertJsonPath('data.gift', true)->assertJsonPath('data.beneficiary', null);
     expectContract($response, 'post', '/trails/{trail}/purchases');
     expect(TrailPurchase::sole())->buyer_id->toBe($buyer->id)->beneficiary_id->toBe($friend->id)
         ->and(Payment::sole()->player_id)->toBe($buyer->id);
 
     settleTrail($response->json('data.payment.id'));
+    buyTrail($buyer, $trail, ['beneficiary' => 'Koffi_229'])->assertOk()->assertJsonPath('data.beneficiary', 'Koffi_229');
 
     // Le parcours apparaît chez le proche, pas chez celui qui l'a payé.
     $seen = readTrails($friend)->assertJsonPath('data.0.purchase.status', 'active')
@@ -337,4 +339,43 @@ it('livre toujours l\'article d\'essai du lot 5', function () {
     FakeGateway::settle($payment->provider_reference, Payment::SUCCEEDED);
 
     expect(app(Payments::class)->sync($payment)->delivered_at)->not->toBeNull();
+});
+
+// --- Groupe H : corrections de la relecture ---
+
+it('répond 404 pour un identifiant de parcours qui n\'est pas un nombre', function () {
+    readTrails(trailPlayer(), '/abc')->assertStatus(404);
+    test()->postJson('/api/v1/trails/abc/purchases', [], ['Idempotency-Key' => 'cle-1'])->assertStatus(404);
+});
+
+it('ne vend pas un parcours d\'une autre édition', function () {
+    buyTrail(trailPlayer(), soldTrail(['country' => 'TG']))->assertStatus(404);
+
+    expect(Payment::count())->toBe(0);
+});
+
+it('livre un parcours réglé après l\'abandon de son paiement', function () {
+    $paymentId = buyTrail(trailPlayer(), soldTrail())->json('data.payment.id');
+    $this->travel(31)->minutes();
+    $this->artisan('payments:expire');
+    expect(Payment::find($paymentId)->status)->toBe(Payment::FAILED)
+        ->and(TrailPurchase::sole()->status)->toBe(TrailPurchase::PENDING);
+
+    settleTrail($paymentId);
+
+    expect(TrailPurchase::sole())->status->toBe(TrailPurchase::ACTIVE)->creator_amount->toBe(600);
+});
+
+it('dit au payeur si son paiement a livré quelque chose', function () {
+    $trail = soldTrail();
+    $player = trailPlayer();
+    $first = buyTrail($player, $trail)->assertJsonPath('data.payment.delivered', false)->json('data.payment.id');
+    $second = buyTrail($player, $trail, key: 'cle-2')->json('data.payment.id');
+    settleTrail($first);
+    settleTrail($second);
+
+    $read = fn (string $id) => test()->actingAs($player, 'sanctum')->getJson("/api/v1/payments/{$id}")->assertOk();
+
+    $read($first)->assertJsonPath('data.status', 'succeeded')->assertJsonPath('data.delivered', true);
+    $read($second)->assertJsonPath('data.status', 'succeeded')->assertJsonPath('data.delivered', false);
 });

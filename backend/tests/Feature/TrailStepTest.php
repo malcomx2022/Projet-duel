@@ -221,3 +221,27 @@ it('garde le code QR et la réponse hors de toute réponse', function () {
     expect($body)->not->toContain('CODE-2')->not->toContain('qr_code')->not->toContain('réponse');
     expect(TrailStep::count())->toBe(2);
 });
+
+it('retire un parcours terminé au remboursement, sans reprendre la carte gagnée', function () {
+    $player = trailPlayer();
+    $trail = soldTrail();
+    $trail->steps()->where('position', 2)->update(['card_id' => cardId('arbre')]);
+    $purchase = ownTrail($player, $trail);
+    completeStep($player, $purchase, 1, ['code' => 'CODE-1'])->assertOk();
+    completeStep($player, $purchase, 2, ['code' => 'CODE-2'])->assertOk();
+
+    settleTrail($purchase->payment_id, Payment::REFUNDED);
+
+    expect($purchase->refresh())->status->toBe(TrailPurchase::REVOKED)->creator_amount->toBe(0)
+        ->and(DB::table('player_cards')->where('player_id', $player->id)->where('card_id', cardId('arbre'))->count())->toBe(1);
+    test()->getJson('/api/v1/trails')->assertJsonPath('data.0.purchase', null);
+});
+
+it('répond 404 pour un numéro d\'étape démesuré', function () {
+    $player = trailPlayer();
+    $purchase = ownTrail($player, soldTrail());
+
+    test()->actingAs($player, 'sanctum')
+        ->postJson("/api/v1/trail-purchases/{$purchase->id}/steps/99999999999999999999/complete", ['code' => 'CODE-1'])
+        ->assertStatus(404);
+});

@@ -171,3 +171,63 @@ Parcours guidés et de groupe à la vente, épisodes quotidiens, certificat, ré
 - Groupe F : `mastery` est nul en dessous de cinq réponses sur le thème ; l'écran dit alors « Envie d'aller plus loin ? » au lieu d'un pourcentage.
 - Groupe F : `trail_offer_seen` porte `trail_id` et `type` ; `trail_purchased` et `trail_completed` portent en plus `gift`. Aucun ne porte la maîtrise ni rien de personnel.
 - Groupe F : l'offre mène à la liste des parcours (`/parcours?offre={id}`), d'où part `GET /trails/{id}?source=offer`.
+- Groupe H : `GET /payments/{id}` porte un champ `delivered` (ajout au contrat du lot 5), pour que l'écran de retour ne dise pas « le parcours est ouvert » d'un paiement qui n'a rien livré.
+- Groupe H : le pseudo du bénéficiaire n'est rendu qu'une fois le paiement réussi (constat 4 appliqué à la lettre).
+
+## Compte rendu du lot 6
+
+Écrit le 29 novembre 2026. Le lot est fait sauf le parcours pilote, sur les branches locales `lot-6/*` (la dernière : `lot-6/cloture`), non poussées, non fusionnées dans `main` (constat 16).
+
+### Ce qui est livré
+
+| Groupe | Contenu | Commit |
+| --- | --- | --- |
+| A | Plan, tables des parcours, modèles, fabriques | `8745627` |
+| B | `GET /trails`, `GET /trails/{trail}`, `POST /trails/{trail}/purchases`, livraison et retrait par le paiement, part du créateur | `4ec1de4` |
+| C | `POST /trail-purchases/{purchase}/steps/{n}/complete` | `a2a1e0b` |
+| D | Module « Parcours » de l'administration | `29e6233` |
+| E | PWA : écrans Parcours, étapes, retour de paiement | `3c1ea4d` |
+| F | Offre après un duel, quatre événements de mesure | `89b4e35` |
+| G | Parcours pilote de Ouidah | **non fait** |
+| H | Relecture indépendante, corrections, ce compte rendu | commit de clôture |
+
+### Le parcours de Ouidah n'est pas écrit
+
+Ni les documents sources ni le valideur culturel n'ont été fournis. Rien n'a été rédigé de mémoire (règle 4), et aucun parcours n'existe en base : les tests emploient un parcours fictif. Le jour où les documents arrivent, le parcours se saisit dans l'administration (fiche, puis « Étapes »), reste en brouillon, et ne se publie qu'avec l'accord du valideur.
+
+### Relecture indépendante
+
+Faite par un relecteur distinct, en lecture seule, sur tout le diff du lot. Aucun défaut critique ni élevé. Les chemins d'argent tiennent à la lecture : prix jamais lu chez le client, livraison sous verrou, part figée au paiement et annulée au remboursement, idempotence tenue ; les secrets des étapes ne sortent ni des réponses ni du journal.
+
+| N° | Gravité | Constat | Suite |
+| --- | --- | --- | --- |
+| 1 | Moyenne | Ouvrir un achat-cadeau sans le payer rendait le pseudo du proche : un numéro se reliait à un pseudo | Corrigé : pseudo rendu après paiement seulement |
+| 2 | Moyenne | Un parcours publié pouvait être rendu invendable ou injouable en le modifiant (type, prix, étapes retirées ou sans réponse) | Corrigé : les contrôles de la publication sont rejoués à chaque modification d'un parcours publié |
+| 3 | Moyenne | « Dû au créateur » attribuait au créateur actuel la part figée pour l'ancien | Corrigé : seules comptent les ventes figées pour le créateur affiché |
+| 4 | Faible | Un paiement encaissé sans livraison affichait « le parcours est ouvert » | Corrigé : champ `delivered`, texte dédié |
+| 5 | Faible | Un identifiant de parcours non numérique répondait 500 | Corrigé : 404 |
+| 6 | Faible | Les coordonnées de reversement d'un créateur se saisissent à sa création et ne se relisent ni ne se corrigent ensuite | **Ouvert** : voir plus bas |
+| 7 | Faible | Le lien d'un code QR ou le retour de paiement, ouvert sans compte, était perdu | Corrigé : gardé pour après l'inscription |
+| 8 | Faible | Un parcours d'une autre édition s'achetait par son numéro | Corrigé |
+
+Ajouté en plus, sur des points que le relecteur n'avait pas pu trancher : l'offre après un duel ne sort ni pour un défi du jour, ni pour une partie sans adversaire, ni pour un ancien duel relu.
+
+### Ce qui n'a pas été vérifié
+
+- **Aucun achat réel**, même en bac à sable : pas de clés FedaPay. En particulier, que FedaPay conserve la partie après `#` de l'adresse de retour.
+- **La PWA contre le vrai serveur** : les écrans sont testés contre une API simulée, le serveur par ses propres tests ; les deux ne se sont jamais parlé pour un achat.
+- **La concurrence réelle** : verrous et index unique sont jugés justes à la lecture et par des tests qui rejouent à la suite, pas par deux connexions simultanées.
+- **L'écran de l'administration** n'a pas été regardé dans un navigateur ; ceux de la PWA l'ont été sur le frontend construit, avec des données fictives.
+- **L'envoi réel d'un événement à PostHog** : les tests s'arrêtent à la mise en file.
+- **L'image Docker et Octane** n'ont pas été essayés avec le lot.
+
+### Ce qui reste à décider ou à faire
+
+- Fournir les documents de Ouidah et nommer le valideur culturel (groupe G).
+- Ouvrir le compte FedaPay, poser les clés du bac à sable, refaire un achat de bout en bout.
+- Ouvrir les fonctionnalités `trails` et `purchases` dans les réglages : elles sont fermées par défaut, l'onglet affiche « Bientôt disponible ».
+- Constat 6 de la relecture : où lire et corriger les coordonnées de reversement d'un créateur. Aujourd'hui elles ne se voient nulle part après la création.
+- Le code QR à imprimer : l'administration affiche le code en texte ; l'image du QR, qui doit contenir `{PWA}/#/parcours/{id}?code={code}`, est à produire.
+- Le remboursement d'un second paiement pour un parcours déjà possédé : signalé dans le module Paiements, fait à la main.
+- Fusionner les lots 5 et 6 dans `main` : après le lancement du 28 décembre, sauf demande contraire.
+- Hors du lot, inchangé : parcours guidés et de groupe à la vente, épisodes quotidiens, certificat, récit audio, notification du bénéficiaire, paiement en euros, reversement automatique.

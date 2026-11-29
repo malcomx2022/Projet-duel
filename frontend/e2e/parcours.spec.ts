@@ -210,3 +210,13 @@ test('sans offre du serveur, l\'écran de résultat n\'en invente pas', async ({
   await expect(page.getByRole('link', { name: 'Voir le parcours' })).toHaveCount(0)
   expect(game.to('/trails/1?source=offer')).toHaveLength(0)
 })
+
+// --- Groupe H : corrections de la relecture ---
+
+test('un retour de paiement ouvert sans compte est gardé pour après l\'inscription', async ({ page }) => {
+  await mockGame(page, { features: open })
+  await page.goto('/#/paiement/01jd0000000000000000000003')
+
+  await expect(page.getByRole('heading', { name: 'Bienvenue' })).toBeVisible()
+  expect(await page.evaluate(() => sessionStorage.getItem('pending'))).toBe('/paiement/01jd0000000000000000000003')
+})

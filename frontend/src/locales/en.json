@@ -165,6 +165,7 @@
   "payment": {
     "succeeded": "Payment received",
     "succeededHint": "The trail is open. If it was a gift, it is waiting for your relative in their Trails tab.",
+    "undeliveredHint": "This trail was already open: this payment added nothing. It has been flagged to the team for a refund.",
     "toTrails": "See my trails",
     "pending": "Payment being verified",
     "pendingHint": "This takes a few seconds. Keep this page open.",

@@ -168,3 +168,14 @@ it('ne laisse partir aucune donnée personnelle dans les événements des parcou
         expect(array_diff(Analytics::EVENTS[$event], ['trail_id', 'type', 'gift']))->toBe([]);
     }
 });
+
+it('ne propose rien pour un ancien duel relu, et ne consomme pas l\'offre du jour', function () {
+    soldTrail(['theme' => 'history']);
+    $player = trailPlayer();
+    $old = offerDuel($player);
+    $this->travel(1)->days();
+
+    expect(offerOf($player, $old))->toBeNull()
+        ->and($player->refresh()->trail_offer_shown_on)->toBeNull()
+        ->and(offerOf($player, offerDuel($player)))->not->toBeNull();
+});

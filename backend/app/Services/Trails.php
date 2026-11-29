@@ -99,6 +99,10 @@ class Trails
         }
 
         $day = now(config('duel.timezone'))->toDateString();
+        // Une victoire contre quelqu'un, et du jour même : relire un ancien duel ne consomme pas l'offre du jour.
+        if ($duel->mode === 'daily' || $duel->player_b_id === null || $duel->finished_at?->timezone(config('duel.timezone'))->toDateString() !== $day) {
+            return null;
+        }
         $shown = "trail_offer:{$player->id}:{$day}"; // le duel dont l'offre a été montrée ce jour
         if (Cache::get($shown) !== $duel->id && $player->trail_offer_shown_on?->toDateString() === $day) {
             return null;

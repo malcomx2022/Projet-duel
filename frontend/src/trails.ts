@@ -39,6 +39,8 @@ export interface Payment {
   currency: string
   product: string
   checkout_url: string | null
+  /** Faux pour un paiement réussi qui n'a rien livré : le parcours était déjà possédé. */
+  delivered: boolean
 }
 
 export interface StepResult {
