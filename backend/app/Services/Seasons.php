@@ -118,6 +118,10 @@ class Seasons
             $season->forceFill(['status' => 'closed', 'closed_at' => now()])->save();
 
             Audit::record('season.closed', $season, null, ['name' => $season->name, 'players' => $count]);
+            app(Webhooks::class)->dispatch('season.closed', [
+                'id' => $season->id, 'name' => $season->name,
+                'starts_on' => $season->starts_on->toDateString(), 'ends_on' => $season->ends_on->toDateString(),
+            ]);
 
             return $count;
         });

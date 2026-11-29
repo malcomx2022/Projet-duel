@@ -130,6 +130,11 @@ class Payments
                 if ($payment->status === Payment::REFUNDED) {
                     $trails->revoke($payment);
                 }
+                if (in_array($payment->status, [Payment::SUCCEEDED, Payment::REFUNDED], true)) {
+                    app(Webhooks::class)->dispatch($payment->status === Payment::SUCCEEDED ? 'payment.succeeded' : 'payment.refunded', [
+                        'id' => $payment->id, 'product' => $payment->product, 'amount' => $payment->amount, 'currency' => $payment->currency,
+                    ]);
+                }
             }
 
             $payment->save();

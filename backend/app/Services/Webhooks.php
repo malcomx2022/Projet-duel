@@ -2,12 +2,15 @@
 
 namespace App\Services;
 
+use App\Jobs\DeliverWebhook;
 use App\Models\ApiKey;
 use App\Models\Webhook;
+use App\Models\WebhookDelivery;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
 use Symfony\Component\HttpKernel\Exception\ConflictHttpException;
 
-/** Webhooks sortants. L'envoi des événements arrive au groupe E du lot 7. */
+/** Webhooks sortants : déclaration par un partenaire, et mise en file des événements du jeu. */
 class Webhooks
 {
     public const MAX_PER_KEY = 10;
@@ -33,5 +36,25 @@ class Webhooks
         $webhook->save();
 
         return [$webhook, $secret];
+    }
+
+    /**
+     * Un événement du jeu : un envoi par webhook activé qui y est abonné, remis à la file d'attente.
+     * Tout se passe après la transaction en cours, et rien ne remonte : un webhook ne casse jamais le jeu.
+     *
+     * @param  array<string, mixed>  $data  Aucune donnée de joueur (voir docs/plans/lot-7.md, « Webhooks sortants »)
+     */
+    public function dispatch(string $event, array $data): void
+    {
+        $payload = ['id' => (string) Str::ulid(), 'event' => $event, 'created_at' => now()->utc()->toIso8601ZuluString(), 'data' => $data];
+
+        DB::afterCommit(fn () => rescue(function () use ($event, $payload) {
+            foreach (Webhook::where('enabled', true)->whereJsonContains('events', $event)->pluck('id') as $id) {
+                $delivery = (new WebhookDelivery)->forceFill(['webhook_id' => $id, 'event' => $event, 'payload' => $payload, 'next_attempt_at' => now()]);
+                $delivery->save();
+
+                DeliverWebhook::dispatch($delivery->id);
+            }
+        }));
     }
 }

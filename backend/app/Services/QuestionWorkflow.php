@@ -72,6 +72,7 @@ class QuestionWorkflow
     {
         $this->requireSource($question);
         $this->move($question, ['pending'], ['status' => 'published', 'validated_by' => $validator->id, 'validated_at' => now()]);
+        app(Webhooks::class)->dispatch('question.published', ['id' => $question->id, 'theme' => $question->theme, 'difficulty' => $question->difficulty]);
     }
 
     /** À valider → Brouillon. */

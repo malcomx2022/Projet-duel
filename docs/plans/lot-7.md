@@ -159,3 +159,16 @@ Les événements partent après la transaction, par la file d'attente : un envoi
 - **Une route que la synchronisation n'a pas encore vue est ouverte** : un déploiement ne coupe rien par oubli. `api:sync-endpoints` suit la migration dans `infra/docker-compose.recette.yml`.
 - **La colonne `description` reste vide** à la synchronisation : `openapi.yaml` ne se lit pas en production (`symfony/yaml` n'y est pas installé). Elle se remplira à la main dans l'administration.
 - **`GET /health` a sa ligne** dans la table, pour figurer dans la liste, mais son réglage n'est jamais lu.
+
+### Groupe E (webhooks sortants)
+
+- **Les reprises sont les nôtres**, comptées dans `webhook_deliveries` : la tâche `DeliverWebhook` se remet elle-même en file avec son délai, la file ne rejoue rien. Une tâche perdue (file vidée, serveur arrêté au mauvais moment) laisse un envoi en attente que personne ne reprend ; un balayage se rajoutera si cela arrive.
+- **`data` par événement** : `duel.completed` (`id`, `mode`, `city_a`, `city_b`, `score_a`, `score_b`, `outcome` : `a`, `b`, `draw` ou nul sans adversaire) ; `season.closed` (`id`, `name`, `starts_on`, `ends_on`) ; `payment.succeeded` et `payment.refunded` (`id`, `product`, `amount`, `currency`) ; `trail.purchased` (`trail_id`, `type`, `gift`) ; `trail.completed` (`trail_id`, `type`) ; `reward.assigned` (`id`, `name`, `sponsor`) ; `question.published` (`id`, `theme`, `difficulty`).
+- **`id` du corps** est l'identifiant de l'événement, le même pour tous les webhooks abonnés ; `X-DuelBenin-Delivery` est celui de l'envoi à un webhook.
+- **`duel.completed` part pour tout duel terminé**, défi du jour et défi par lien compris.
+- **`payment.succeeded` part dès l'encaissement**, même si rien n'a pu être livré (paiement à rembourser).
+- **Une adresse devenue interne** compte pour un échec, sans appel. La connexion est faite aux adresses qui viennent d'être jugées (`CURLOPT_RESOLVE`), pas à une seconde résolution du nom.
+- **La désactivation au vingtième échec** s'écrit dans `audit_logs` (`webhook.updated`, sans auteur) avec `disabled_reason = failures` ; l'envoi en cours n'est pas repris. Un webhook désactivé entre la mise en file et l'envoi ne reçoit rien et ne compte pas d'échec.
+- **`last_delivery_at`** est la date de la dernière tentative, réussie ou non.
+- **Le compteur d'échecs** se lit puis s'écrit sans verrou : deux envois simultanés en échec peuvent n'en compter qu'un.
+- **Coût pour le jeu** : une lecture de `webhooks` par événement, après la transaction ; aucun appel sortant dans la requête du joueur quand la file n'est pas immédiate.

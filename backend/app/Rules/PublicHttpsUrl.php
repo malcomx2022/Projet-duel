@@ -21,17 +21,23 @@ class PublicHttpsUrl implements ValidationRule
 
     public static function allows(string $url): bool
     {
+        return self::addresses($url) !== [];
+    }
+
+    /** @return list<string> Les adresses de l'hôte, toutes publiques ; vide quand l'adresse est refusée */
+    public static function addresses(string $url): array
+    {
         $parts = parse_url($url);
 
         if (! is_array($parts) || strtolower($parts['scheme'] ?? '') !== 'https' || empty($parts['host']) || isset($parts['user']) || isset($parts['pass'])) {
-            return false;
+            return [];
         }
 
         $host = trim($parts['host'], '[]');
         $addresses = filter_var($host, FILTER_VALIDATE_IP) ? [$host] : self::resolve($host);
 
         // Toutes les adresses du nom doivent être publiques : une seule adresse interne suffit à refuser.
-        return $addresses !== [] && array_filter($addresses, fn (string $ip) => ! self::isPublic($ip)) === [];
+        return array_filter($addresses, fn (string $ip) => ! self::isPublic($ip)) === [] ? $addresses : [];
     }
 
     private static function isPublic(string $ip): bool

@@ -65,6 +65,8 @@ class Rewards
                 'rank' => (int) $winner->standing_rank, 'elo' => (int) $winner->standing_elo,
             ]);
 
+            app(Webhooks::class)->dispatch('reward.assigned', ['id' => $reward->id, 'name' => $reward->label, 'sponsor' => $reward->sponsor?->name]);
+
             return $winner;
         });
     }

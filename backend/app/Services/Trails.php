@@ -195,6 +195,7 @@ class Trails
             $purchase->forceFill(['steps_done' => $n] + ($last ? ['status' => TrailPurchase::COMPLETED, 'completed_at' => now()] : []))->save();
             if ($last) {
                 app(Analytics::class)->track('trail_completed', $purchase->beneficiary_id, $this->measured($purchase, $trail));
+                app(Webhooks::class)->dispatch('trail.completed', ['trail_id' => $trail->id, 'type' => $trail->type]);
             }
 
             return [
@@ -250,6 +251,9 @@ class Trails
         }
 
         app(Analytics::class)->track('trail_purchased', $purchase->buyer_id, $this->measured($purchase, $trail));
+        app(Webhooks::class)->dispatch('trail.purchased', [
+            'trail_id' => $trail->id, 'type' => $trail->type, 'gift' => $purchase->buyer_id !== $purchase->beneficiary_id,
+        ]);
 
         return true;
     }
