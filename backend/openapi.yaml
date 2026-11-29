@@ -870,6 +870,189 @@ paths:
               schema: { $ref: '#/components/schemas/Error' }
         '429': { $ref: '#/components/responses/Error' }
         '503': { $ref: '#/components/responses/Error' }
+  /partner/leaderboards/cities:
+    get:
+      summary: 'Partenaires : classement des villes'
+      description: >
+        Villes d'une ligue pour la saison active, comme GET /leaderboards/cities sans le champ « mine ».
+        Portée leaderboards:read.
+      operationId: partnerCityLeaderboard
+      security:
+        - partnerKey: []
+      parameters:
+        - name: kind
+          in: query
+          description: Ligue. Par défaut « home », le Bénin.
+          schema: { type: string, enum: [home, diaspora] }
+      responses:
+        '200':
+          description: Les villes classées.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [data, meta]
+                properties:
+                  data:
+                    type: array
+                    items:
+                      type: object
+                      required: [rank, city, country, points]
+                      properties:
+                        rank: { type: integer }
+                        city: { type: string }
+                        country: { type: string }
+                        points: { type: integer }
+                  meta: { $ref: '#/components/schemas/LeaderboardMeta' }
+        '401': { $ref: '#/components/responses/Error' }
+        '403': { $ref: '#/components/responses/Error' }
+        '422': { $ref: '#/components/responses/Error' }
+        '429': { $ref: '#/components/responses/Error' }
+        '503': { $ref: '#/components/responses/Error' }
+  /partner/trails:
+    get:
+      summary: 'Partenaires : parcours publiés'
+      description: >
+        Parcours publiés de l'édition, pour une vitrine : ni étapes, ni récit. Portée trails:read.
+        Fermé tant que les parcours sont coupés dans les réglages (503 endpoint_disabled).
+      operationId: partnerTrails
+      security:
+        - partnerKey: []
+      parameters:
+        - $ref: '#/components/parameters/AcceptLanguage'
+      responses:
+        '200':
+          description: Les parcours publiés.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [data]
+                properties:
+                  data:
+                    type: array
+                    items:
+                      type: object
+                      required: [id, name, type, summary, steps_count, price, price_eur]
+                      properties:
+                        id: { type: integer }
+                        name: { type: string }
+                        type:
+                          type: string
+                          enum: [self_guided, guided, remote, remote_kids, group]
+                        summary: { type: [string, 'null'] }
+                        steps_count: { type: integer }
+                        price: { $ref: '#/components/schemas/TrailPrice' }
+                        price_eur:
+                          description: Prix en euros, à titre indicatif. Le paiement part toujours au prix « price ».
+                          oneOf:
+                            - { $ref: '#/components/schemas/TrailPrice' }
+                            - { type: 'null' }
+        '401': { $ref: '#/components/responses/Error' }
+        '403': { $ref: '#/components/responses/Error' }
+        '429': { $ref: '#/components/responses/Error' }
+        '503': { $ref: '#/components/responses/Error' }
+  /partner/questions:
+    get:
+      summary: 'Partenaires : questions d''un thème (marque blanche)'
+      description: >
+        Questions publiées d'un thème, avec leur bonne réponse. Portée questions:read. Fermé par défaut
+        (503 endpoint_disabled) : ne s'ouvre que pour un contrat de marque blanche. Cinquante par page.
+      operationId: partnerQuestions
+      security:
+        - partnerKey: []
+      parameters:
+        - name: theme
+          in: query
+          required: true
+          schema:
+            type: string
+            enum: [heritage, history, public_rites, languages, gastronomy, music_arts, geography]
+        - $ref: '#/components/parameters/Cursor'
+        - $ref: '#/components/parameters/AcceptLanguage'
+      responses:
+        '200':
+          description: Une page de questions.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [data, meta]
+                properties:
+                  data:
+                    type: array
+                    items:
+                      type: object
+                      required: [id, theme, difficulty, prompt, answers, correct_index, explanation, source]
+                      properties:
+                        id: { type: integer }
+                        theme: { type: string }
+                        difficulty: { type: integer, minimum: 1, maximum: 3 }
+                        prompt: { type: string }
+                        answers:
+                          type: array
+                          items: { type: string }
+                        correct_index: { type: integer, minimum: 0, maximum: 3 }
+                        explanation: { type: [string, 'null'] }
+                        source: { type: [string, 'null'] }
+                  meta:
+                    type: object
+                    required: [next_cursor]
+                    properties:
+                      next_cursor: { type: [string, 'null'] }
+        '401': { $ref: '#/components/responses/Error' }
+        '403': { $ref: '#/components/responses/Error' }
+        '422': { $ref: '#/components/responses/Error' }
+        '429': { $ref: '#/components/responses/Error' }
+        '503': { $ref: '#/components/responses/Error' }
+  /partner/webhooks:
+    post:
+      summary: 'Partenaires : déclarer un webhook'
+      description: >
+        Portée webhooks:manage. Le webhook naît désactivé : un administrateur le relit et l'active. Le secret
+        de signature n'est rendu que dans cette réponse. L'adresse doit être en https et mener à un serveur
+        public. Dix webhooks au plus par clé (409 au-delà).
+      operationId: partnerStoreWebhook
+      security:
+        - partnerKey: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [url, events]
+              properties:
+                url: { type: string, maxLength: 2000 }
+                events:
+                  type: array
+                  minItems: 1
+                  items: { $ref: '#/components/schemas/WebhookEvent' }
+      responses:
+        '201':
+          description: Webhook déclaré, en attente d'activation.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [data]
+                properties:
+                  data:
+                    type: object
+                    required: [id, url, events, enabled, secret]
+                    properties:
+                      id: { type: integer }
+                      url: { type: string }
+                      events:
+                        type: array
+                        items: { $ref: '#/components/schemas/WebhookEvent' }
+                      enabled: { type: boolean }
+                      secret: { type: string, description: 'Secret de signature, rendu cette seule fois.' }
+        '401': { $ref: '#/components/responses/Error' }
+        '403': { $ref: '#/components/responses/Error' }
+        '409': { $ref: '#/components/responses/Error' }
+        '422': { $ref: '#/components/responses/Error' }
+        '429': { $ref: '#/components/responses/Error' }
   /webhooks/payments/{provider}:
     post:
       summary: Confirmation de l'agrégateur de paiement
@@ -919,6 +1102,10 @@ components:
     bearer:
       type: http
       scheme: bearer
+    partnerKey:
+      type: http
+      scheme: bearer
+      description: "Clé d'API d'un partenaire (db_live_…), remise par l'équipe. Pas un jeton de joueur."
   parameters:
     TrailId:
       name: trail
@@ -1228,6 +1415,9 @@ components:
             database: { $ref: '#/components/schemas/ServiceState' }
             cache: { $ref: '#/components/schemas/ServiceState' }
             queue: { $ref: '#/components/schemas/ServiceState' }
+    WebhookEvent:
+      type: string
+      enum: [duel.completed, season.closed, payment.succeeded, payment.refunded, trail.purchased, trail.completed, reward.assigned, question.published]
     ServiceState:
       type: string
       enum: [ok, down]

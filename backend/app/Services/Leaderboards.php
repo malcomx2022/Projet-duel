@@ -30,7 +30,7 @@ class Leaderboards
      *
      * @return array{data: list<array<string, mixed>>, meta: array<string, mixed>}
      */
-    public function cities(Player $player, string $kind): array
+    public function cities(?Player $player, string $kind): array
     {
         $season = Season::active();
 
@@ -51,7 +51,7 @@ class Leaderboards
 
         return [
             'data' => array_map(
-                fn (array $row, int $index) => ['rank' => $index + 1] + $row + ['mine' => $row['city'] === $player->city],
+                fn (array $row, int $index) => ['rank' => $index + 1] + $row + ($player ? ['mine' => $row['city'] === $player->city] : []),
                 $rows,
                 array_keys($rows),
             ),

@@ -15,6 +15,7 @@ return [
     'code_expired' => "Ce code n'est plus valable. Demandez-en un nouveau.",
     'challenge_self' => 'Vous ne pouvez pas relever votre propre défi.',
     'beneficiary_invalid' => 'Joueur introuvable. Vérifiez son pseudo, ou donnez son numéro de téléphone vérifié.',
+    'webhook_url_invalid' => "L'adresse doit être en https et mener à un serveur public.",
     'step_wrong' => "Ce n'est pas la bonne réponse. Réessayez.",
     'payment_provider_unavailable' => "Le service de paiement ne répond pas. Rien n'a été débité : réessayez dans un moment.",
     'http_error' => "La demande n'a pas pu être traitée.",

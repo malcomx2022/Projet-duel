@@ -140,3 +140,13 @@ Les événements partent après la transaction, par la file d'attente : un envoi
 - **Une clé révoquée reste révoquée**, même régénérée : il faut en créer une autre.
 - **La purge passe par `model:prune`** de Laravel, planifié chaque nuit à 3 h 30, plutôt que par une commande du projet. La durée est dans `config/duel.php` (`api_log_keep_days`, 90).
 - **Les routes des partenaires arrivent au groupe C** : l'intergiciel `partner` est vérifié sur une route d'essai, déclarée dans le test seulement.
+
+### Groupe C (points d'accès des partenaires)
+
+- **`GET /partner/questions` est fermé sans interrupteur pour l'instant.** Il attend une fonctionnalité `partner_questions` qui n'est dans aucun réglage : personne ne peut l'ouvrir depuis l'administration avant « Points d'accès » (groupe D), qui reprendra cette fermeture par défaut.
+- **`GET /partner/trails` suit l'interrupteur des parcours** : coupés dans le jeu, ils ne se montrent pas non plus aux partenaires (503).
+- **Le prix en euros** d'un parcours sort dans `price_eur`, à côté de `price` en XOF ; il reste indicatif.
+- **Le curseur des questions** est l'identifiant de la dernière question de la page, cinquante par page.
+- **Le onzième webhook d'une clé** répond `409 conflict`.
+- **L'adresse d'un webhook** est jugée sur toutes les adresses IPv4 et IPv6 de son nom ; un nom qui ne se résout pas est refusé. Le contrôle sera rejoué à chaque envoi (groupe E), car un nom peut changer d'adresse après la déclaration.
+- **`Leaderboards::cities()`** accepte désormais l'absence de joueur ; le champ `mine` ne sort alors pas.

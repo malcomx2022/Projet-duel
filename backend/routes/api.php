@@ -7,6 +7,7 @@ use App\Http\Controllers\Api\V1\DuelPlayController;
 use App\Http\Controllers\Api\V1\HealthController;
 use App\Http\Controllers\Api\V1\LeaderboardController;
 use App\Http\Controllers\Api\V1\MeController;
+use App\Http\Controllers\Api\V1\PartnerController;
 use App\Http\Controllers\Api\V1\PaymentController;
 use App\Http\Controllers\Api\V1\PaymentWebhookController;
 use App\Http\Controllers\Api\V1\PhoneVerificationController;
@@ -50,5 +51,16 @@ Route::prefix('v1')->group(function () {
             Route::post('/trails/{trail}/purchases', [TrailController::class, 'purchase'])
                 ->whereNumber('trail')->middleware(['feature:purchases', 'throttle:10,1']);
         });
+    });
+
+    // API des partenaires (lot 7) : clé d'API au lieu du jeton d'un joueur, une portée par route.
+    Route::prefix('partner')->group(function () {
+        Route::get('/leaderboards/cities', [PartnerController::class, 'cities'])->middleware('partner:leaderboards:read');
+        // Les parcours coupés dans le jeu ne se montrent pas non plus aux partenaires.
+        Route::get('/trails', [PartnerController::class, 'trails'])->middleware(['partner:trails:read', 'feature:trails']);
+        // Livre des questions avec leur bonne réponse : fermé tant que personne ne l'ouvre (constat 6 du plan).
+        // « partner_questions » n'est dans aucun réglage : l'interrupteur arrive avec « Points d'accès » (groupe D).
+        Route::get('/questions', [PartnerController::class, 'questions'])->middleware(['partner:questions:read', 'feature:partner_questions']);
+        Route::post('/webhooks', [PartnerController::class, 'storeWebhook'])->middleware('partner:webhooks:manage');
     });
 });
