@@ -793,6 +793,78 @@ paths:
             application/json:
               schema: { $ref: '#/components/schemas/Error' }
         '503': { $ref: '#/components/responses/Error' }
+  /trail-purchases/{purchase}/steps/{n}/complete:
+    post:
+      summary: Valider une étape d'un parcours
+      description: >
+        Réservé au bénéficiaire de l'achat (404 sinon), achat actif. « code » pour un parcours sur place (le
+        code QR de l'étape), « answer » pour un parcours à distance (la réponse à l'énigme, comparée sans
+        casse, sans accents ni espaces superflus). L'ordre est imposé. La dernière étape termine le parcours.
+        Dix essais par minute et par achat.
+      operationId: completeTrailStep
+      security:
+        - bearer: []
+      parameters:
+        - name: purchase
+          in: path
+          required: true
+          schema: { type: string, description: ULID de l'achat, minLength: 26, maxLength: 26 }
+        - name: n
+          in: path
+          required: true
+          schema: { type: integer, minimum: 1, description: Position de l'étape }
+        - $ref: '#/components/parameters/AcceptLanguage'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                code: { type: [string, 'null'], maxLength: 100 }
+                answer: { type: [string, 'null'], maxLength: 200 }
+      responses:
+        '200':
+          description: Étape validée.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [data]
+                properties:
+                  data:
+                    type: object
+                    required: [step, steps_done, completed, card, final_duel]
+                    properties:
+                      step: { type: integer }
+                      steps_done: { type: integer }
+                      completed: { type: boolean, description: Vrai à la dernière étape. }
+                      card:
+                        description: La carte de l'étape, si elle en porte une et que le joueur ne l'avait pas.
+                        oneOf:
+                          - type: object
+                            required: [code, icon, name]
+                            properties:
+                              code: { type: string }
+                              icon: { type: string }
+                              name: { type: string }
+                          - { type: 'null' }
+                      final_duel: { type: boolean, description: Vrai à la dernière étape. La PWA propose alors un duel. }
+        '401': { $ref: '#/components/responses/Error' }
+        '403': { $ref: '#/components/responses/Error' }
+        '404': { $ref: '#/components/responses/Error' }
+        '409':
+          description: Achat non payé, retiré ou terminé ; étape hors d'ordre ou déjà validée.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Error' }
+        '422':
+          description: Mauvais code ou mauvaise réponse. Rien n'avance.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Error' }
+        '429': { $ref: '#/components/responses/Error' }
+        '503': { $ref: '#/components/responses/Error' }
   /webhooks/payments/{provider}:
     post:
       summary: Confirmation de l'agrégateur de paiement

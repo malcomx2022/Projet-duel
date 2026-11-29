@@ -45,6 +45,8 @@ Route::prefix('v1')->group(function () {
         Route::middleware('feature:trails')->group(function () {
             Route::get('/trails', [TrailController::class, 'index']);
             Route::get('/trails/{trail}', [TrailController::class, 'show']);
+            Route::post('/trail-purchases/{purchase}/steps/{n}/complete', [TrailController::class, 'completeStep'])
+                ->whereNumber('n')->middleware('throttle:trail-steps');
             Route::post('/trails/{trail}/purchases', [TrailController::class, 'purchase'])->middleware(['feature:purchases', 'throttle:10,1']);
         });
     });

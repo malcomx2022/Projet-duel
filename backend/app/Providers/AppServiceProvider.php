@@ -96,6 +96,9 @@ class AppServiceProvider extends ServiceProvider
         // beaucoup de joueurs par la même adresse. Un duel suivi normalement fait une cinquantaine de requêtes par minute.
         RateLimiter::for('game', fn (Request $request) => Limit::perMinute(config('duel.requests_per_minute'))->by($request->user()?->getKey() ?: $request->ip()));
 
+        // Dix essais par minute et par achat : le code d'une étape ne se devine pas à la chaîne.
+        RateLimiter::for('trail-steps', fn (Request $request) => Limit::perMinute(10)->by('trail-steps:'.$request->user()?->getKey().':'.$request->route('purchase')));
+
         RateLimiter::for('player-creation', fn (Request $request) => Limit::perHour(config('duel.player_creation_per_hour'))->by($request->ip()));
     }
 }

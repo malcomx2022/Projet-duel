@@ -65,6 +65,25 @@ class Cards
     }
 
     /**
+     * Donne au joueur une carte désignée (étape d'un parcours), s'il ne l'a pas : rien n'est tiré au sort.
+     *
+     * @return array{code: string, icon: string, name: string}|null Nul s'il l'avait déjà
+     */
+    public function grant(Player $player, int $cardId): ?array
+    {
+        // La contrainte unique (joueur, carte) fait foi : deux validations simultanées ne donnent qu'une carte.
+        $given = DB::table('player_cards')->insertOrIgnore([
+            'player_id' => $player->id, 'card_id' => $cardId,
+            'earned_at' => now(), 'created_at' => now(), 'updated_at' => now(),
+        ]);
+        $card = $given ? DB::table('cards')->find($cardId, ['id', 'code', 'icon']) : null;
+
+        return $card === null ? null : [
+            'code' => $card->code, 'icon' => $card->icon, 'name' => $this->names($player->locale)[$card->id] ?? $card->code,
+        ];
+    }
+
+    /**
      * La carte que ce joueur a gagnée dans ce duel, pour l'écran de résultat.
      *
      * @return array{code: string, icon: string, name: string}|null

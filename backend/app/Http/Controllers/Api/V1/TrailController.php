@@ -3,10 +3,12 @@
 namespace App\Http\Controllers\Api\V1;
 
 use App\Http\Controllers\Controller;
+use App\Http\Requests\CompleteTrailStepRequest;
 use App\Http\Requests\StoreTrailPurchaseRequest;
 use App\Http\Resources\TrailPurchaseResource;
 use App\Http\Resources\TrailResource;
 use App\Models\Trail;
+use App\Models\TrailPurchase;
 use App\Payments\Catalog;
 use App\Services\Trails;
 use Illuminate\Http\JsonResponse;
@@ -42,5 +44,13 @@ class TrailController extends Controller
         );
 
         return response()->json(['data' => (new TrailPurchaseResource($purchase))->resolve($request)], $created ? 201 : 200);
+    }
+
+    /** Valide une étape. Réservé au bénéficiaire : celui qui a offert le parcours ne le joue pas. */
+    public function completeStep(CompleteTrailStepRequest $request, TrailPurchase $purchase, int $n, Trails $trails): JsonResponse
+    {
+        abort_unless($purchase->beneficiary_id === $request->user()->id, 404);
+
+        return response()->json(['data' => $trails->completeStep($purchase, $n, $request->validated('code'), $request->validated('answer'))]);
     }
 }

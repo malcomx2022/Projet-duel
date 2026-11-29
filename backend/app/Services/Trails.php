@@ -12,13 +12,14 @@ use Illuminate\Database\Eloquent\Collection;
 use Illuminate\Database\UniqueConstraintViolationException;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Log;
+use Illuminate\Support\Str;
 use Illuminate\Validation\ValidationException;
 use Symfony\Component\HttpKernel\Exception\ConflictHttpException;
 
 /** Les parcours : catalogue, achat pour soi ou pour un proche, livraison et retrait d'après le paiement. */
 class Trails
 {
-    public function __construct(private Payments $payments) {}
+    public function __construct(private Payments $payments, private Cards $cards) {}
 
     /**
      * Parcours publiés de l'édition, chacun avec l'achat que ce joueur possède (relation « ownedPurchase »).
@@ -76,6 +77,57 @@ class Trails
 
             return [$purchase->refresh()->setRelation('payment', $payment), $created];
         });
+    }
+
+    /**
+     * Valide l'étape n de cet achat : par le code QR sur place, par la réponse à l'énigme à distance.
+     * L'ordre est imposé ; la dernière étape termine le parcours.
+     *
+     * @return array{step: int, steps_done: int, completed: bool, card: array<string, string>|null, final_duel: bool}
+     *
+     * @throws ConflictHttpException Achat non payé, retiré ou terminé ; étape hors d'ordre ou déjà validée
+     * @throws ValidationException Mauvais code ou mauvaise réponse : rien n'avance
+     */
+    public function completeStep(TrailPurchase $purchase, int $n, ?string $code, ?string $answer): array
+    {
+        return DB::transaction(function () use ($purchase, $n, $code, $answer) {
+            // Verrou sur la ligne : deux validations simultanées ne comptent qu'une fois.
+            $purchase = TrailPurchase::lockForUpdate()->findOrFail($purchase->id);
+            $trail = $purchase->trail;
+            $step = $trail->steps()->where('position', $n)->first();
+
+            if ($purchase->status !== TrailPurchase::ACTIVE || $n !== $purchase->steps_done + 1 || $step === null) {
+                throw new ConflictHttpException;
+            }
+
+            // Le code QR se compare tel quel ; la réponse sans casse, sans accents, sans espaces superflus.
+            [$field, $expected, $given] = $trail->onSite()
+                ? ['code', trim((string) $step->qr_code), trim((string) $code)]
+                : ['answer', self::plain((string) $step->answer), self::plain((string) $answer)];
+
+            // Une étape sans secret saisi ne se valide jamais. Comparaison à temps constant.
+            if ($expected === '' || ! hash_equals($expected, $given)) {
+                throw ValidationException::withMessages([$field => __('errors.step_wrong')]);
+            }
+
+            $last = $n === $trail->steps()->count();
+            $purchase->forceFill(['steps_done' => $n] + ($last ? ['status' => TrailPurchase::COMPLETED, 'completed_at' => now()] : []))->save();
+
+            return [
+                'step' => $n,
+                'steps_done' => $n,
+                'completed' => $last,
+                // Carte désignée par l'étape, jamais tirée au sort ; nul si le joueur l'avait.
+                'card' => $step->card_id ? $this->cards->grant($purchase->beneficiary, $step->card_id) : null,
+                // ponytail: la PWA propose alors un duel ordinaire ; pas de mode « visiteurs du jour » (constat 7).
+                'final_duel' => $last,
+            ];
+        });
+    }
+
+    private static function plain(string $text): string
+    {
+        return Str::lower(Str::squish(Str::ascii($text)));
     }
 
     /**
