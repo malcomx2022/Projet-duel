@@ -33,6 +33,7 @@ class Player extends Authenticatable
             'phone_verified_at' => 'datetime',
             'last_played_on' => 'date',
             'streak_joker_used_on' => 'date',
+            'trail_offer_shown_on' => 'date',
             'is_staff' => 'boolean',
         ];
     }

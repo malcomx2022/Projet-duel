@@ -5,6 +5,7 @@ namespace App\Providers;
 use App\Models\AdminUser;
 use App\Models\AuditLog;
 use App\Models\CheatFlag;
+use App\Models\Creator;
 use App\Models\Duel;
 use App\Models\Payment;
 use App\Models\Player;
@@ -16,6 +17,11 @@ use App\Models\Reward;
 use App\Models\Season;
 use App\Models\Setting;
 use App\Models\Sponsor;
+use App\Models\Trail;
+use App\Models\TrailPurchase;
+use App\Models\TrailStep;
+use App\Models\TrailStepTranslation;
+use App\Models\TrailTranslation;
 use App\Payments\FakeGateway;
 use App\Payments\FedaPayGateway;
 use App\Payments\PaymentGateway;
@@ -75,6 +81,12 @@ class AppServiceProvider extends ServiceProvider
             'sponsor' => Sponsor::class,
             'reward' => Reward::class,
             'payment' => Payment::class,
+            'creator' => Creator::class,
+            'trail' => Trail::class,
+            'trail_translation' => TrailTranslation::class,
+            'trail_step' => TrailStep::class,
+            'trail_step_translation' => TrailStepTranslation::class,
+            'trail_purchase' => TrailPurchase::class,
         ]);
 
         // Par joueur et par jour : sans plafond, quelques comptes feraient repasser toute la banque « À valider ».
