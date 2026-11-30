@@ -3,6 +3,7 @@ import { getToken } from './api'
 import Accueil from './views/Accueil.vue'
 import Arrivee from './views/Arrivee.vue'
 import Carnet from './views/Carnet.vue'
+import Commerce from './views/Commerce.vue'
 import Duel from './views/Duel.vue'
 import Ligues from './views/Ligues.vue'
 import Paiement from './views/Paiement.vue'
@@ -38,6 +39,8 @@ export const router = createRouter({
     { path: '/parcours/:id', name: 'parcours-etapes', component: ParcoursEtapes },
     // Retour de la page de l'agrégateur de paiement.
     { path: '/paiement/:id', name: 'paiement', component: Paiement },
+    // Le QR imprimé chez un commerçant mène ici, avec « ?t=… » (lot 8). Hors navigation basse.
+    { path: '/qr/:code', name: 'commerce', component: Commerce },
     { path: '/:pathMatch(.*)*', redirect: '/' },
   ],
 })
@@ -48,8 +51,8 @@ router.beforeEach((to) => {
   if (connected) return true
 
   // Un ami arrive par un lien de défi sans compte : on garde le lien pour après son inscription.
-  // De même pour le code QR d'un lieu et pour le retour de la page de paiement.
-  if (['defi', 'parcours-etapes', 'paiement'].includes(String(to.name))) sessionStorage.setItem('pending', to.fullPath)
+  // De même pour le code QR d'un lieu ou d'un commerçant, et pour le retour de la page de paiement.
+  if (['defi', 'parcours-etapes', 'paiement', 'commerce'].includes(String(to.name))) sessionStorage.setItem('pending', to.fullPath)
 
   return { name: 'arrivee' }
 })

@@ -5,7 +5,7 @@ namespace App\Policies;
 use App\Models\AdminUser;
 use App\Models\Merchant;
 
-/** Commerçants et QR : commercial et administrateur (AdminRole::allows). Un commerce déjà scanné ne se supprime pas. */
+/** Commerçants et QR : commercial et administrateur (AdminRole::allows). Un commerce déjà scanné, ou qui a des coupons, ne se supprime pas. */
 class MerchantPolicy
 {
     public function viewAny(AdminUser $user): bool
@@ -31,7 +31,7 @@ class MerchantPolicy
 
     public function delete(AdminUser $user, Merchant $merchant): bool
     {
-        return $user->role->allows('merchants') && ! $merchant->scans()->exists();
+        return $user->role->allows('merchants') && ! $merchant->scans()->exists() && ! $merchant->coupons()->exists();
     }
 
     public function deleteAny(AdminUser $user): bool

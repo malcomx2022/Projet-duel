@@ -27,6 +27,12 @@ export interface GameOptions {
   failPurchaseOnce: boolean
   /** Le duel gagné porte une offre de parcours. */
   offer: boolean
+  /** Commerçants (lot 8) : les deux routes sont encore fermées par l'équipe (503). */
+  merchantClosed: boolean
+  /** Le premier scan n'atteint pas le serveur. */
+  failScanOnce: boolean
+  /** Refus d'une première utilisation : details.reason, en 403 ou en 409 selon la raison. */
+  redeemRefusal: 'phone_unverified' | 'scan_required' | 'exhausted' | 'expired' | 'suspended' | 'already_used' | null
 }
 
 export interface Call {
@@ -47,7 +53,8 @@ export const diasporaCities = ['Lagos', 'Paris', 'Abidjan', 'Montréal']
 
 export async function mockGame(page: Page, options: Partial<GameOptions> = {}): Promise<{ calls: Call[]; to: (path: string) => Call[] }> {
   const state = { searchingPolls: 0, remainingMs: 8000, failAnswerOnce: false, city: 'Ouidah', phoneVerified: false, features: [] as string[], country: 'BJ', owned: false, stepsDone: 0, trailType: 'self_guided' as const,
-    paymentStatus: 'succeeded' as const, paymentPolls: 0, failPurchaseOnce: false, gift: false, offer: false, ...options, answered: 0, score: 0, opponent: 0 }
+    paymentStatus: 'succeeded' as const, paymentPolls: 0, failPurchaseOnce: false, gift: false, offer: false, merchantClosed: false, failScanOnce: false, redeemRefusal: null as GameOptions['redeemRefusal'],
+    ...options, answered: 0, score: 0, opponent: 0, usedCoupons: ['VODUN-CAFE'] }
   const calls: Call[] = []
 
   const me = () => ({
@@ -201,6 +208,46 @@ export async function mockGame(page: Page, options: Partial<GameOptions> = {}): 
       const last = position === 2
 
       return ok({ step: position, steps_done: position, completed: last, card: last ? { code: 'arbre', icon: 'arbre', name: "Arbre de l'Oubli" } : null, final_duel: last })
+    }
+
+    // Commerçants et coupons (lot 8). Un commerce « OUI-001 » et trois coupons : à utiliser, déjà utilisé, épuisé.
+    // L'heure et le code de contrôle d'une utilisation sont fixes : l'écran doit montrer ceux-là, pas les siens.
+    if (path.startsWith('/qr/') || path.startsWith('/coupons/')) {
+      if (state.merchantClosed) {
+        return route.fulfill({ status: 503, json: { error: { code: 'endpoint_disabled', message: "Ce point d'accès est désactivé.", details: null } } })
+      }
+      const discounts: Record<string, string> = { 'VODUN-REPAS': "10 % sur l'addition", 'VODUN-CAFE': 'Un café offert', 'VODUN-TISSU': '5 % sur les tissus' }
+
+      if (path === '/qr/OUI-001/scan' && body?.token === 'jeton-du-qr') {
+        if (state.failScanOnce) {
+          state.failScanOnce = false
+          return route.abort('connectionfailed')
+        }
+
+        return ok({
+          merchant: { name: 'Chez Adjoa', city: 'Ouidah', featured: true },
+          coupons: Object.entries(discounts).map(([code, discount]) => ({
+            code, discount, expires_on: '2027-01-17', available: code !== 'VODUN-TISSU', used: state.usedCoupons.includes(code),
+          })),
+        })
+      }
+
+      const code = path.match(/^\/coupons\/(.+)\/redeem$/)?.[1]
+      if (code && discounts[code]) {
+        const redemption = { code, merchant: 'Chez Adjoa', discount: discounts[code], redeemed_at: '2027-01-03T18:42:10Z', control: 'K7P4' }
+        // Comme sur le serveur : l'utilisation déjà faite est rendue avant tout autre contrôle.
+        if (state.usedCoupons.includes(code)) return ok(redemption)
+        if (state.redeemRefusal) {
+          const forbidden = ['phone_unverified', 'scan_required'].includes(state.redeemRefusal)
+          return route.fulfill({
+            status: forbidden ? 403 : 409,
+            json: { error: { code: forbidden ? 'forbidden' : 'conflict', message: 'Refusé.', details: { reason: state.redeemRefusal } } },
+          })
+        }
+        state.usedCoupons.push(code)
+
+        return ok(redemption, 201)
+      }
     }
 
     return route.fulfill({ status: 404, json: { error: { code: 'not_found', message: 'Introuvable.', details: null } } })

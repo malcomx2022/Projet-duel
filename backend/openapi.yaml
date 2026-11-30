@@ -917,13 +917,13 @@ paths:
                           featured: { type: boolean, description: Formule « QR vedette ». }
                       coupons:
                         type: array
-                        description: Coupons en cours du commerce (vide tant que les coupons ne sont pas livrés).
+                        description: Coupons actifs et non expirés du commerce.
                         items:
                           type: object
                           required: [code, discount, expires_on, available, used]
                           properties:
                             code: { type: string }
-                            discount: { type: string }
+                            discount: { type: [string, 'null'] }
                             expires_on: { type: string, format: date }
                             available: { type: boolean }
                             used: { type: boolean }
@@ -934,6 +934,55 @@ paths:
             application/json:
               schema: { $ref: '#/components/schemas/Error' }
         '422': { $ref: '#/components/responses/Error' }
+        '429': { $ref: '#/components/responses/Error' }
+        '503': { $ref: '#/components/responses/Error' }
+
+  /coupons/{code}/redeem:
+    post:
+      summary: Utiliser un coupon chez un commerçant
+      description: >
+        Le joueur appuie sur « Utiliser » devant le commerçant, après avoir scanné le QR du commerce dans les quinze
+        minutes. Un usage par joueur et par numéro vérifié. Rejouer la demande rend la même utilisation (200).
+        Fermé par défaut : 503 endpoint_disabled tant qu'un administrateur ne l'a pas ouvert.
+      operationId: redeemCoupon
+      security:
+        - bearer: []
+      parameters:
+        - name: code
+          in: path
+          required: true
+          schema: { type: string, pattern: '^[A-Za-z0-9-]{1,32}$' }
+      responses:
+        '200':
+          description: Coupon déjà utilisé par ce joueur ; la même utilisation est rendue.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/CouponRedemptionEnvelope' }
+        '201':
+          description: Coupon utilisé.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/CouponRedemptionEnvelope' }
+        '401': { $ref: '#/components/responses/Error' }
+        '403':
+          description: >
+            Téléphone non vérifié, ou pas de scan du commerce depuis quinze minutes.
+            details.reason vaut phone_unverified ou scan_required.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Error' }
+        '404':
+          description: Coupon inconnu.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Error' }
+        '409':
+          description: >
+            Plafond atteint, coupon expiré ou suspendu, numéro déjà servi par un autre compte.
+            details.reason vaut exhausted, expired, suspended ou already_used.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Error' }
         '429': { $ref: '#/components/responses/Error' }
         '503': { $ref: '#/components/responses/Error' }
 
@@ -1471,6 +1520,19 @@ components:
             gift: { type: boolean }
             beneficiary: { type: [string, 'null'], description: 'Pseudo du proche, pour un cadeau, une fois le paiement réussi. Nul avant.' }
             payment: { $ref: '#/components/schemas/Payment' }
+    CouponRedemptionEnvelope:
+      type: object
+      required: [data]
+      properties:
+        data:
+          type: object
+          required: [code, merchant, discount, redeemed_at, control]
+          properties:
+            code: { type: string }
+            merchant: { type: string }
+            discount: { type: [string, 'null'] }
+            redeemed_at: { type: string, format: date-time }
+            control: { type: string, description: 'Code de contrôle de quatre caractères, à montrer au commerçant.' }
     Health:
       type: object
       required: [data]

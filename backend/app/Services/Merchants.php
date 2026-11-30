@@ -74,13 +74,14 @@ class Merchants
             throw (new ModelNotFoundException)->setModel(Merchant::class);
         }
 
-        // L'index unique fait foi : deux scans au même instant ne comptent qu'une fois. Le jour est celui de Cotonou.
-        MerchantScan::insertOrIgnore([
+        // L'index unique fait foi : un passage par jour (celui de Cotonou), même pour deux scans au même instant.
+        // Un nouveau scan du jour rafraîchit l'heure : c'est elle qui dit, pour un coupon, que le joueur est sur place.
+        MerchantScan::upsert([[
             'merchant_id' => $merchant->id,
             'player_id' => $player->id,
             'scanned_on' => now(config('duel.timezone'))->toDateString(),
             'created_at' => now(),
-        ]);
+        ]], ['merchant_id', 'player_id', 'scanned_on'], ['created_at']);
 
         return $merchant;
     }

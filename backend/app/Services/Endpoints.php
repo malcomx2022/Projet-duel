@@ -22,9 +22,9 @@ class Endpoints
 
     /**
      * Fermés tant qu'un administrateur ne les ouvre pas, même sans ligne en base : les questions des partenaires
-     * (constat 6 du plan du lot 7) et le scan du QR d'un commerçant (constat 16 du plan du lot 8).
+     * (constat 6 du plan du lot 7), le scan du QR d'un commerçant et l'utilisation d'un coupon (constat 16 du lot 8).
      */
-    public const CLOSED_BY_DEFAULT = ['GET /api/v1/partner/questions', 'POST /api/v1/qr/{code}/scan'];
+    public const CLOSED_BY_DEFAULT = ['GET /api/v1/partner/questions', 'POST /api/v1/qr/{code}/scan', 'POST /api/v1/coupons/{code}/redeem'];
 
     /** @return array{enabled: bool, limit: ?int} */
     public function for(string $method, string $path): array

@@ -247,3 +247,17 @@ WhatsApp (robot de défi et campagnes), une application ou un compte pour le com
 - **« Commerçants actifs »** des revenus additionne les formules des commerces actifs, sans borne de saison, comme la démo.
 - **Place dans le menu** : après Paiements, et non entre Sponsors et Coupons, pour ne pas renuméroter les modules existants.
 - **Un compte de l'équipe qui scanne** est compté comme un joueur.
+
+### Groupe D (coupons)
+
+- **Ordre des contrôles** de `POST /coupons/{code}/redeem` : coupon inconnu (404), utilisation déjà faite par ce joueur (200, même si le coupon est entre-temps suspendu ou expiré), téléphone non vérifié puis scan récent (403), enfin sous verrou : suspendu, expiré, numéro déjà servi, épuisé (409).
+- **« Sur place »** : le passage du jour garde l'heure du dernier scan. Un nouveau scan le même jour la rafraîchit, sans créer de second passage. La purge à 90 jours compte depuis ce dernier scan.
+- **Le dernier jour d'un coupon** est encore utilisable, à l'heure de Cotonou.
+- **Code de contrôle** : quatre caractères tirés au hasard, sans 0, O, 1 ni I. Il n'est pas unique : avec l'heure et le commerce, il sert à retrouver une utilisation, pas à la prouver seul.
+- **Empreinte du numéro** : SHA-256 du numéro vérifié. Elle tient la règle « un usage par numéro » quand un numéro change de compte ; le numéro reste lisible ailleurs, dans `players`.
+- **Une utilisation n'écrit rien au journal** : ce n'est pas un geste de l'équipe. Elle se lit dans « Utilisations » du coupon (date, code de contrôle, pseudo, jamais le numéro), limitée aux cent dernières.
+- **Le code d'un coupon ne change plus après sa création**, comme celui d'un QR.
+- **Le commerce d'un coupon** se choisit parmi tous les commerces, actifs ou en attente : un coupon peut se préparer avant l'activation.
+- **Un commerce qui a des coupons ne se supprime pas** ; « Coupons » du module Commerçants compte les coupons utilisés.
+- **Une seule langue saisie** : la remise s'écrit en français dans l'administration ; `coupon_translations` accepte l'anglais, qu'aucun écran ne saisit encore.
+- **Limite d'appels** : dix utilisations par minute et par joueur.

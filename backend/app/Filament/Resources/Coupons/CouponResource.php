@@ -1,0 +1,178 @@
+<?php
+
+namespace App\Filament\Resources\Coupons;
+
+use App\Filament\Resources\Coupons\Pages\ManageCoupons;
+use App\Models\Coupon;
+use App\Models\CouponRedemption;
+use App\Services\Coupons;
+use Filament\Actions\Action;
+use Filament\Actions\DeleteAction;
+use Filament\Actions\EditAction;
+use Filament\Forms\Components\DatePicker;
+use Filament\Forms\Components\Select;
+use Filament\Forms\Components\TextInput;
+use Filament\Notifications\Notification;
+use Filament\Resources\Resource;
+use Filament\Schemas\Schema;
+use Filament\Support\Enums\FontWeight;
+use Filament\Tables\Columns\TextColumn;
+use Filament\Tables\Filters\SelectFilter;
+use Filament\Tables\Table;
+use Illuminate\Database\Eloquent\Builder;
+use Illuminate\Support\HtmlString;
+
+/**
+ * Module « Coupons » de demo/admin/index.html. Les droits sont dans CouponPolicy.
+ * Écarts avec la démo : le commerce se choisit parmi les commerces enregistrés ; « Expiré » se déduit de la date ;
+ * « Utilisations » liste les codes de contrôle montrés aux commerçants ; un coupon déjà utilisé ne se supprime pas.
+ */
+class CouponResource extends Resource
+{
+    protected static ?string $model = Coupon::class;
+
+    protected static ?string $slug = 'coupons';
+
+    protected static ?string $recordTitleAttribute = 'code';
+
+    protected static ?int $navigationSort = 5; // après Commerçants et QR
+
+    protected static bool $hasTitleCaseModelLabel = false;
+
+    public static function getNavigationGroup(): ?string
+    {
+        return __('admin.groups.revenue');
+    }
+
+    public static function getNavigationLabel(): string
+    {
+        return __('admin.coupons.label');
+    }
+
+    public static function getModelLabel(): string
+    {
+        return __('admin.coupons.coupon');
+    }
+
+    public static function getPluralModelLabel(): string
+    {
+        return __('admin.coupons.label');
+    }
+
+    public static function getEloquentQuery(): Builder
+    {
+        return parent::getEloquentQuery()->with(['merchant', 'fr']);
+    }
+
+    public static function form(Schema $schema): Schema
+    {
+        return $schema
+            ->components([
+                // Le code est annoncé chez le commerçant : il ne change plus après la création.
+                TextInput::make('code')
+                    ->label(__('admin.coupons.code'))
+                    ->required()
+                    ->maxLength(32)
+                    ->regex('/^[A-Z0-9]+(-[A-Z0-9]+)*$/')
+                    ->unique(ignoreRecord: true)
+                    ->disabledOn('edit'),
+                Select::make('merchant_id')
+                    ->label(__('admin.coupons.merchant'))
+                    ->relationship('merchant', 'name')
+                    ->required(),
+                TextInput::make('discount')
+                    ->label(__('admin.coupons.discount'))
+                    ->required()
+                    ->maxLength(150),
+                TextInput::make('max_uses')
+                    ->label(__('admin.coupons.max_uses_field'))
+                    ->integer()
+                    ->minValue(1)
+                    ->maxValue(100000)
+                    ->required(),
+                DatePicker::make('expires_on')
+                    ->label(__('admin.coupons.expires_on_field'))
+                    ->required(),
+            ]);
+    }
+
+    public static function table(Table $table): Table
+    {
+        $can = fn (Coupon $record): bool => auth('admin')->user()->can('update', $record);
+
+        return $table
+            ->recordTitleAttribute('code')
+            ->defaultSort('id', 'desc')
+            ->columns([
+                TextColumn::make('code')
+                    ->label(__('admin.coupons.code'))
+                    ->weight(FontWeight::Bold)
+                    ->searchable(),
+                TextColumn::make('merchant.name')
+                    ->label(__('admin.coupons.merchant')),
+                TextColumn::make('fr.discount')
+                    ->label(__('admin.coupons.discount')),
+                TextColumn::make('uses_count')
+                    ->label(__('admin.coupons.uses'))
+                    ->alignEnd(),
+                TextColumn::make('max_uses')
+                    ->label(__('admin.coupons.max_uses'))
+                    ->alignEnd(),
+                TextColumn::make('expires_on')
+                    ->label(__('admin.coupons.expires_on'))
+                    ->date('d/m/Y'),
+                TextColumn::make('state')
+                    ->label(__('admin.coupons.status'))
+                    ->state(fn (Coupon $record): string => $record->state())
+                    ->badge()
+                    ->formatStateUsing(fn (string $state): string => __("admin.coupons.statuses.{$state}"))
+                    ->color(fn (string $state): string => match ($state) {
+                        'active' => 'success',
+                        'suspended' => 'warning',
+                        default => 'gray',
+                    }),
+            ])
+            ->filters([
+                SelectFilter::make('status')
+                    ->label(__('admin.coupons.status'))
+                    ->options(['active' => __('admin.coupons.statuses.active'), 'suspended' => __('admin.coupons.statuses.suspended')]),
+            ])
+            ->recordActions([
+                EditAction::make()
+                    ->mutateRecordDataUsing(fn (Coupon $record, array $data): array => $data + ['discount' => $record->fr?->discount])
+                    ->using(fn (Coupon $record, array $data): Coupon => app(Coupons::class)->save($record, $data)),
+                Action::make('uses')
+                    ->label(__('admin.coupons.uses_list'))
+                    ->color('gray')
+                    ->visible(fn (Coupon $record): bool => $record->uses_count > 0)
+                    ->modalHeading(fn (Coupon $record): string => __('admin.coupons.uses_heading', ['code' => $record->code]))
+                    // Date, code de contrôle et pseudo : jamais le numéro du joueur.
+                    ->modalContent(fn (Coupon $record): HtmlString => new HtmlString('<ul>'.$record->redemptions()->with('player')->latest('id')->limit(100)->get()
+                        ->map(fn (CouponRedemption $use): string => '<li>'.e(__('admin.coupons.use_line', [
+                            'date' => $use->created_at->timezone('Africa/Porto-Novo')->format('d/m/Y H:i'),
+                            'control' => $use->control_code,
+                            'player' => $use->player?->nickname ?? __('admin.none'),
+                        ])).'</li>')->implode('').'</ul>'))
+                    ->modalSubmitAction(false)
+                    ->modalCancelActionLabel(__('admin.merchants.close')),
+                Action::make('toggle')
+                    ->label(fn (Coupon $record): string => __('admin.coupons.'.($record->status === 'active' ? 'suspend' : 'reactivate')))
+                    ->color(fn (Coupon $record): string => $record->status === 'active' ? 'danger' : 'success')
+                    ->visible($can)
+                    ->requiresConfirmation()
+                    ->action(function (Coupon $record): void {
+                        $record->update(['status' => $record->status === 'active' ? 'suspended' : 'active']);
+
+                        Notification::make()->title(__('admin.coupons.'.($record->status === 'active' ? 'reactivated' : 'suspended')))->success()->send();
+                    }),
+                DeleteAction::make(),
+            ]);
+    }
+
+    public static function getPages(): array
+    {
+        return [
+            'index' => ManageCoupons::route('/'),
+        ];
+    }
+}

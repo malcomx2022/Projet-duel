@@ -25,7 +25,7 @@ use Illuminate\Support\HtmlString;
  * Module « Commerçants et QR » de demo/admin/index.html. Les droits sont dans MerchantPolicy.
  * « Activer » constate un règlement reçu hors du jeu, comme « Marquer payé » d'un sponsor : rien n'est encaissé ici.
  * Écarts avec la démo : le QR porte un jeton tiré au hasard, remplaçable ; « Scans » compte un passage par joueur
- * et par jour ; la colonne « Coupons » arrive avec les coupons (groupe D) ; un commerce déjà scanné ne se supprime pas.
+ * et par jour ; « Coupons » compte les coupons utilisés ; un commerce déjà scanné, ou qui a des coupons, ne se supprime pas.
  */
 class MerchantResource extends Resource
 {
@@ -62,7 +62,7 @@ class MerchantResource extends Resource
 
     public static function getEloquentQuery(): Builder
     {
-        return parent::getEloquentQuery()->withCount('scans');
+        return parent::getEloquentQuery()->withCount('scans')->withSum('coupons', 'uses_count');
     }
 
     public static function form(Schema $schema): Schema
@@ -121,6 +121,10 @@ class MerchantResource extends Resource
                     ->fontFamily('mono'),
                 TextColumn::make('scans_count')
                     ->label(__('admin.merchants.scans'))
+                    ->alignEnd(),
+                TextColumn::make('coupons_sum_uses_count')
+                    ->label(__('admin.merchants.coupons'))
+                    ->default(0)
                     ->alignEnd(),
                 TextColumn::make('status')
                     ->label(__('admin.merchants.status'))

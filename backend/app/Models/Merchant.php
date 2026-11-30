@@ -37,6 +37,12 @@ class Merchant extends Model
         return $this->hasMany(MerchantScan::class);
     }
 
+    /** @return HasMany<Coupon, $this> */
+    public function coupons(): HasMany
+    {
+        return $this->hasMany(Coupon::class);
+    }
+
     public function auditIdentity(): array
     {
         return ['name' => $this->name, 'qr_code' => $this->qr_code];

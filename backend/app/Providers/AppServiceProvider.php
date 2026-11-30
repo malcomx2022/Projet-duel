@@ -7,6 +7,8 @@ use App\Models\ApiEndpointSetting;
 use App\Models\ApiKey;
 use App\Models\AuditLog;
 use App\Models\CheatFlag;
+use App\Models\Coupon;
+use App\Models\CouponTranslation;
 use App\Models\Creator;
 use App\Models\Duel;
 use App\Models\Merchant;
@@ -95,6 +97,8 @@ class AppServiceProvider extends ServiceProvider
             'api_endpoint_setting' => ApiEndpointSetting::class,
             'webhook' => Webhook::class,
             'merchant' => Merchant::class,
+            'coupon' => Coupon::class,
+            'coupon_translation' => CouponTranslation::class,
         ]);
 
         // Par joueur et par jour : sans plafond, quelques comptes feraient repasser toute la banque « À valider ».
