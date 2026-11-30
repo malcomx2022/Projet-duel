@@ -11,8 +11,15 @@ defineEmits<{ again: [] }>()
 const { t } = useI18n()
 
 // Sans adversaire : défi du jour, ou partie enregistrée pour le prochain joueur.
-const title = computed(() => props.duel.outcome ?? (props.duel.mode === 'daily' ? 'daily' : 'pending'))
-const banner = computed(() => ({ win: 'bg-feuille', daily: 'bg-feuille', lose: 'bg-rouge', draw: 'bg-lagune', pending: 'bg-lagune' })[title.value])
+// Partie de tournoi : jouée seul, classée à la clôture ; elle ne sert à aucun autre joueur.
+const title = computed(() => {
+  if (props.duel.mode === 'tournament') return 'tournament'
+
+  return props.duel.outcome ?? (props.duel.mode === 'daily' ? 'daily' : 'pending')
+})
+const banner = computed(
+  () => ({ win: 'bg-feuille', daily: 'bg-feuille', lose: 'bg-rouge', draw: 'bg-lagune', pending: 'bg-lagune', tournament: 'bg-lagune' })[title.value],
+)
 const delta = computed(() => props.duel.me.elo_delta)
 
 const shareUrl = computed(() =>
@@ -24,7 +31,7 @@ const shareUrl = computed(() =>
 
 <template>
   <section class="cousu dents text-kaolin rounded-2xl px-5 pt-6 text-center pose" :class="banner">
-    <h2 class="font-titre text-4xl">{{ t(`result.${title}`) }}</h2>
+    <h2 class="font-titre text-4xl">{{ title === 'tournament' ? t('tournament.result') : t(`result.${title}`) }}</h2>
     <div class="font-titre text-5xl num mt-2 text-mais" data-testid="final-score">{{ duel.me.score }}</div>
     <div class="text-sm">
       {{ t('result.points') }}<template v-if="duel.opponent"> · {{ duel.opponent.nickname }} {{ duel.opponent.score }}</template>
@@ -32,6 +39,7 @@ const shareUrl = computed(() =>
   </section>
 
   <p v-if="title === 'pending'" class="text-sm text-kaolin/80 mt-3 text-center">{{ t('result.pendingHint') }}</p>
+  <p v-if="title === 'tournament'" class="text-sm text-kaolin/80 mt-3 text-center">{{ t('tournament.resultHint') }}</p>
 
   <div class="grid grid-cols-2 gap-3 mt-4 text-center">
     <div v-if="delta !== null" class="bg-indigo rounded-xl py-3">

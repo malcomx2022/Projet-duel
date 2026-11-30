@@ -216,6 +216,38 @@
       "already_used": "Ce numéro a déjà utilisé ce coupon avec un autre compte."
     }
   },
+  "tournament": {
+    "title": "Tournoi",
+    "labelScheduled": "Tournoi · {date}, {time}",
+    "labelLive": "En cours · jusqu'à {time}",
+    "labelFinished": "Terminé · {date}",
+    "pitch": "Une épreuve de {n} question, la même pour tous. Gratuit. | Une épreuve de {n} questions, la même pour tous. Gratuit.",
+    "prizeBy": "Lot offert par {sponsor} : {prize}",
+    "prize": "Lot : {prize}",
+    "entries": "{n} inscrit | {n} inscrits",
+    "register": "S'inscrire",
+    "registering": "Inscription…",
+    "registered": "Tu es inscrit. L'épreuve ouvre dans",
+    "opening": "Tu es inscrit. L'épreuve ouvre d'un instant à l'autre.",
+    "days": "{n} jour | {n} jours",
+    "hours": "{n} heure | {n} heures",
+    "minutes": "{n} minute | {n} minutes",
+    "window": "Une seule partie, à jouer entre {from} et {to}.",
+    "once": "Une seule partie. Une fois lancée, elle va jusqu'au bout.",
+    "play": "Jouer ma partie",
+    "resume": "Reprendre ma partie",
+    "played": "Partie jouée : {n} point. Classement à la clôture. | Partie jouée : {n} points. Classement à la clôture.",
+    "myRank": "Ton rang : {rank} · {n} point | Ton rang : {rank} · {n} points",
+    "ordinal": {
+      "one": "{n}er",
+      "two": "{n}e",
+      "few": "{n}e",
+      "other": "{n}e"
+    },
+    "top": "Les trois premiers",
+    "result": "Partie jouée",
+    "resultHint": "Le classement sera connu à la clôture du tournoi."
+  },
   "soon": "Bientôt disponible.",
   "errors": {
     "network": "Connexion impossible. Vérifie ton réseau et réessaie.",

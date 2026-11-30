@@ -6,6 +6,7 @@ use App\Exceptions\DuelInProgress;
 use App\Exceptions\FeatureDisabled;
 use App\Models\Duel;
 use App\Models\Player;
+use App\Models\Reward;
 use App\Models\Tournament;
 use App\Models\TournamentEntry;
 use DomainException;
@@ -28,6 +29,69 @@ use Symfony\Component\HttpKernel\Exception\ServiceUnavailableHttpException;
 class Tournaments
 {
     public function __construct(private Settings $settings, private QuestionDraw $draw, private DuelEngine $engine) {}
+
+    /**
+     * Ce que le jeu montre : les tournois programmés ou en cours de l'édition, puis le dernier terminé.
+     * Rien de personnel sur les autres joueurs, hors le classement final (pseudo, ville, score), comme les ligues.
+     *
+     * @return list<array<string, mixed>>
+     */
+    public function catalogue(Player $player): array
+    {
+        $query = fn () => Tournament::where('country', config('duel.country'))->with('sponsor')->withCount('entries');
+        $list = $query()->whereIn('status', ['scheduled', 'live'])->orderBy('starts_at')->orderBy('id')->get();
+        if ($last = $query()->where('status', 'finished')->orderByDesc('finished_at')->orderByDesc('id')->first()) {
+            $list->push($last);
+        }
+
+        $ids = $list->pluck('id');
+        $entries = TournamentEntry::where('player_id', $player->id)->whereIn('tournament_id', $ids)->get()->keyBy('tournament_id');
+        $duels = Duel::whereIn('id', $entries->pluck('duel_id')->filter())->get()->keyBy('id');
+        $prizes = Reward::whereIn('tournament_id', $ids)->orderBy('id')->get()->groupBy('tournament_id');
+
+        return $list->map(function (Tournament $tournament) use ($entries, $duels, $prizes): array {
+            $entry = $entries->get($tournament->id);
+            $duel = $entry?->duel_id ? $duels->get($entry->duel_id) : null;
+
+            return [
+                'id' => $tournament->id,
+                'name' => $tournament->name,
+                'starts_at' => $tournament->starts_at->utc()->toIso8601ZuluString(),
+                'ends_at' => $tournament->ends_at->utc()->toIso8601ZuluString(),
+                'state' => $tournament->status,
+                // Le logo du sponsor arrive avec l'emplacement sponsor (groupe G du lot 8).
+                'sponsor' => $tournament->sponsor ? ['name' => $tournament->sponsor->name, 'logo_url' => null] : null,
+                'prize' => $prizes->get($tournament->id)?->first()->label,
+                'entries_count' => $tournament->entries_count,
+                // Série tirée : son nombre ; avant l'ouverture : le réglage du duel, qui servira au tirage.
+                'questions_count' => count($tournament->question_ids ?? []) ?: $this->settings->int('duel.questions'),
+                'me' => [
+                    'registered' => $entry !== null,
+                    'played' => $duel !== null,
+                    // Le score est celui de la partie finie ; le rang n'existe qu'une fois le tournoi clos.
+                    'score' => $duel?->state === 'finished' ? (int) $duel->score_a : null,
+                    'rank' => $entry?->rank,
+                ],
+                'top' => $tournament->status === 'finished' ? $this->top($tournament, 10) : [],
+            ];
+        })->all();
+    }
+
+    /**
+     * Les premiers du classement figé d'un tournoi clos.
+     *
+     * @return list<array{rank: int, nickname: string, city: string, score: int}>
+     */
+    public function top(Tournament $tournament, int $size): array
+    {
+        return DB::table('tournament_entries as e')
+            ->join('players as p', 'p.id', '=', 'e.player_id')
+            ->where('e.tournament_id', $tournament->id)->whereNotNull('e.rank')
+            ->orderBy('e.rank')->limit($size)
+            ->get(['e.rank', 'p.nickname', 'p.city', 'e.score'])
+            ->map(fn ($row) => ['rank' => (int) $row->rank, 'nickname' => $row->nickname, 'city' => $row->city, 'score' => (int) $row->score])
+            ->all();
+    }
 
     /**
      * Inscription, ouverte jusqu'à l'heure de fin. Rejouer la demande rend la même inscription.

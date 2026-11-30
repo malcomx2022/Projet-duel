@@ -5,7 +5,7 @@ import { useRoute } from 'vue-router'
 import { ApiError, errorMessage } from '../api'
 import DuelResult from '../components/DuelResult.vue'
 import Icone from '../components/Icone.vue'
-import { getDuel, getQuestion, sendAnswer, startDuel, type AnswerResult, type DuelQuestion, type DuelState } from '../game'
+import { getDuel, getQuestion, sendAnswer, startDuel, type AnswerResult, type DuelQuestion, type DuelStart, type DuelState } from '../game'
 
 /*
  * Écran de duel. Le serveur fait foi : il envoie chaque question, mesure le temps et note la réponse.
@@ -43,6 +43,8 @@ onBeforeUnmount(() => {
 onMounted(() => {
   if (typeof route.params.challenge === 'string') void begin({ challenge: route.params.challenge })
   else if (route.query.mode === 'daily') void begin({ mode: 'daily' })
+  // Depuis le bloc Tournoi de l'accueil. Le serveur décide si la partie peut commencer, ou donne celle à reprendre.
+  else if (Number(route.query.tournament) > 0) void begin({ tournament: Number(route.query.tournament) })
 })
 
 const timeShare = computed(() => (question.value ? (remaining.value / (question.value.seconds * 1000)) * 100 : 0))
@@ -52,7 +54,7 @@ const dots = computed(() =>
   ),
 )
 
-async function begin(body: { mode?: 'daily'; challenge?: string } = {}): Promise<void> {
+async function begin(body: DuelStart = {}): Promise<void> {
   error.value = ''
   phase.value = 'starting'
   try {
@@ -238,7 +240,7 @@ function answerClass(index: number): string {
       </div>
     </div>
     <div v-else class="flex justify-between items-center gap-3">
-      <span class="text-xs text-kaolin/70">{{ duel.mode === 'daily' ? t('home.daily') : t('duel.solo') }}</span>
+      <span class="text-xs text-kaolin/70">{{ duel.mode === 'daily' ? t('home.daily') : duel.mode === 'tournament' ? t('tournament.title') : t('duel.solo') }}</span>
       <span class="font-titre text-xl num" data-testid="my-score">{{ duel.me.score }}</span>
     </div>
 

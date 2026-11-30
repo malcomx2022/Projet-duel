@@ -4,6 +4,7 @@ import { useI18n } from 'vue-i18n'
 import { errorMessage } from '../api'
 import { cities } from '../cities'
 import Icone from '../components/Icone.vue'
+import TournoiAccueil from '../components/TournoiAccueil.vue'
 import { getDaily, type DailyState } from '../game'
 import { useSession } from '../stores/session'
 
@@ -105,6 +106,8 @@ const dailyText = computed(() => {
         <span class="block text-sm mt-1">{{ dailyText }}</span>
       </span>
     </component>
+
+    <TournoiAccueil />
 
     <div class="mt-4 bg-indigo rounded-2xl p-4">
       <label for="city" class="text-[11px] uppercase tracking-wider text-kaolin/70">{{ t('home.city') }}</label>

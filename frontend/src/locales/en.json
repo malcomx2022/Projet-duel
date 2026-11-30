@@ -216,6 +216,38 @@
       "already_used": "This number has already used this coupon with another account."
     }
   },
+  "tournament": {
+    "title": "Tournament",
+    "labelScheduled": "Tournament · {date}, {time}",
+    "labelLive": "Live · until {time}",
+    "labelFinished": "Finished · {date}",
+    "pitch": "One round of {n} question, the same for everyone. Free. | One round of {n} questions, the same for everyone. Free.",
+    "prizeBy": "Prize offered by {sponsor}: {prize}",
+    "prize": "Prize: {prize}",
+    "entries": "{n} player registered | {n} players registered",
+    "register": "Register",
+    "registering": "Registering…",
+    "registered": "You are registered. The round opens in",
+    "opening": "You are registered. The round opens any moment now.",
+    "days": "{n} day | {n} days",
+    "hours": "{n} hour | {n} hours",
+    "minutes": "{n} minute | {n} minutes",
+    "window": "One game only, to play between {from} and {to}.",
+    "once": "One game only. Once started, it runs to the end.",
+    "play": "Play my game",
+    "resume": "Resume my game",
+    "played": "Game played: {n} point. Ranking at closing time. | Game played: {n} points. Ranking at closing time.",
+    "myRank": "Your rank: {rank} · {n} point | Your rank: {rank} · {n} points",
+    "ordinal": {
+      "one": "{n}st",
+      "two": "{n}nd",
+      "few": "{n}rd",
+      "other": "{n}th"
+    },
+    "top": "Top three",
+    "result": "Game played",
+    "resultHint": "The ranking will be known when the tournament closes."
+  },
   "soon": "Coming soon.",
   "errors": {
     "network": "Connection failed. Check your network and try again.",

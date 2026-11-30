@@ -43,6 +43,12 @@ class Tournament extends Model
         return $this->hasMany(TournamentEntry::class);
     }
 
+    /** Les lots du tournoi, attribués d'après son classement (module Lots). */
+    public function rewards(): HasMany
+    {
+        return $this->hasMany(Reward::class);
+    }
+
     public function auditIdentity(): array
     {
         return ['name' => $this->name];

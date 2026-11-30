@@ -877,6 +877,31 @@ paths:
               schema: { $ref: '#/components/schemas/Error' }
         '429': { $ref: '#/components/responses/Error' }
         '503': { $ref: '#/components/responses/Error' }
+  /tournaments:
+    get:
+      summary: Tournois à venir, en cours, et le dernier terminé
+      description: >
+        Les tournois programmés ou en cours de l'édition, dans l'ordre de leur début, puis le dernier terminé avec
+        les dix premiers de son classement. 503 endpoint_disabled tant que les tournois sont coupés dans les réglages.
+      operationId: listTournaments
+      security:
+        - bearer: []
+      responses:
+        '200':
+          description: Liste, éventuellement vide.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [data]
+                properties:
+                  data:
+                    type: array
+                    items: { $ref: '#/components/schemas/Tournament' }
+        '401': { $ref: '#/components/responses/Error' }
+        '429': { $ref: '#/components/responses/Error' }
+        '503': { $ref: '#/components/responses/Error' }
+
   /tournaments/{tournament}/entries:
     post:
       summary: S'inscrire à un tournoi
@@ -1567,6 +1592,43 @@ components:
             gift: { type: boolean }
             beneficiary: { type: [string, 'null'], description: 'Pseudo du proche, pour un cadeau, une fois le paiement réussi. Nul avant.' }
             payment: { $ref: '#/components/schemas/Payment' }
+    Tournament:
+      type: object
+      required: [id, name, starts_at, ends_at, state, sponsor, prize, entries_count, questions_count, me, top]
+      properties:
+        id: { type: integer }
+        name: { type: string }
+        starts_at: { type: string, format: date-time }
+        ends_at: { type: string, format: date-time }
+        state: { type: string, enum: [scheduled, live, finished] }
+        sponsor:
+          type: [object, 'null']
+          required: [name, logo_url]
+          properties:
+            name: { type: string }
+            logo_url: { type: [string, 'null'] }
+        prize: { type: [string, 'null'], description: Nom du lot offert au premier du classement. }
+        entries_count: { type: integer }
+        questions_count: { type: integer, description: Nombre de questions de l'épreuve. }
+        me:
+          type: object
+          required: [registered, played, score, rank]
+          properties:
+            registered: { type: boolean }
+            played: { type: boolean, description: La partie du joueur est commencée ou finie. }
+            score: { type: [integer, 'null'], description: Score de sa partie finie. }
+            rank: { type: [integer, 'null'], description: Rang figé à la clôture du tournoi. }
+        top:
+          type: array
+          description: Les dix premiers d'un tournoi terminé ; vide sinon.
+          items:
+            type: object
+            required: [rank, nickname, city, score]
+            properties:
+              rank: { type: integer }
+              nickname: { type: string }
+              city: { type: string }
+              score: { type: integer }
     TournamentEntryEnvelope:
       type: object
       required: [data]

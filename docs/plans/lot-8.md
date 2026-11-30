@@ -275,3 +275,13 @@ WhatsApp (robot de défi et campagnes), une application ou un compte pour le com
 - **Série impossible à tirer** (banque insuffisante) : le tournoi reste programmé, la tâche le dit et réessaie.
 - **`tournaments:tick`** est planifiée chaque minute ; ses messages ne vont que dans la sortie de la commande.
 - **`GET /tournaments`**, le module de l'administration et l'écran de la PWA sont au groupe F.
+
+### Groupe F (tournois : administration et jeu)
+
+- **`GET /tournaments`** rend les tournois programmés et en cours de l'édition, dans l'ordre de leur début, puis le dernier terminé avec ses dix premiers. `sponsor.logo_url` est nul tant que l'emplacement sponsor (groupe G) n'existe pas ; `prize` est le nom du premier lot rattaché.
+- **`me`** : `played` vaut dès que la partie est commencée ; `score` n'apparaît qu'une fois la partie finie, `rank` qu'une fois le tournoi clos.
+- **Module « Tournois »** : début et fin saisis à l'heure de Cotonou, gardés en UTC. Un tournoi naît « Programmé » ; ouvert, il ne se modifie plus. « Lancer » et « Clore » sont réservés à l'administrateur, en secours de la tâche planifiée ; le commercial crée, modifie et supprime un tournoi programmé sans inscrit.
+- **Le lot** ne se saisit pas sur la fiche du tournoi : il se crée dans le module Lots, qui gagne un champ « Tournoi ». La colonne « Lot » du module Tournois le relit.
+- **« Classement »** d'un tournoi terminé : les vingt premiers, dans une fenêtre du module.
+- **Place dans le menu** : après Import en lot, pour ne pas renuméroter les modules existants.
+- **Bloc de la PWA** : un seul bloc sur l'accueil, sous le défi du jour, dans les quatre états de la maquette validée le 30 novembre 2026. Il n'apparaît pas tant que les tournois sont coupés ou qu'aucun n'existe.

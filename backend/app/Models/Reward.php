@@ -26,6 +26,11 @@ class Reward extends Model
     }
 
     /** @return BelongsTo<Player, $this> */
+    public function tournament(): BelongsTo
+    {
+        return $this->belongsTo(Tournament::class);
+    }
+
     public function winner(): BelongsTo
     {
         return $this->belongsTo(Player::class, 'winner_id');

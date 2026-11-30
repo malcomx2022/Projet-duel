@@ -70,6 +70,11 @@ class RewardResource extends Resource
                     ->label(__('admin.rewards.sponsor'))
                     ->relationship('sponsor', 'name')
                     ->placeholder(__('admin.rewards.house')),
+                // Lot d'un tournoi (lot 8) : il s'attribue alors d'après le classement du tournoi, pas celui de la saison.
+                Select::make('tournament_id')
+                    ->label(__('admin.rewards.tournament'))
+                    ->relationship('tournament', 'name')
+                    ->placeholder(__('admin.none')),
                 TextInput::make('condition')
                     ->label(__('admin.rewards.condition_field'))
                     ->maxLength(150)

@@ -5,7 +5,8 @@ import { api } from './api'
 export interface DuelState {
   id: string
   // challenge : défi relevé par lien, sans niveau, carte ni points de ville en jeu
-  mode: 'live' | 'async' | 'daily' | 'challenge'
+  // tournament : partie d'un tournoi, seul, sans niveau, carte ni points de ville en jeu
+  mode: 'live' | 'async' | 'daily' | 'challenge' | 'tournament'
   state: 'searching' | 'playing' | 'finished' | 'cancelled'
   side: 'a' | 'b'
   outcome: 'win' | 'lose' | 'draw' | null
@@ -68,8 +69,14 @@ export interface Card {
   owned: boolean
 }
 
-/** Sans corps : cherche un adversaire. { mode: 'daily' } : défi du jour. { challenge } : défi par lien. */
-export const startDuel = (body: { mode?: 'daily'; challenge?: string } = {}) =>
+export interface DuelStart {
+  mode?: 'daily'
+  challenge?: string
+  tournament?: number
+}
+
+/** Sans corps : cherche un adversaire. { mode: 'daily' } : défi du jour. { challenge } : défi par lien. { tournament } : partie du tournoi. */
+export const startDuel = (body: DuelStart = {}) =>
   api<{ duel: DuelState }>('/duels', body).then((data) => data.duel)
 
 export const getDuel = (id: string) => api<{ duel: DuelState }>(`/duels/${id}`).then((data) => data.duel)

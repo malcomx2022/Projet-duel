@@ -11,6 +11,12 @@ use Illuminate\Http\Request;
 /** Tournois côté joueur. La partie elle-même se lance par POST /duels avec « tournament ». */
 class TournamentController extends Controller
 {
+    /** GET /tournaments : tournois à venir ou en cours, et le dernier terminé avec son classement. */
+    public function index(Request $request, Tournaments $tournaments): JsonResponse
+    {
+        return response()->json(['data' => $tournaments->catalogue($request->user())]);
+    }
+
     /** POST /tournaments/{tournament}/entries : inscription gratuite. 201, ou 200 si le joueur est déjà inscrit. */
     public function register(Request $request, Tournament $tournament, Tournaments $tournaments): JsonResponse
     {

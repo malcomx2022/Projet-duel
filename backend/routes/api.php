@@ -52,6 +52,7 @@ Route::prefix('v1')->middleware('endpoint')->group(function () {
         // Coupon utilisé devant le commerçant : fermé par défaut lui aussi.
         Route::post('/coupons/{code}/redeem', CouponController::class)->where('code', '[A-Za-z0-9-]{1,32}')->middleware('throttle:10,1');
         // Tournois (lot 8) : inscription gratuite. La partie se lance par POST /duels avec « tournament ».
+        Route::get('/tournaments', [TournamentController::class, 'index'])->middleware('feature:tournaments');
         Route::post('/tournaments/{tournament}/entries', [TournamentController::class, 'register'])
             ->whereNumber('tournament')->middleware('feature:tournaments');
         // Parcours (lot 6) : fermés tant que la fonctionnalité est coupée ; l'achat exige aussi les achats.

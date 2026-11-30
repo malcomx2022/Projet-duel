@@ -33,7 +33,31 @@ export interface GameOptions {
   failScanOnce: boolean
   /** Refus d'une première utilisation : details.reason, en 403 ou en 409 selon la raison. */
   redeemRefusal: 'phone_unverified' | 'scan_required' | 'exhausted' | 'expired' | 'suspended' | 'already_used' | null
+  /** Tournois (lot 8). Nul : coupés dans les réglages (503), l'état normal. Sinon la liste que rend GET /tournaments. */
+  tournaments: MockTournament[] | null
 }
+
+export interface MockTournament {
+  id: number
+  name: string
+  starts_at: string
+  ends_at: string
+  state: 'scheduled' | 'live' | 'finished'
+  sponsor: { name: string; logo_url: string | null } | null
+  prize: string | null
+  entries_count: number
+  questions_count: number
+  me: { registered: boolean; played: boolean; score: number | null; rank: number | null }
+  top: { rank: number; nickname: string; city: string; score: number }[]
+}
+
+/** Un tournoi au schéma « Tournament » du contrat : samedi 9 janvier 2027, de 17:00 à 17:30 UTC (18:00 à 18:30 à Cotonou). */
+export const tournament = (overrides: Partial<Omit<MockTournament, 'me'>> & { me?: Partial<MockTournament['me']> } = {}): MockTournament => ({
+  id: 4, name: 'Grand tournoi Vodun', starts_at: '2027-01-09T17:00:00Z', ends_at: '2027-01-09T17:30:00Z', state: 'scheduled',
+  sponsor: { name: 'Sponsor exemple', logo_url: null }, prize: 'Un week-end à Ouidah', entries_count: 412, questions_count: 7, top: [],
+  ...overrides,
+  me: { registered: false, played: false, score: null, rank: null, ...overrides.me },
+})
 
 export interface Call {
   method: string
@@ -54,7 +78,8 @@ export const diasporaCities = ['Lagos', 'Paris', 'Abidjan', 'Montréal']
 export async function mockGame(page: Page, options: Partial<GameOptions> = {}): Promise<{ calls: Call[]; to: (path: string) => Call[] }> {
   const state = { searchingPolls: 0, remainingMs: 8000, failAnswerOnce: false, city: 'Ouidah', phoneVerified: false, features: [] as string[], country: 'BJ', owned: false, stepsDone: 0, trailType: 'self_guided' as const,
     paymentStatus: 'succeeded' as const, paymentPolls: 0, failPurchaseOnce: false, gift: false, offer: false, merchantClosed: false, failScanOnce: false, redeemRefusal: null as GameOptions['redeemRefusal'],
-    ...options, answered: 0, score: 0, opponent: 0, usedCoupons: ['VODUN-CAFE'] }
+    tournaments: null as GameOptions['tournaments'],
+    ...options, answered: 0, score: 0, opponent: 0, usedCoupons: ['VODUN-CAFE'], inTournament: false }
   const calls: Call[] = []
 
   const me = () => ({
@@ -66,6 +91,17 @@ export async function mockGame(page: Page, options: Partial<GameOptions> = {}): 
 
   const duel = (searching = false) => {
     const finished = state.answered >= TOTAL
+    // Partie de tournoi : seul, sans niveau, carte, points de ville ni lien de défi.
+    if (state.inTournament) {
+      return {
+        duel: {
+          id: DUEL, mode: 'tournament', side: 'a', state: finished ? 'finished' : 'playing', outcome: null,
+          questions_count: TOTAL, seconds: 8, channel: `duel.${DUEL}`,
+          me: { score: state.score, elo: 1200, elo_delta: null, city: state.city, city_points: null, answers: [] },
+          opponent: null, card: null, challenge_url: null, trail_offer: null,
+        },
+      }
+    }
     return {
       duel: {
         id: DUEL, mode: 'live', side: 'a',
@@ -142,6 +178,33 @@ export async function mockGame(page: Page, options: Partial<GameOptions> = {}): 
     if (path === '/players/verify-phone/confirm') {
       state.phoneVerified = true
       return ok({ player: me().player, token: null, recovered: false })
+    }
+    // Tournois (lot 8). Coupés : 503 sur les trois routes, comme sur le serveur.
+    const closed = () => route.fulfill({ status: 503, json: { error: { code: 'endpoint_disabled', message: "Ce point d'accès est désactivé.", details: null } } })
+    if (path === '/tournaments') return state.tournaments ? ok(state.tournaments) : closed()
+    const entry = path.match(/^\/tournaments\/(\d+)\/entries$/)
+    if (entry && method === 'POST') {
+      if (!state.tournaments) return closed()
+      const found = state.tournaments.find((item) => item.id === Number(entry[1]))
+      if (!found) return route.fulfill({ status: 404, json: { error: { code: 'not_found', message: 'Introuvable.', details: null } } })
+      if (found.state === 'finished') return conflict()
+      const already = found.me.registered
+      if (!already) {
+        found.me.registered = true
+        found.entries_count += 1
+      }
+
+      return ok({ tournament_id: found.id, registered: true, registered_at: '2027-01-07T13:48:00Z' }, already ? 200 : 201)
+    }
+    if (path === '/duels' && method === 'POST' && body?.tournament !== undefined) {
+      if (!state.tournaments) return closed()
+      const found = state.tournaments.find((item) => item.id === body.tournament)
+      // Pas en cours, pas inscrit, ou déjà joué : refus, sans identifiant de duel à reprendre.
+      if (!found || found.state !== 'live' || !found.me.registered || found.me.played) return conflict()
+      found.me.played = true
+      state.inTournament = true
+
+      return ok(duel(), 201)
     }
     if (path === '/duels' && method === 'POST') return ok(duel(state.searchingPolls > 0), 201)
     if (path === `/duels/${DUEL}`) return ok(duel(state.searchingPolls-- > 0))
