@@ -27,6 +27,7 @@ Référence de travail condensée, à jour au 18 novembre 2026. Les deux PDF de 
 | 19 nov. 2026 | Commande `questions:import` : crée les questions « À valider » depuis `contenu/questions/`, sans jamais publier. L'import en lot de l'administration reste au lot 8. |
 | 19 nov. 2026 | La série de jours n'avance que par le défi du jour. L'onglet Parcours reste « Bientôt disponible » jusqu'au lot 6. |
 | 29 nov. 2026 | Plan du lot 7 validé (`docs/plans/lot-7.md`). API partenaires : les clés ne servent qu'aux partenaires, cinq portées ; `GET /partner/questions` construit mais désactivé par défaut ; un webhook déclaré par un partenaire naît désactivé ; le bilan sponsor par API attend le lot 8 ; aucune donnée de joueur dans un webhook. |
+| 30 nov. 2026 | Plan du lot 8 validé (`docs/plans/lot-8.md`). Animation : import en lot en brouillons seulement ; table `merchants` pour les commerçants, réglés hors du jeu ; coupon à un usage par numéro vérifié ; tournoi gratuit en épreuve commune, sans tirage au sort, aucun tournoi doté ouvert avant l'avis juridique ; campagnes par SMS avec accord du joueur ; bilan sponsor fait des seules mesures enregistrées. |
 | 29 nov. 2026 | Plan du lot 6 validé (`docs/plans/lot-6.md`). Parcours : prix encaissé en XOF, l'euro n'est qu'affiché ; bénéficiaire d'un cadeau désigné par son numéro vérifié ; seuls l'autoguidé et les deux parcours à distance se vendent ; part du créateur figée à la vente, reversement manuel. |
 
 ## Questions ouvertes

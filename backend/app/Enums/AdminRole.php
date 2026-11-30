@@ -16,8 +16,12 @@ enum AdminRole: string implements HasLabel
      * L'administrateur ouvre tout, y compris ce qui n'est pas listé ici : Équipe, Journal, Réglages.
      */
     private const MODULES = [
-        'validator' => ['dashboard', 'questions', 'reports'],
-        'sales' => ['dashboard', 'seasons', 'sponsors', 'rewards', 'trails', 'payments'],
+        'validator' => ['dashboard', 'questions', 'reports', 'imports'],
+        'sales' => [
+            'dashboard', 'seasons', 'sponsors', 'rewards', 'trails', 'payments',
+            // Lot 8 (docs/plans/lot-8.md, « Droits par rôle »). « reports » désigne déjà les Signalements.
+            'merchants', 'coupons', 'tournaments', 'notifications', 'sponsor_reports',
+        ],
         'support' => ['dashboard', 'reports', 'players', 'duels', 'payments'],
     ];
 
