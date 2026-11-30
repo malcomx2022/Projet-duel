@@ -74,6 +74,9 @@ Route::prefix('v1')->middleware('endpoint')->group(function () {
         // Livre des questions avec leur bonne réponse : fermé tant que personne ne l'ouvre (constat 6 du plan).
         // L'interrupteur est dans « Points d'accès » (App\Services\Endpoints::CLOSED_BY_DEFAULT).
         Route::get('/questions', [PartnerController::class, 'questions'])->middleware('partner:questions:read');
+        // Bilan figé d'un sponsor : seule la clé liée à ce sponsor le lit (api_keys.sponsor_id).
+        Route::get('/reports/sponsors/{sponsor}', [PartnerController::class, 'sponsorReport'])
+            ->whereNumber('sponsor')->middleware('partner:reports:read');
         Route::post('/webhooks', [PartnerController::class, 'storeWebhook'])->middleware('partner:webhooks:manage');
     });
 });

@@ -117,6 +117,9 @@ class Seasons
 
             $season->forceFill(['status' => 'closed', 'closed_at' => now()])->save();
 
+            // Le bilan de chaque sponsor de la saison se fige avec elle (les lots, eux, s'attribuent après).
+            app(SponsorReports::class)->freeze($season);
+
             Audit::record('season.closed', $season, null, ['name' => $season->name, 'players' => $count]);
             app(Webhooks::class)->dispatch('season.closed', [
                 'id' => $season->id, 'name' => $season->name,

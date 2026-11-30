@@ -296,3 +296,21 @@ WhatsApp (robot de défi et campagnes), une application ou un compte pour le com
 - **Pas de purge** des affichages dans ce groupe : elle dépend du gel du bilan, au groupe H.
 - **`sponsors.theme`** se choisit sur la fiche ; il ne sert qu'au bilan (groupe H).
 - **Le refus d'un logo trop lourd, en SVG ou d'un autre type** repose sur le réglage du champ (PNG ou WebP, 50 Ko) ; les tests vérifient ce réglage, pas un vrai envoi de fichier, que le téléversement simulé de Filament ne sait pas typer.
+
+### Groupe H (rapports sponsors)
+
+- **`dompdf/dompdf` n'est pas installée** : `composer require` n'a pas abouti en deux minutes sur le poste (arrêté au chargement des dépôts ; `composer.json` et `composer.lock` sont inchangés). À la place, la solution de repli du constat 26 : le bouton « Télécharger la version imprimable » rend une page HTML A4 (`resources/views/reports/sponsor.blade.php`), sans image ni ressource distante, datée, que le navigateur imprime ou enregistre en PDF. Le jour où la bibliothèque s'installe, seule `ViewSponsorReports::download` change : la vue reste la même.
+- **Ce qui se fige** : `sponsor_reports.metrics` garde, en un seul JSON, les mesures d'audience (`metrics`) et les tournois (`tournaments`). Les lots n'y sont jamais : ils se lisent à chaque affichage.
+- **Qui est figé** : les sponsors signés ou payés dont `sponsors.season_id` est la saison close, dans la transaction de `Seasons::close()`. Le sponsor principal d'une saison (`seasons.sponsor_id`) rattaché à une autre saison ne l'est pas. Un sponsor signé après la clôture de sa saison n'a pas de bilan figé : il reste « provisoire », ni téléchargeable ni servi par l'API.
+- **Un bilan figé ne se réécrit pas** : un second gel ne change rien et n'écrit rien au journal.
+- **Mesures absentes** : `players_exposed` et `logo_views` n'existent que si le sponsor a un logo ou des affichages enregistrés ; `themed_duels` que s'il a un thème. `challenges_accepted` existe toujours : défis par lien de la saison, non annulés et non supprimés, finis ou non.
+- **`themed_duels`** compte aussi un défi par lien fini qui porte une question du thème : seuls les modes `daily` et `tournament` sont exclus.
+- **Tournois du bilan** : tous ceux du sponsor, quel que soit leur statut au moment du gel ; « ayant joué » compte les inscrits dont la partie a commencé.
+- **Journal** : `sponsor_report.frozen` et `sponsor_report.downloaded`, avec le sponsor pour sujet. `SponsorReport` n'est donc pas un modèle tracé et n'entre pas dans la carte des modèles de `AppServiceProvider`. « Copier le bilan » se fait dans le navigateur et n'écrit rien.
+- **Texte du bilan** : celui de la démo, sans le montant du contrat ni le statut du sponsor (constat 27), avec une ligne « provisoire » ou « figé le … », et les libellés de ce qui est réellement mesuré (« Joueurs à qui le logo a été servi », « Défis relevés »). Les tournois disent inscrits et joueurs ayant joué.
+- **Boutons** : « Copier le bilan » et « Télécharger la version imprimable » sont en tête de page, et non sous le texte comme dans la démo. Le second n'apparaît que pour un bilan figé.
+- **Place dans le menu** : groupe « Pilotage », après le tableau de bord.
+- **API** : une clé sans sponsor ne lit aucun bilan (lecture la plus stricte du constat 27). Clé d'un autre sponsor, clé sans sponsor, bilan non figé, sponsor inconnu : le même 404. Aucun client, même `internal`, ne lit tous les bilans.
+- **Clés d'API** : champ « Sponsor lié », parmi tous les sponsors. Un sponsor supprimé délie ses clés, qui ne lisent alors plus rien.
+- **Purge** : `App\Models\SponsorExposure` n'existe que pour `model:prune`, déjà planifié chaque nuit ; il retire les affichages d'un sponsor 90 jours après le gel de son bilan. Les affichages d'un sponsor jamais figé (prospect, saison jamais close) ne sont pas purgés.
+- **Non vérifié** : la page et ses deux boutons dans un navigateur (la copie vers le presse-papiers, l'infobulle « Bilan copié. », l'impression en A4) ; le rendu PDF, faute de bibliothèque.

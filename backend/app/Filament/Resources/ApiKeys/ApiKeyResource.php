@@ -4,6 +4,7 @@ namespace App\Filament\Resources\ApiKeys;
 
 use App\Filament\Resources\ApiKeys\Pages\ManageApiKeys;
 use App\Models\ApiKey;
+use App\Models\Sponsor;
 use App\Services\ApiKeys;
 use Filament\Actions\Action;
 use Filament\Actions\EditAction;
@@ -81,6 +82,12 @@ class ApiKeyResource extends Resource
                     ->options(collect(ApiKey::SCOPES)->mapWithKeys(fn (string $scope) => [
                         $scope => $scope.' · '.__('admin.api_keys.scope_labels.'.str_replace(':', '_', $scope)),
                     ])->all()),
+                // Une clé liée à un sponsor ne lit que le bilan de ce sponsor ; sans sponsor, elle n'en lit aucun.
+                Select::make('sponsor_id')
+                    ->label(__('admin.api_keys.sponsor'))
+                    ->options(fn (): array => Sponsor::orderBy('name')->pluck('name', 'id')->all())
+                    ->searchable()
+                    ->helperText(__('admin.api_keys.sponsor_help')),
                 // Au moins 1 : à zéro, le compteur de l'intergiciel ne bloquerait rien.
                 TextInput::make('quota_per_minute')
                     ->label(__('admin.api_keys.quota_field'))

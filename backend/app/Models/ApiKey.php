@@ -6,6 +6,7 @@ use App\Models\Concerns\Auditable;
 use Database\Factories\ApiKeyFactory;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
+use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasMany;
 
 /**
@@ -22,7 +23,7 @@ class ApiKey extends Model
 
     public const CLIENTS = ['partner', 'sponsor', 'internal'];
 
-    protected $fillable = ['name', 'client', 'scopes', 'quota_per_minute'];
+    protected $fillable = ['name', 'client', 'scopes', 'quota_per_minute', 'sponsor_id'];
 
     /** L'empreinte ne sort ni des réponses ni du journal (« *** »). */
     protected $hidden = ['key_hash'];
@@ -40,6 +41,16 @@ class ApiKey extends Model
     public function allows(string $scope): bool
     {
         return in_array($scope, $this->scopes ?? [], true);
+    }
+
+    /**
+     * Le sponsor dont cette clé lit le bilan (portée reports:read). Sans sponsor, elle n'en lit aucun.
+     *
+     * @return BelongsTo<Sponsor, $this>
+     */
+    public function sponsor(): BelongsTo
+    {
+        return $this->belongsTo(Sponsor::class);
     }
 
     /** @return HasMany<Webhook, $this> */

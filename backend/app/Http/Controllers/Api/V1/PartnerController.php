@@ -9,8 +9,10 @@ use App\Http\Requests\StorePartnerWebhookRequest;
 use App\Http\Resources\PartnerQuestionResource;
 use App\Http\Resources\PartnerTrailResource;
 use App\Models\Question;
+use App\Models\Sponsor;
 use App\Models\Trail;
 use App\Services\Leaderboards;
+use App\Services\SponsorReports;
 use App\Services\Webhooks;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
@@ -49,6 +51,15 @@ class PartnerController extends Controller
             'data' => PartnerQuestionResource::collection($page)->resolve($request),
             'meta' => ['next_cursor' => $questions->count() > self::QUESTIONS_PER_PAGE ? (string) $page->last()->id : null],
         ]);
+    }
+
+    /** Bilan figé du sponsor auquel la clé est liée. Tout autre cas répond 404, sans dire lequel. */
+    public function sponsorReport(Request $request, Sponsor $sponsor, SponsorReports $reports): JsonResponse
+    {
+        $report = $reports->forKey($request->attributes->get('api_key'), $sponsor);
+        abort_if($report === null, 404);
+
+        return response()->json(['data' => $report]);
     }
 
     /** Déclare un webhook. Le secret de signature n'est rendu qu'ici. */

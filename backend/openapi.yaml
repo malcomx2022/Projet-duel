@@ -1193,6 +1193,35 @@ paths:
         '422': { $ref: '#/components/responses/Error' }
         '429': { $ref: '#/components/responses/Error' }
         '503': { $ref: '#/components/responses/Error' }
+  /partner/reports/sponsors/{sponsor}:
+    get:
+      summary: 'Partenaires : bilan d''audience d''un sponsor'
+      description: >
+        Portée reports:read. La clé doit être liée à ce sponsor : toute autre clé reçoit 404, comme tant que le
+        bilan n'est pas figé (il l'est à la clôture de la saison). Rien de personnel : des comptes, des noms de
+        lots et de tournois. Les lots sont lus à l'instant de l'appel.
+      operationId: partnerSponsorReport
+      security:
+        - partnerKey: []
+      parameters:
+        - name: sponsor
+          in: path
+          required: true
+          schema: { type: integer }
+      responses:
+        '200':
+          description: Le bilan figé du sponsor.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [data]
+                properties:
+                  data: { $ref: '#/components/schemas/SponsorReport' }
+        '401': { $ref: '#/components/responses/Error' }
+        '403': { $ref: '#/components/responses/Error' }
+        '404': { $ref: '#/components/responses/Error' }
+        '429': { $ref: '#/components/responses/Error' }
   /partner/webhooks:
     post:
       summary: 'Partenaires : déclarer un webhook'
@@ -1587,6 +1616,48 @@ components:
       properties:
         amount: { type: integer, description: 'Entier, dans l''unité de la devise.' }
         currency: { type: string, enum: [XOF, EUR] }
+    SponsorReport:
+      type: object
+      required: [sponsor, tier, season, frozen_at, metrics, tournaments, rewards]
+      properties:
+        sponsor: { type: string, description: Nom du sponsor. }
+        tier: { type: string, enum: [bronze, silver, gold] }
+        season:
+          type: object
+          required: [name, starts_on, ends_on]
+          properties:
+            name: { type: string }
+            starts_on: { type: string, format: date }
+            ends_on: { type: string, format: date }
+        frozen_at: { type: string, format: date-time, description: 'Instant du gel, à la clôture de la saison.' }
+        metrics:
+          type: object
+          description: >
+            Mesures d'audience figées à la clôture. Une mesure non enregistrée pour ce sponsor est absente, pas à zéro.
+          properties:
+            players_exposed: { type: integer, description: 'Joueurs distincts à qui le logo a été servi. Absente sans logo.' }
+            logo_views: { type: integer, description: 'Un affichage par joueur, par jour et par emplacement. Absente sans logo.' }
+            themed_duels: { type: integer, description: 'Duels finis contenant une question du thème sponsorisé. Absente sans thème.' }
+            challenges_accepted: { type: integer, description: Défis par lien relevés pendant la saison. }
+        tournaments:
+          type: array
+          items:
+            type: object
+            required: [name, starts_at, entries, played]
+            properties:
+              name: { type: string }
+              starts_at: { type: string, format: date-time }
+              entries: { type: integer, description: Joueurs inscrits. }
+              played: { type: integer, description: Inscrits ayant joué. }
+        rewards:
+          type: array
+          description: 'Lots du sponsor à l''instant de l''appel, sans leur gagnant.'
+          items:
+            type: object
+            required: [name, status]
+            properties:
+              name: { type: string }
+              status: { type: string, enum: [to_assign, assigned, delivered] }
     TrailPurchaseEnvelope:
       type: object
       required: [data]
