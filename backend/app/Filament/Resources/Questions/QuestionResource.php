@@ -4,6 +4,7 @@ namespace App\Filament\Resources\Questions;
 
 use App\Filament\Resources\Questions\Pages\ManageQuestions;
 use App\Models\Question;
+use App\Models\QuestionImport;
 use App\Services\QuestionWorkflow;
 use Closure;
 use DomainException;
@@ -220,6 +221,11 @@ class QuestionResource extends Resource
                 SelectFilter::make('status')
                     ->label(__('admin.questions.status'))
                     ->options(collect(self::STATUSES)->mapWithKeys(fn (string $status) => [$status => __("admin.questions.statuses.{$status}")])->all()),
+                // Lot 8 : « Voir les brouillons » d'un import en lot arrive ici, filtré sur cet import.
+                SelectFilter::make('import_id')
+                    ->label(__('admin.imports.label'))
+                    ->options(fn (): array => QuestionImport::latest('id')->limit(50)->get()
+                        ->mapWithKeys(fn (QuestionImport $import) => [$import->id => __('admin.imports.option', ['id' => $import->id, 'date' => $import->created_at->format('d/m/Y')])])->all()),
             ])
             ->recordActions([
                 EditAction::make()

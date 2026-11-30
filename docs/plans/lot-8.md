@@ -216,3 +216,20 @@ Chaque groupe se livre et se teste seul. B, C, E, G et I ne dépendent d'aucun a
 ## Hors du lot
 
 WhatsApp (robot de défi et campagnes), une application ou un compte pour le commerçant, l'encaissement des commerçants par l'agrégateur, un relevé envoyé au commerçant, les tournois à élimination ou en plusieurs tours, le classement d'un tournoi en temps réel, la mesure des partages, de nouveaux événements de mesure ou de webhook, l'import par fichier (CSV, JSON) dans l'administration, l'envoi du bilan par courriel, le module « Intégrations », l'image du QR des étapes de parcours (reste du lot 6), la traduction anglaise des textes ajoutés.
+
+## Écarts constatés en cours de lot
+
+### Groupe A (plan et droits)
+
+- **Les libellés des modules** s'écrivent avec chaque module, dans son groupe, et non au groupe A : pas de texte sans écran.
+
+### Groupe B (import en lot)
+
+- **La lecture ligne par ligne vit dans `App\Services\QuestionBatchImporter`**, et non dans deux options de `QuestionImporter` : celui-ci rend seulement publiques ses règles (`check`) et sa création (`store`), que l'import en lot réutilise. La commande `questions:import` ne change pas.
+- **Le module est une liste des imports** avec un bouton « Contrôler et importer en brouillon » qui ouvre le formulaire, au lieu de la page à formulaire de la démo : chaque import garde sa ligne (date, auteur, thème, événement, difficulté, lignes, créées, rejetées), « Voir le rapport » et « Voir les brouillons ».
+- **Place dans le menu** : après Signalements, et non juste après Questions comme dans la démo, pour ne pas renuméroter les modules existants.
+- **Motifs de rejet** : ceux de la démo, plus trois : plus de cinq parties, deux réponses identiques, énoncé déjà présent (plus haut dans le texte collé, ou dans la banque, sans tenir compte de la casse ni des espaces).
+- **« À compléter »** saisi comme source vaut source vide : le brouillon naît sans source et ne se soumet pas ainsi.
+- **Le texte d'une ligne rejetée** est gardé au rapport, coupé à 200 caractères.
+- **Journal** : une ligne `question.imported` par import, sans sujet, avec le numéro de l'import et ses deux comptes ; aucune ligne par question.
+- **Le filtre « Import en lot » du module Questions** liste les cinquante derniers imports.

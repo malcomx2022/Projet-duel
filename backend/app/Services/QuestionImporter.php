@@ -13,6 +13,9 @@ use Illuminate\Validation\ValidationException;
  * Importe un fichier de contenu/questions/ (format : contenu/questions/README.md).
  * Les questions entrent au statut « À valider » : seul le valideur culturel publie, dans l'administration.
  * Tout ou rien : une seule question invalide et rien n'est créé.
+ *
+ * check() et store() servent aussi l'« Import en lot » de l'administration (QuestionBatchImporter, lot 8) :
+ * mêmes règles, même création, mais ligne par ligne et en brouillon.
  */
 class QuestionImporter
 {
@@ -63,28 +66,7 @@ class QuestionImporter
                         continue;
                     }
 
-                    $question = Question::create([
-                        'ref' => $entry['ref'],
-                        'theme' => $themes[$entry['theme']],
-                        'event' => $entry['evenement'] ?? null,
-                        'difficulty' => $entry['difficulte'],
-                        'correct_index' => $entry['bonne_reponse'] - 1,
-                        'source' => $entry['source'] ?? null,
-                        'status' => 'pending',
-                        'author_id' => $author->id,
-                    ]);
-
-                    foreach (['fr', 'en'] as $locale) {
-                        if (isset($entry[$locale])) {
-                            $question->translations()->create([
-                                'locale' => $locale,
-                                'prompt' => $entry[$locale]['enonce'],
-                                'answers' => $entry[$locale]['reponses'],
-                                'explanation' => $entry[$locale]['explication'] ?? null,
-                            ]);
-                        }
-                    }
-
+                    $this->store($entry, $themes, $author, 'pending');
                     $created++;
                 }
             });
@@ -99,10 +81,41 @@ class QuestionImporter
     }
 
     /**
+     * @param  array<string, mixed>  $entry  Une entrée déjà contrôlée par check()
+     * @param  array<string, string>  $themes  Libellé français => code
+     */
+    public function store(array $entry, array $themes, AdminUser $author, string $status, ?int $importId = null): void
+    {
+        $question = new Question([
+            'ref' => $entry['ref'],
+            'theme' => $themes[$entry['theme']],
+            'event' => $entry['evenement'] ?? null,
+            'difficulty' => $entry['difficulte'],
+            'correct_index' => $entry['bonne_reponse'] - 1,
+            'source' => $entry['source'] ?? null,
+            'status' => $status,
+            'author_id' => $author->id,
+        ]);
+        $question->import_id = $importId;
+        $question->save();
+
+        foreach (['fr', 'en'] as $locale) {
+            if (isset($entry[$locale])) {
+                $question->translations()->create([
+                    'locale' => $locale,
+                    'prompt' => $entry[$locale]['enonce'],
+                    'answers' => $entry[$locale]['reponses'],
+                    'explanation' => $entry[$locale]['explication'] ?? null,
+                ]);
+            }
+        }
+    }
+
+    /**
      * @param  list<string>  $themes
      * @return list<string>
      */
-    private function check(mixed $entry, array $themes, bool $requireSource): array
+    public function check(mixed $entry, array $themes, bool $requireSource): array
     {
         if (! is_array($entry)) {
             return ["ce n'est pas un objet JSON."];
