@@ -3,8 +3,9 @@ import { onMounted, ref } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { errorMessage } from '../api'
 import { cities } from '../cities'
+import SponsorSaison from '../components/SponsorSaison.vue'
 import { getCities, type CityRank } from '../game'
-import { useSession } from '../stores/session'
+import { useSession, type SeasonSponsor } from '../stores/session'
 
 type Kind = 'home' | 'diaspora'
 
@@ -13,13 +14,17 @@ const session = useSession()
 const kind = ref<Kind>('home')
 const rows = ref<CityRank[] | null>(null)
 const error = ref('')
+// Le sponsor de la saison vient avec le classement (meta.sponsor) : aucun appel de plus.
+const sponsor = ref<SeasonSponsor | null>(null)
 
 async function show(next: Kind): Promise<void> {
   kind.value = next
   error.value = ''
   rows.value = null
   try {
-    rows.value = await getCities(next)
+    const page = await getCities(next)
+    sponsor.value = page.meta?.sponsor ?? null
+    rows.value = page.data
   } catch (e) {
     error.value = errorMessage(e)
   }
@@ -86,4 +91,6 @@ const medal = (index: number): string =>
   </ol>
 
   <p class="text-xs text-kaolin/60 mt-4">{{ t('leagues.hint') }}</p>
+
+  <SponsorSaison v-if="rows" :sponsor="sponsor" compact />
 </template>

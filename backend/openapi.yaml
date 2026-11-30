@@ -1342,11 +1342,19 @@ components:
         phone_verified: { type: boolean }
     Season:
       type: object
-      required: [name, starts_on, ends_on]
+      required: [name, starts_on, ends_on, sponsor]
       properties:
         name: { type: string, examples: [Vodun] }
         starts_on: { type: string, format: date }
         ends_on: { type: string, format: date }
+        sponsor: { $ref: '#/components/schemas/SeasonSponsor' }
+    SeasonSponsor:
+      type: [object, 'null']
+      description: Sponsor principal de la saison en cours, ou nul. Servir son logo compte pour un affichage.
+      required: [name, logo_url]
+      properties:
+        name: { type: string }
+        logo_url: { type: [string, 'null'], description: 'Adresse du logo (PNG ou WebP) ; nul si le sponsor n''en a pas.' }
     Card:
       type: object
       required: [code, icon, name, exclusive, owned, earned_at]
@@ -1372,6 +1380,7 @@ components:
           properties:
             rank: { type: integer }
             elo: { type: integer }
+        sponsor: { $ref: '#/components/schemas/SeasonSponsor' }
         next_cursor: { type: [string, 'null'] }
     DailyChallenge:
       type: object

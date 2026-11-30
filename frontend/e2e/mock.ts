@@ -35,6 +35,8 @@ export interface GameOptions {
   redeemRefusal: 'phone_unverified' | 'scan_required' | 'exhausted' | 'expired' | 'suspended' | 'already_used' | null
   /** Tournois (lot 8). Nul : coupés dans les réglages (503), l'état normal. Sinon la liste que rend GET /tournaments. */
   tournaments: MockTournament[] | null
+  /** Sponsor de la saison (lot 8) : rendu par /me (season.sponsor) et par le classement des villes (meta.sponsor). Nul par défaut. */
+  sponsor: { name: string; logo_url: string | null } | null
 }
 
 export interface MockTournament {
@@ -78,14 +80,14 @@ export const diasporaCities = ['Lagos', 'Paris', 'Abidjan', 'Montréal']
 export async function mockGame(page: Page, options: Partial<GameOptions> = {}): Promise<{ calls: Call[]; to: (path: string) => Call[] }> {
   const state = { searchingPolls: 0, remainingMs: 8000, failAnswerOnce: false, city: 'Ouidah', phoneVerified: false, features: [] as string[], country: 'BJ', owned: false, stepsDone: 0, trailType: 'self_guided' as const,
     paymentStatus: 'succeeded' as const, paymentPolls: 0, failPurchaseOnce: false, gift: false, offer: false, merchantClosed: false, failScanOnce: false, redeemRefusal: null as GameOptions['redeemRefusal'],
-    tournaments: null as GameOptions['tournaments'],
+    tournaments: null as GameOptions['tournaments'], sponsor: null as GameOptions['sponsor'],
     ...options, answered: 0, score: 0, opponent: 0, usedCoupons: ['VODUN-CAFE'], inTournament: false }
   const calls: Call[] = []
 
   const me = () => ({
     player: { id: '01jd0000000000000000000000', nickname: 'Koffi_229', city: state.city, country: state.country, locale: 'fr', elo: 1200, streak_days: 3, phone_verified: state.phoneVerified },
     cards_count: 2,
-    season: { name: 'Vodun', starts_on: '2026-12-28', ends_on: '2027-01-17' },
+    season: { name: 'Vodun', starts_on: '2026-12-28', ends_on: '2027-01-17', sponsor: state.sponsor },
     features: state.features,
   })
 
@@ -172,7 +174,9 @@ export async function mockGame(page: Page, options: Partial<GameOptions> = {}): 
       return ok({ date: '2026-12-28', questions_count: 5, played: false, duel_id: null, streak_days: 3, joker_available: true, me: null, leaderboard: [] })
     }
     if (path === '/cards') return ok(cards())
-    if (path === '/leaderboards/cities') return ok(cities(url.searchParams.get('kind') ?? 'home'))
+    if (path === '/leaderboards/cities') {
+      return route.fulfill({ json: { data: cities(url.searchParams.get('kind') ?? 'home'), meta: { season: { name: 'Vodun' }, sponsor: state.sponsor, next_cursor: null } } })
+    }
     if (path === '/players') return ok({ player: me().player, token: 'jeton-de-test' }, 201)
     if (path === '/players/verify-phone') return ok({ phone: '+229 •••• ••00', expires_in: 600 }, 202)
     if (path === '/players/verify-phone/confirm') {

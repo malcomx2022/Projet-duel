@@ -1,4 +1,5 @@
-import { api } from './api'
+import { api, apiWithMeta } from './api'
+import type { SeasonSponsor } from './stores/session'
 
 // Appels de l'API du jeu, au contrat de backend/openapi.yaml. Le serveur fait foi : rien n'est calculé ici.
 
@@ -89,7 +90,9 @@ export const sendAnswer = (id: string, position: number, answerIndex: number | n
 
 export const getDaily = () => api<DailyState>('/daily-challenge')
 
-export const getCities = (kind: 'home' | 'diaspora') => api<CityRank[]>(`/leaderboards/cities?kind=${kind}`)
+/** Le classement et sa meta : le sponsor de la saison y figure (meta.sponsor), ou nul. */
+export const getCities = (kind: 'home' | 'diaspora') =>
+  apiWithMeta<CityRank[], { sponsor?: SeasonSponsor | null }>(`/leaderboards/cities?kind=${kind}`)
 
 export const getCards = () => api<Card[]>('/cards')
 

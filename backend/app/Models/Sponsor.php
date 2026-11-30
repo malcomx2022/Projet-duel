@@ -11,7 +11,7 @@ class Sponsor extends Model
 {
     use Auditable { auditValues as baseAuditValues; }
 
-    protected $fillable = ['name', 'sector', 'tier', 'amount', 'currency', 'season_id', 'contact', 'status'];
+    protected $fillable = ['name', 'sector', 'tier', 'amount', 'currency', 'season_id', 'contact', 'status', 'logo_path', 'theme'];
 
     protected function casts(): array
     {

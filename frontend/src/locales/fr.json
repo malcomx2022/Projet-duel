@@ -248,6 +248,9 @@
     "result": "Partie jouée",
     "resultHint": "Le classement sera connu à la clôture du tournoi."
   },
+  "sponsor": {
+    "offeredBy": "Saison offerte par"
+  },
   "soon": "Bientôt disponible.",
   "errors": {
     "network": "Connexion impossible. Vérifie ton réseau et réessaie.",

@@ -45,7 +45,7 @@ it('classe les villes du Bénin et celles de la diaspora séparément, pour la s
             ['rank' => 5, 'city' => 'Parakou', 'country' => 'BJ', 'points' => 0, 'mine' => false],
             ['rank' => 6, 'city' => 'Porto-Novo', 'country' => 'BJ', 'points' => 0, 'mine' => false],
         ],
-        'meta' => ['season' => ['name' => 'Pré-saison'], 'next_cursor' => null],
+        'meta' => ['season' => ['name' => 'Pré-saison'], 'next_cursor' => null, 'sponsor' => null],
     ])
         ->and(array_column(cityBoard($player, '?kind=diaspora')['data'], 'points', 'city'))
         ->toBe(['Lagos' => 120, 'Paris' => 80, 'Abidjan' => 0, 'Montréal' => 0]);

@@ -5,6 +5,7 @@ namespace App\Http\Controllers\Api\V1;
 use App\Http\Controllers\Controller;
 use App\Http\Requests\LeaderboardRequest;
 use App\Services\Leaderboards;
+use App\Services\SponsorExposure;
 use Illuminate\Http\JsonResponse;
 
 class LeaderboardController extends Controller
@@ -15,7 +16,11 @@ class LeaderboardController extends Controller
         $player = $request->user();
         $kind = $request->validated('kind') ?? config("duel.cities.{$player->city}.kind", 'home');
 
-        return response()->json($leaderboards->cities($player, $kind));
+        // Le sponsor de la saison figure aussi sur le classement des villes (lot 8) ; l'affichage est compté.
+        $payload = $leaderboards->cities($player, $kind);
+        $payload['meta']['sponsor'] = app(SponsorExposure::class)->serve($player, 'leaderboard');
+
+        return response()->json($payload);
     }
 
     public function players(LeaderboardRequest $request, Leaderboards $leaderboards): JsonResponse

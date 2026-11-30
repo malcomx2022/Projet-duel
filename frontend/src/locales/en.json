@@ -248,6 +248,9 @@
     "result": "Game played",
     "resultHint": "The ranking will be known when the tournament closes."
   },
+  "sponsor": {
+    "offeredBy": "Season brought to you by"
+  },
   "soon": "Coming soon.",
   "errors": {
     "network": "Connection failed. Check your network and try again.",

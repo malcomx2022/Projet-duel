@@ -4,6 +4,7 @@ import { useI18n } from 'vue-i18n'
 import { errorMessage } from '../api'
 import { cities } from '../cities'
 import Icone from '../components/Icone.vue'
+import SponsorSaison from '../components/SponsorSaison.vue'
 import TournoiAccueil from '../components/TournoiAccueil.vue'
 import { getDaily, type DailyState } from '../game'
 import { useSession } from '../stores/session'
@@ -141,5 +142,7 @@ const dailyText = computed(() => {
       <Icone nom="ok" class="w-5 h-5 flex-none text-feuille" />
       {{ t('phone.homeVerified') }}
     </p>
+
+    <SponsorSaison :sponsor="session.me.season?.sponsor" />
   </template>
 </template>

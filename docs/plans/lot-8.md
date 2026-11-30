@@ -285,3 +285,14 @@ WhatsApp (robot de défi et campagnes), une application ou un compte pour le com
 - **« Classement »** d'un tournoi terminé : les vingt premiers, dans une fenêtre du module.
 - **Place dans le menu** : après Import en lot, pour ne pas renuméroter les modules existants.
 - **Bloc de la PWA** : un seul bloc sur l'accueil, sous le défi du jour, dans les quatre états de la maquette validée le 30 novembre 2026. Il n'apparaît pas tant que les tournois sont coupés ou qu'aucun n'existe.
+
+### Groupe G (emplacement du sponsor)
+
+- **Où est le logo** : sur le disque `public` de Laravel (`storage/app/public/sponsors/`), servi sous `/storage/sponsors/…`. Sur le serveur, il faut le lien `php artisan storage:link` et un volume gardé d'un déploiement à l'autre ; ni l'un ni l'autre n'est encore dans `infra/`.
+- **Qui est montré** : le sponsor principal de la saison en cours (`seasons.sponsor_id`), sur l'accueil (`GET /me`, `season.sponsor`) et sur le classement des villes (`GET /leaderboards/cities`, `meta.sponsor`). Sans sponsor : nul. Sponsor sans logo : son nom, et rien n'est compté.
+- **Ce qui est compté** : une ligne par joueur, par jour de Cotonou et par emplacement, quand le serveur sert le logo. « Servi », pas « vu » : le serveur ne sait pas si l'image s'est affichée. Les comptes de l'équipe voient l'emplacement sans être comptés ; les partenaires de l'API ne reçoivent pas le sponsor.
+- **Coût** : une clé de cache par joueur, jour et emplacement évite toute écriture après le premier affichage du jour ; l'index unique fait foi si le cache est vidé. La lecture du sponsor ajoute une requête à `GET /me` et deux au classement des villes.
+- **Pas de modèle `SponsorExposure`** : le service écrit directement dans la table.
+- **Pas de purge** des affichages dans ce groupe : elle dépend du gel du bilan, au groupe H.
+- **`sponsors.theme`** se choisit sur la fiche ; il ne sert qu'au bilan (groupe H).
+- **Le refus d'un logo trop lourd, en SVG ou d'un autre type** repose sur le réglage du champ (PNG ou WebP, 50 Ko) ; les tests vérifient ce réglage, pas un vrai envoi de fichier, que le téléversement simulé de Filament ne sait pas typer.

@@ -14,10 +14,16 @@ export interface Player {
   phone_verified: boolean
 }
 
+/** Sponsor principal de la saison (schéma « SeasonSponsor ») ; logo_url est nul quand il n'a pas de logo. */
+export interface SeasonSponsor {
+  name: string
+  logo_url: string | null
+}
+
 export interface Me {
   player: Player
   cards_count: number
-  season: { name: string; starts_on: string; ends_on: string } | null
+  season: { name: string; starts_on: string; ends_on: string; sponsor: SeasonSponsor | null } | null
   /** Fonctionnalités actives (trails, purchases, tournaments, whatsapp_bot). L'écran Parcours lit trails et purchases. */
   features: string[]
 }

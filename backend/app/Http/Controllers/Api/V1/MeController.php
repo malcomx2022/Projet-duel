@@ -8,6 +8,7 @@ use App\Http\Resources\PlayerResource;
 use App\Models\Player;
 use App\Models\Season;
 use App\Services\Settings;
+use App\Services\SponsorExposure;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
@@ -43,8 +44,11 @@ class MeController extends Controller
             'data' => [
                 'player' => new PlayerResource($player),
                 'cards_count' => DB::table('player_cards')->where('player_id', $player->id)->count(),
-                // setVisible passe par la sérialisation du modèle : les dates sortent en AAAA-MM-JJ
-                'season' => Season::current()?->setVisible(['name', 'starts_on', 'ends_on']),
+                // setVisible passe par la sérialisation du modèle : les dates sortent en AAAA-MM-JJ.
+                // Le sponsor principal de la saison s'y ajoute (lot 8) : son logo servi ici compte pour un affichage.
+                'season' => ($season = Season::current())
+                    ? $season->setVisible(['name', 'starts_on', 'ends_on'])->toArray() + ['sponsor' => app(SponsorExposure::class)->serve($player, 'home')]
+                    : null,
                 // Seules les fonctionnalités actives : une fonctionnalité coupée dans les réglages disparaît du jeu.
                 'features' => array_keys(array_filter((array) app(Settings::class)->get('features', []))),
             ],

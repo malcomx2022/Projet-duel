@@ -8,6 +8,7 @@ use App\Services\Sponsors;
 use DomainException;
 use Filament\Actions\Action;
 use Filament\Actions\EditAction;
+use Filament\Forms\Components\FileUpload;
 use Filament\Forms\Components\Select;
 use Filament\Forms\Components\TextInput;
 use Filament\Notifications\Notification;
@@ -91,6 +92,19 @@ class SponsorResource extends Resource
                 TextInput::make('contact')
                     ->label(__('admin.sponsors.contact'))
                     ->maxLength(255),
+                // Lot 8 : le logo s'affiche dans le jeu quand le sponsor est celui de la saison en cours.
+                // PNG ou WebP, 50 Ko au plus (première page sous 200 Ko) ; jamais de SVG, qui peut porter du script.
+                FileUpload::make('logo_path')
+                    ->label(__('admin.sponsors.logo'))
+                    ->helperText(__('admin.sponsors.logo_help'))
+                    ->disk('public')
+                    ->directory('sponsors')
+                    ->acceptedFileTypes(['image/png', 'image/webp'])
+                    ->maxSize(50),
+                Select::make('theme')
+                    ->label(__('admin.sponsors.theme'))
+                    ->options(collect(config('duel.themes'))->mapWithKeys(fn (string $theme) => [$theme => __("admin.themes.{$theme}")])->all())
+                    ->placeholder(__('admin.none')),
             ]);
     }
 
