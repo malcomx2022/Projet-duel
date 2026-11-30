@@ -15,6 +15,7 @@ use App\Http\Controllers\Api\V1\PhoneVerificationController;
 use App\Http\Controllers\Api\V1\PlayerController;
 use App\Http\Controllers\Api\V1\QrController;
 use App\Http\Controllers\Api\V1\QuestionReportController;
+use App\Http\Controllers\Api\V1\TournamentController;
 use App\Http\Controllers\Api\V1\TrailController;
 use App\Http\Middleware\EnsurePlayerActive;
 use Illuminate\Support\Facades\Route;
@@ -50,6 +51,9 @@ Route::prefix('v1')->middleware('endpoint')->group(function () {
         Route::post('/qr/{code}/scan', QrController::class)->where('code', '[A-Za-z0-9-]{1,32}')->middleware('throttle:20,1');
         // Coupon utilisé devant le commerçant : fermé par défaut lui aussi.
         Route::post('/coupons/{code}/redeem', CouponController::class)->where('code', '[A-Za-z0-9-]{1,32}')->middleware('throttle:10,1');
+        // Tournois (lot 8) : inscription gratuite. La partie se lance par POST /duels avec « tournament ».
+        Route::post('/tournaments/{tournament}/entries', [TournamentController::class, 'register'])
+            ->whereNumber('tournament')->middleware('feature:tournaments');
         // Parcours (lot 6) : fermés tant que la fonctionnalité est coupée ; l'achat exige aussi les achats.
         Route::middleware('feature:trails')->group(function () {
             Route::get('/trails', [TrailController::class, 'index']);

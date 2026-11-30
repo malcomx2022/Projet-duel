@@ -17,3 +17,6 @@ Schedule::command('payments:expire')->everyFiveMinutes()->withoutOverlapping();
 
 // Journal des appels des partenaires et envois des webhooks (lot 7) : purgés après 90 jours, après la sauvegarde.
 Schedule::command('model:prune')->dailyAt('03:30')->timezone(config('duel.timezone'))->withoutOverlapping();
+
+// Tournois (lot 8) : ouverture et clôture à l'heure dite. Chaque minute : un tournoi commence à l'heure annoncée.
+Schedule::command('tournaments:tick')->everyMinute()->withoutOverlapping();

@@ -11,7 +11,7 @@ class Reward extends Model
 {
     use Auditable;
 
-    protected $fillable = ['label', 'season_id', 'sponsor_id', 'condition', 'winner_id', 'status'];
+    protected $fillable = ['label', 'season_id', 'sponsor_id', 'condition', 'winner_id', 'status', 'tournament_id'];
 
     /** @return BelongsTo<Season, $this> */
     public function season(): BelongsTo

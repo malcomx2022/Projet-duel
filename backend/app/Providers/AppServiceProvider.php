@@ -22,6 +22,7 @@ use App\Models\Reward;
 use App\Models\Season;
 use App\Models\Setting;
 use App\Models\Sponsor;
+use App\Models\Tournament;
 use App\Models\Trail;
 use App\Models\TrailPurchase;
 use App\Models\TrailStep;
@@ -99,6 +100,7 @@ class AppServiceProvider extends ServiceProvider
             'merchant' => Merchant::class,
             'coupon' => Coupon::class,
             'coupon_translation' => CouponTranslation::class,
+            'tournament' => Tournament::class,
         ]);
 
         // Par joueur et par jour : sans plafond, quelques comptes feraient repasser toute la banque « À valider ».

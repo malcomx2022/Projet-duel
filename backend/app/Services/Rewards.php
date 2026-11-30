@@ -5,6 +5,7 @@ namespace App\Services;
 use App\Models\Player;
 use App\Models\Reward;
 use App\Models\Season;
+use App\Models\Tournament;
 use DomainException;
 use Illuminate\Support\Facades\DB;
 
@@ -31,8 +32,11 @@ class Rewards
             // sinon ils pourraient aller au même numéro.
             $season = Season::whereKey($reward->season_id)->lockForUpdate()->first();
 
-            if ($season?->status !== 'closed') {
-                throw new DomainException(__('admin.rewards.season_open'));
+            // Le lot d'un tournoi (lot 8) suit le classement figé du tournoi ; les autres, celui de la saison.
+            $tournament = $reward->tournament_id ? Tournament::find($reward->tournament_id) : null;
+
+            if ($reward->tournament_id ? $tournament?->status !== 'finished' : $season?->status !== 'closed') {
+                throw new DomainException(__($reward->tournament_id ? 'admin.rewards.tournament_open' : 'admin.rewards.season_open'));
             }
 
             $this->expect($reward, 'to_assign', 'already_assigned');
@@ -45,16 +49,24 @@ class Rewards
                 ->select('winners.phone');
 
             $winner = Player::query()
-                ->join('season_standings', fn ($join) => $join
-                    ->on('season_standings.player_id', '=', 'players.id')
-                    ->where('season_standings.season_id', $season->id))
+                ->when($tournament, fn ($query) => $query
+                    ->join('tournament_entries as standings', fn ($join) => $join
+                        ->on('standings.player_id', '=', 'players.id')
+                        ->where('standings.tournament_id', $tournament->id))
+                    ->whereNotNull('standings.rank')
+                    ->select(['players.*', 'standings.rank as standing_rank', 'standings.score as standing_elo']),
+                    fn ($query) => $query
+                        ->join('season_standings as standings', fn ($join) => $join
+                            ->on('standings.player_id', '=', 'players.id')
+                            ->where('standings.season_id', $season->id))
+                        ->select(['players.*', 'standings.rank as standing_rank', 'standings.elo as standing_elo']))
                 ->where('players.status', 'active')
                 ->where('players.is_staff', false)
                 ->whereNotNull('players.phone')
                 ->whereNotNull('players.phone_verified_at')
                 ->whereNotIn('players.phone', $winningPhones)
-                ->orderBy('season_standings.rank')
-                ->first(['players.*', 'season_standings.rank as standing_rank', 'season_standings.elo as standing_elo'])
+                ->orderBy('standings.rank')
+                ->first()
                 ?? throw new DomainException(__('admin.rewards.no_eligible'));
 
             $reward->forceFill(['winner_id' => $winner->id, 'status' => 'assigned'])->saveQuietly();
@@ -62,7 +74,7 @@ class Rewards
             // Une ligne qui dit pourquoi ce joueur : son rang et son niveau au classement figé.
             Audit::record('reward.assigned', $reward, ['status' => 'to_assign'], [
                 'label' => $reward->label, 'status' => 'assigned', 'winner_id' => $winner->id, 'nickname' => $winner->nickname,
-                'rank' => (int) $winner->standing_rank, 'elo' => (int) $winner->standing_elo,
+                'rank' => (int) $winner->standing_rank, ($tournament ? 'score' : 'elo') => (int) $winner->standing_elo,
             ]);
 
             app(Webhooks::class)->dispatch('reward.assigned', ['id' => $reward->id, 'name' => $reward->label, 'sponsor' => $reward->sponsor?->name]);

@@ -261,3 +261,17 @@ WhatsApp (robot de défi et campagnes), une application ou un compte pour le com
 - **Un commerce qui a des coupons ne se supprime pas** ; « Coupons » du module Commerçants compte les coupons utilisés.
 - **Une seule langue saisie** : la remise s'écrit en français dans l'administration ; `coupon_translations` accepte l'anglais, qu'aucun écran ne saisit encore.
 - **Limite d'appels** : dix utilisations par minute et par joueur.
+
+### Groupe E (tournois côté serveur)
+
+- **Aucune colonne de prix** sur un tournoi : l'inscription est gratuite et rien ne la relie à un paiement. `features.tournaments` reste coupé ; coupé, ni l'inscription ni la partie ne répondent.
+- **L'inscription se ferme à l'heure de fin**, même si le tournoi n'est pas encore clos. Elle rend `{ tournament_id, registered, registered_at }`.
+- **La série est tirée à l'ouverture**, d'une graine tirée au hasard à cet instant, aux règles du duel (nombre et mélange des réglages). Elle est masquée au journal.
+- **Ordre propre à chaque joueur** : chaque partie mélange la série et l'ordre des réponses d'après sa propre graine. La difficulté ne monte donc pas dans le même ordre pour tous.
+- **Une partie de tournoi ne rapporte rien** : ni niveau, ni carte, ni points de ville. Elle ne compte ni dans la limite de duels par heure, ni dans les duels par jour du tableau de bord, ne bloque pas un duel ordinaire, ne sert pas de partie enregistrée et ne se relève pas par lien.
+- **Clôture** : la tâche attend que les parties en cours soient finies (un joueur parti est clos par le moteur après le délai de reprise), puis qu'aucune alerte anti-triche n'attende. Tant que l'un des deux manque, le tournoi reste « En cours » et la tâche réessaie chaque minute ; plus aucune partie ne peut commencer après l'heure de fin.
+- **Classement** : score, puis temps total de réponse, puis heure d'inscription. Ni les comptes de l'équipe, ni les joueurs suspendus ou supprimés, ni les parties annulées ne sont classés ; un inscrit qui n'a pas joué n'a pas de rang.
+- **Lot** : `rewards.tournament_id`. `Rewards::assignToFirst` lit alors le classement du tournoi clos, avec les mêmes conditions que pour une saison ; le journal note le rang et le score du gagnant.
+- **Série impossible à tirer** (banque insuffisante) : le tournoi reste programmé, la tâche le dit et réessaie.
+- **`tournaments:tick`** est planifiée chaque minute ; ses messages ne vont que dans la sortie de la commande.
+- **`GET /tournaments`**, le module de l'administration et l'écran de la PWA sont au groupe F.

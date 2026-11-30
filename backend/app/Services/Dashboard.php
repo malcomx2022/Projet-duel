@@ -32,7 +32,7 @@ class Dashboard
 
             // Duels par jour sur les quatorze derniers jours complets. Le défi du jour n'est pas un duel.
             $perDay = DB::table('duels')
-                ->where('state', 'finished')->where('mode', '!=', 'daily')->whereNull('deleted_at')
+                ->where('state', 'finished')->whereNotIn('mode', ['daily', 'tournament'])->whereNull('deleted_at')
                 ->where('finished_at', '>=', $utc($today->copy()->subDays(14)))
                 ->where('finished_at', '<', $utc($today))
                 ->selectRaw("to_char((finished_at at time zone 'UTC') at time zone ?, 'YYYY-MM-DD') as day, count(*) as duels", [$zone])

@@ -363,6 +363,7 @@ return [
         'assign_done' => 'Lot attribué à :nickname, premier joueur au téléphone vérifié.',
         'no_eligible' => 'Aucun joueur actif au téléphone vérifié.',
         'already_assigned' => 'Ce lot est déjà attribué.',
+        'tournament_open' => "Le tournoi de ce lot n'est pas terminé : son classement n'est pas encore figé.",
         'deliver' => 'Marquer remis',
         'deliver_done' => 'Lot marqué remis',
     ],
@@ -414,6 +415,12 @@ return [
             'api_endpoint_setting' => [
                 'created' => "Point d'accès ajouté",
                 'updated' => "Point d'accès réglé",
+            ],
+            'tournament' => [
+                'created' => 'Tournoi créé',
+                'updated' => 'Tournoi modifié ou ouvert',
+                'deleted' => 'Tournoi supprimé',
+                'closed' => 'Tournoi clos, classement figé',
             ],
             'coupon' => [
                 'created' => 'Coupon créé',
@@ -632,6 +639,16 @@ return [
             'sms' => "Chaque SMS coûte. Le dernier plafond atteint, plus aucun code ne part jusqu'au lendemain et une alerte est écrite au journal du serveur.",
             'mix_sum' => 'Faciles, moyennes et difficiles doivent faire le total des questions par duel.',
         ],
+    ],
+    'tournaments' => [
+        'not_scheduled' => "Ce tournoi n'est plus programmé.",
+        'not_live' => "Ce tournoi n'est pas en cours.",
+        'no_questions' => 'La banque de questions ne suffit pas à tirer la série du tournoi.',
+        'games_in_progress' => 'Des parties sont encore en cours : la clôture reprendra quand elles seront finies.',
+        'suspects_pending' => '{1} Une partie suspecte attend une décision : traitez-la dans « Duels et anti-triche » avant de clore.|[2,*] :count parties suspectes attendent une décision : traitez-les dans « Duels et anti-triche » avant de clore.',
+        'tick_opened' => 'Ouvert : :name',
+        'tick_closed' => 'Clos : :name',
+        'tick_refused' => 'En attente : :name (:reason)',
     ],
     'coupons' => [
         'label' => 'Coupons',

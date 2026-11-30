@@ -474,6 +474,13 @@ paths:
                   type: string
                   pattern: '^[0-9A-Za-z]{26}-[ab]$'
                   description: 'Lien de défi : identifiant du duel terminé, tiret, côté du joueur qui défie.'
+                tournament:
+                  type: integer
+                  minimum: 1
+                  description: >-
+                    Lance la partie du joueur dans ce tournoi (mode tournament) : une seule, pendant la fenêtre,
+                    pour un inscrit. Incompatible avec « mode » et « challenge ». 409 si le tournoi n'est pas en
+                    cours, si le joueur n'est pas inscrit ou s'il a déjà joué ; 503 si les tournois sont coupés.
       responses:
         '201':
           description: Duel créé ou rejoint.
@@ -870,6 +877,46 @@ paths:
               schema: { $ref: '#/components/schemas/Error' }
         '429': { $ref: '#/components/responses/Error' }
         '503': { $ref: '#/components/responses/Error' }
+  /tournaments/{tournament}/entries:
+    post:
+      summary: S'inscrire à un tournoi
+      description: >
+        Inscription gratuite, ouverte jusqu'à l'heure de fin du tournoi. Aucun achat ne l'ouvre ni ne
+        l'améliore. La partie se lance ensuite par POST /duels avec « tournament ».
+        503 endpoint_disabled tant que les tournois sont coupés dans les réglages.
+      operationId: registerToTournament
+      security:
+        - bearer: []
+      parameters:
+        - name: tournament
+          in: path
+          required: true
+          schema: { type: integer }
+      responses:
+        '200':
+          description: Le joueur était déjà inscrit.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/TournamentEntryEnvelope' }
+        '201':
+          description: Inscription enregistrée.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/TournamentEntryEnvelope' }
+        '401': { $ref: '#/components/responses/Error' }
+        '404':
+          description: Tournoi inconnu, ou d'une autre édition.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Error' }
+        '409':
+          description: Le tournoi est terminé.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Error' }
+        '429': { $ref: '#/components/responses/Error' }
+        '503': { $ref: '#/components/responses/Error' }
+
   /qr/{code}/scan:
     post:
       summary: Scanner le QR d'un commerçant
@@ -1346,7 +1393,7 @@ components:
         side: { type: string, enum: [a, b], description: Côté du joueur connecté dans les événements du temps réel }
         mode:
           type: string
-          enum: [live, async, daily, challenge]
+          enum: [live, async, daily, challenge, tournament]
           description: 'challenge : défi relevé par lien. Il a un vainqueur, mais ne rapporte ni niveau, ni carte, ni points de ville.'
         state: { type: string, enum: [searching, playing, finished, cancelled] }
         outcome:
@@ -1520,6 +1567,17 @@ components:
             gift: { type: boolean }
             beneficiary: { type: [string, 'null'], description: 'Pseudo du proche, pour un cadeau, une fois le paiement réussi. Nul avant.' }
             payment: { $ref: '#/components/schemas/Payment' }
+    TournamentEntryEnvelope:
+      type: object
+      required: [data]
+      properties:
+        data:
+          type: object
+          required: [tournament_id, registered, registered_at]
+          properties:
+            tournament_id: { type: integer }
+            registered: { type: boolean }
+            registered_at: { type: string, format: date-time }
     CouponRedemptionEnvelope:
       type: object
       required: [data]

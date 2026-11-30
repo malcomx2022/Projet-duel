@@ -1,0 +1,233 @@
+<?php
+
+namespace App\Services;
+
+use App\Exceptions\DuelInProgress;
+use App\Exceptions\FeatureDisabled;
+use App\Models\Duel;
+use App\Models\Player;
+use App\Models\Tournament;
+use App\Models\TournamentEntry;
+use DomainException;
+use Illuminate\Database\UniqueConstraintViolationException;
+use Illuminate\Support\Facades\DB;
+use Random\Engine\Xoshiro256StarStar;
+use Random\Randomizer;
+use Symfony\Component\HttpKernel\Exception\ConflictHttpException;
+use Symfony\Component\HttpKernel\Exception\ServiceUnavailableHttpException;
+
+/**
+ * Tournois (lot 8) : une épreuve commune. À l'heure dite, pendant une fenêtre, chaque inscrit joue une fois
+ * la même série de questions, aux règles du duel. Le classement final désigne le gagnant du lot.
+ *
+ * Règle 2 du projet : l'inscription est gratuite et n'est liée à aucun achat ; rien ne se tire au sort.
+ * À score égal, le temps total de réponse départage, puis l'heure d'inscription.
+ * La partie se joue par le moteur du duel, seul, comme le défi du jour ; elle ne rapporte ni niveau,
+ * ni carte, ni points de ville.
+ */
+class Tournaments
+{
+    public function __construct(private Settings $settings, private QuestionDraw $draw, private DuelEngine $engine) {}
+
+    /**
+     * Inscription, ouverte jusqu'à l'heure de fin. Rejouer la demande rend la même inscription.
+     *
+     * @return array{0: TournamentEntry, 1: bool} l'inscription, et si elle vient d'être créée
+     *
+     * @throws ConflictHttpException Le tournoi est terminé
+     */
+    public function register(Player $player, Tournament $tournament): array
+    {
+        $key = ['tournament_id' => $tournament->id, 'player_id' => $player->id];
+
+        if ($existing = TournamentEntry::where($key)->first()) {
+            return [$existing, false];
+        }
+
+        if ($tournament->status === 'finished' || now()->gte($tournament->ends_at)) {
+            throw new ConflictHttpException;
+        }
+
+        try {
+            return [TournamentEntry::create($key), true];
+        } catch (UniqueConstraintViolationException) {
+            return [TournamentEntry::where($key)->firstOrFail(), false]; // deux demandes au même instant
+        }
+    }
+
+    /**
+     * Programmé → En cours : la série est tirée maintenant, pas avant, d'une graine que personne ne connaît.
+     *
+     * @throws DomainException Le tournoi n'est plus programmé, ou la banque ne suffit pas à tirer la série
+     */
+    public function open(Tournament $tournament): void
+    {
+        DB::transaction(function () use ($tournament) {
+            if (Tournament::whereKey($tournament->id)->lockForUpdate()->value('status') !== 'scheduled') {
+                throw new DomainException(__('admin.tournaments.not_scheduled'));
+            }
+
+            $tournament->forceFill(['question_ids' => $this->drawFor($tournament), 'status' => 'live'])->save();
+        });
+    }
+
+    /**
+     * La partie du joueur : une seule, pendant la fenêtre, pour un inscrit. Les questions sont celles de tous,
+     * dans un ordre propre à chaque joueur ; l'ordre des réponses aussi (graine du duel).
+     *
+     * @throws FeatureDisabled Les tournois sont coupés dans les réglages
+     * @throws DuelInProgress La partie est commencée, pas finie : la PWA la reprend
+     * @throws ConflictHttpException Tournoi pas en cours, joueur non inscrit, ou partie déjà jouée
+     */
+    public function start(Player $player, int $tournamentId): Duel
+    {
+        if (! ($this->settings->get('features', [])['tournaments'] ?? false)) {
+            throw new FeatureDisabled('tournaments');
+        }
+
+        return DB::transaction(function () use ($player, $tournamentId) {
+            $tournament = Tournament::where('country', config('duel.country'))->find($tournamentId);
+            $entry = $tournament
+                ? TournamentEntry::where('tournament_id', $tournament->id)->where('player_id', $player->id)->lockForUpdate()->first()
+                : null;
+
+            if ($entry === null || $tournament->status !== 'live' || now()->gte($tournament->ends_at)) {
+                throw new ConflictHttpException;
+            }
+
+            if ($entry->duel_id !== null) {
+                throw $this->engine->refresh(Duel::findOrFail($entry->duel_id))->state === 'playing'
+                    ? new DuelInProgress($entry->duel_id)
+                    : new ConflictHttpException;
+            }
+
+            $seed = random_int(1, PHP_INT_MAX);
+            $duel = new Duel(['mode' => 'tournament', 'state' => 'playing', 'player_a_id' => $player->id, 'seed' => $seed, 'season_id' => $tournament->season_id]);
+            $duel->tournament_id = $tournament->id;
+
+            try {
+                $duel->save();
+            } catch (UniqueConstraintViolationException) {
+                throw new ConflictHttpException; // la base garde la première partie
+            }
+
+            $order = (new Randomizer(new Xoshiro256StarStar($seed)))->shuffleArray($tournament->question_ids);
+            foreach ($order as $index => $questionId) {
+                $duel->questions()->attach($questionId, ['position' => $index + 1]);
+            }
+
+            $entry->forceFill(['duel_id' => $duel->id])->save();
+
+            return $duel;
+        });
+    }
+
+    /**
+     * En cours → Terminé : fige le classement. Ne se défait pas : c'est lui qui attribue le lot.
+     * Une alerte anti-triche en attente bloque la clôture, comme pour une saison : annuler une partie
+     * après coup ne corrigerait plus le classement figé.
+     *
+     * @return int Nombre de joueurs classés
+     *
+     * @throws DomainException Le tournoi n'est pas en cours, des parties le sont encore, ou des alertes attendent
+     */
+    public function close(Tournament $tournament): int
+    {
+        return DB::transaction(function () use ($tournament) {
+            if (Tournament::whereKey($tournament->id)->lockForUpdate()->value('status') !== 'live') {
+                throw new DomainException(__('admin.tournaments.not_live'));
+            }
+
+            // Les parties abandonnées se constatent ici : rien d'autre ne le fait pour un joueur parti.
+            $duels = Duel::where('tournament_id', $tournament->id);
+            (clone $duels)->where('state', 'playing')->get()->each(fn (Duel $duel) => $this->engine->refresh($duel));
+
+            if ((clone $duels)->where('state', 'playing')->exists()) {
+                throw new DomainException(__('admin.tournaments.games_in_progress'));
+            }
+
+            $suspects = DB::table('cheat_flags')->where('decision', 'pending')->whereIn('duel_id', (clone $duels)->select('id'))->count();
+            if ($suspects > 0) {
+                throw new DomainException(trans_choice('admin.tournaments.suspects_pending', $suspects, ['count' => $suspects]));
+            }
+
+            // Score, puis temps total de réponse, puis heure d'inscription. Jamais de hasard.
+            // Ni les comptes de l'équipe, ni les joueurs suspendus, ni les parties annulées ne sont classés.
+            $ranked = DB::table('tournament_entries as e')
+                ->join('duels as d', 'd.id', '=', 'e.duel_id')
+                ->join('players as p', 'p.id', '=', 'e.player_id')
+                ->where('e.tournament_id', $tournament->id)
+                ->where('d.state', 'finished')->whereNull('d.deleted_at')
+                ->where('p.is_staff', false)->where('p.status', 'active')->whereNull('p.deleted_at')
+                ->selectRaw('e.id, d.score_a as score, (select coalesce(sum(a.elapsed_ms), 0) from duel_answers a where a.duel_id = d.id) as elapsed_ms')
+                ->orderByDesc('score')->orderBy('elapsed_ms')->orderBy('e.created_at')->orderBy('e.id')
+                ->get();
+
+            foreach ($ranked as $index => $row) {
+                DB::table('tournament_entries')->where('id', $row->id)
+                    ->update(['score' => $row->score, 'elapsed_ms' => $row->elapsed_ms, 'rank' => $index + 1]);
+            }
+
+            $tournament->forceFill(['status' => 'finished', 'finished_at' => now()])->saveQuietly();
+            Audit::record('tournament.closed', $tournament, null, ['name' => $tournament->name, 'players' => $ranked->count()]);
+
+            return $ranked->count();
+        });
+    }
+
+    /**
+     * Ouvre et clôt à l'heure dite. Appelé chaque minute par « tournaments:tick ». Un tournoi qui ne peut pas
+     * s'ouvrir ou se clore (banque insuffisante, partie en cours, alerte en attente) est repris à la minute suivante.
+     *
+     * @return list<string> Ce qui a été fait ou refusé, pour la sortie de la commande
+     */
+    public function tick(): array
+    {
+        $done = [];
+
+        foreach (Tournament::where('status', 'scheduled')->where('starts_at', '<=', now())->orderBy('id')->get() as $tournament) {
+            $done[] = $this->attempt($tournament, 'opened', fn () => $this->open($tournament));
+        }
+
+        foreach (Tournament::where('status', 'live')->where('ends_at', '<=', now())->orderBy('id')->get() as $tournament) {
+            $done[] = $this->attempt($tournament, 'closed', fn () => $this->close($tournament));
+        }
+
+        return $done;
+    }
+
+    private function attempt(Tournament $tournament, string $step, callable $do): string
+    {
+        try {
+            $do();
+
+            return __("admin.tournaments.tick_{$step}", ['name' => $tournament->name]);
+        } catch (DomainException $refusal) {
+            return __('admin.tournaments.tick_refused', ['name' => $tournament->name, 'reason' => $refusal->getMessage()]);
+        }
+    }
+
+    /**
+     * Questions traduites dans toutes les langues actives, pour que tous aient les mêmes ; à défaut en français
+     * seulement, comme le défi du jour.
+     *
+     * @return list<int>
+     *
+     * @throws DomainException La banque ne suffit pas
+     */
+    private function drawFor(Tournament $tournament): array
+    {
+        $seed = random_int(1, PHP_INT_MAX);
+        $event = $tournament->season?->event;
+
+        try {
+            return $this->draw->draw($seed, $this->settings->get('locales', config('duel.locales')), $event);
+        } catch (ServiceUnavailableHttpException) {
+            try {
+                return $this->draw->draw($seed, ['fr'], $event);
+            } catch (ServiceUnavailableHttpException) {
+                throw new DomainException(__('admin.tournaments.no_questions'));
+            }
+        }
+    }
+}

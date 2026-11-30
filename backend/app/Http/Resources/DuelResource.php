@@ -64,7 +64,7 @@ class DuelResource extends JsonResource
                     : (int) app(DuelEngine::class)->opponentScore($duel, $side, $answers->count()),
             ],
             'card' => $finished ? app(Cards::class)->wonIn($duel, $me) : null,
-            'challenge_url' => $finished && $duel->mode !== 'daily'
+            'challenge_url' => $finished && ! in_array($duel->mode, ['daily', 'tournament'], true)
                 ? rtrim(config('duel.frontend_url'), '/')."/#/defi/{$duel->id}-{$side}"
                 : null,
             // Offre de parcours après une victoire : décidée ici, jamais dans le navigateur (lot 6).

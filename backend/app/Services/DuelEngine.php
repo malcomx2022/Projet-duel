@@ -343,7 +343,8 @@ class DuelEngine
 
         // Un défi relevé par lien est un jeu entre amis : il a un vainqueur, mais ne rapporte ni niveau, ni carte,
         // ni points de ville. Sinon un second compte, qui perd exprès, offrirait des victoires à volonté.
-        $ranked = $duel->mode !== 'challenge';
+        // De même la partie d'un tournoi (lot 8) : seul son classement compte, pour le lot.
+        $ranked = ! in_array($duel->mode, ['challenge', 'tournament'], true);
 
         // 1 : A gagne ; 0.5 : égalité ; 0 : B gagne ; nul : pas d'adversaire (défi du jour, partie jouée seul)
         $resultA = match (true) {

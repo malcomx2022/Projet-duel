@@ -90,7 +90,7 @@ class Matchmaker
     {
         $current = Duel::query()
             ->whereIn('state', ['searching', 'playing'])
-            ->where('mode', '!=', 'daily')
+            ->whereNotIn('mode', ['daily', 'tournament'])
             ->where(fn ($query) => $query
                 ->where('player_a_id', $player->id)
                 ->orWhere(fn ($query) => $query->where('mode', 'live')->where('player_b_id', $player->id)))
@@ -121,7 +121,7 @@ class Matchmaker
         $played = Duel::query()
             ->where('created_at', '>', now()->subHour())
             ->where('state', '!=', 'cancelled')
-            ->where('mode', '!=', 'daily')
+            ->whereNotIn('mode', ['daily', 'tournament'])
             ->where(fn ($query) => $query
                 ->whereIn('player_a_id', $ids)
                 ->orWhere(fn ($query) => $query->where('mode', 'live')->whereIn('player_b_id', $ids)))
@@ -174,7 +174,7 @@ class Matchmaker
         $challenge = strtolower($challenge);
         [$sourceId, $side] = [substr($challenge, 0, 26), substr($challenge, -1)];
 
-        $source = Duel::whereKey($sourceId)->where('state', 'finished')->where('mode', '!=', 'daily')->first();
+        $source = Duel::whereKey($sourceId)->where('state', 'finished')->whereNotIn('mode', ['daily', 'tournament'])->first();
         $recordedId = match (true) {
             $source === null => null,
             $side === 'a' => $source->player_a_id,
