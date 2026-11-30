@@ -870,6 +870,73 @@ paths:
               schema: { $ref: '#/components/schemas/Error' }
         '429': { $ref: '#/components/responses/Error' }
         '503': { $ref: '#/components/responses/Error' }
+  /qr/{code}/scan:
+    post:
+      summary: Scanner le QR d'un commerçant
+      description: >
+        Le joueur est chez le commerçant : son passage est noté, une fois par jour, et le commerce est rendu avec
+        ses coupons en cours. Le scan ne donne ni points ni carte. Fermé par défaut : 503 endpoint_disabled tant
+        qu'un administrateur ne l'a pas ouvert dans « Points d'accès ».
+      operationId: scanMerchantQr
+      security:
+        - bearer: []
+      parameters:
+        - name: code
+          in: path
+          required: true
+          description: Code lisible du commerce, imprimé sous son QR (par exemple OUI-001).
+          schema: { type: string, pattern: '^[A-Za-z0-9-]{1,32}$' }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [token]
+              properties:
+                token: { type: string, maxLength: 64, description: Jeton porté par le QR. }
+      responses:
+        '200':
+          description: Passage noté.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [data]
+                properties:
+                  data:
+                    type: object
+                    required: [merchant, coupons]
+                    properties:
+                      merchant:
+                        type: object
+                        required: [name, city, featured]
+                        properties:
+                          name: { type: string }
+                          city: { type: string }
+                          featured: { type: boolean, description: Formule « QR vedette ». }
+                      coupons:
+                        type: array
+                        description: Coupons en cours du commerce (vide tant que les coupons ne sont pas livrés).
+                        items:
+                          type: object
+                          required: [code, discount, expires_on, available, used]
+                          properties:
+                            code: { type: string }
+                            discount: { type: string }
+                            expires_on: { type: string, format: date }
+                            available: { type: boolean }
+                            used: { type: boolean }
+        '401': { $ref: '#/components/responses/Error' }
+        '404':
+          description: Commerce inconnu, en attente, ou jeton faux, sans distinction.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Error' }
+        '422': { $ref: '#/components/responses/Error' }
+        '429': { $ref: '#/components/responses/Error' }
+        '503': { $ref: '#/components/responses/Error' }
+
   /partner/leaderboards/cities:
     get:
       summary: 'Partenaires : classement des villes'

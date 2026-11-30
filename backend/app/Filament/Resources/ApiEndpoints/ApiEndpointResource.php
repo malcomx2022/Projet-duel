@@ -112,7 +112,7 @@ class ApiEndpointResource extends Resource
                     ->requiresConfirmation()
                     // La confirmation de paiement est la seule route signée par l'agrégateur : la couper se dit en clair.
                     ->modalDescription(fn (ApiEndpointSetting $record): ?string => match (true) {
-                        ! $record->enabled => in_array("{$record->method} {$record->path}", Endpoints::CLOSED_BY_DEFAULT, true)
+                        ! $record->enabled => "{$record->method} {$record->path}" === 'GET /api/v1/partner/questions'
                             ? __('admin.endpoints.enable_closed_confirm')
                             : null,
                         $record->auth === 'signature' => __('admin.endpoints.disable_payment_confirm'),

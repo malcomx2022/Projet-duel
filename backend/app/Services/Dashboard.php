@@ -105,13 +105,13 @@ class Dashboard
      * Revenus de la saison en cours, en FCFA : les sponsors au statut Payé, et les paiements des joueurs réussis
      * (donc non remboursés) pendant la saison, comptée en jours de Cotonou.
      *
-     * @return array{season: ?string, sponsors: int, payments: int}
+     * @return array{season: ?string, sponsors: int, payments: int, merchants: int}
      */
     public function revenue(): array
     {
         $season = Season::current();
         if ($season === null) {
-            return ['season' => null, 'sponsors' => 0, 'payments' => 0];
+            return ['season' => null, 'sponsors' => 0, 'payments' => 0, 'merchants' => $this->merchants()];
         }
 
         $zone = config('duel.timezone');
@@ -123,6 +123,13 @@ class Dashboard
                 ->where('paid_at', '>=', Carbon::parse($season->starts_on->toDateString(), $zone)->utc())
                 ->where('paid_at', '<', Carbon::parse($season->ends_on->toDateString(), $zone)->addDay()->utc())
                 ->sum('amount'),
+            'merchants' => $this->merchants(),
         ];
+    }
+
+    /** Commerçants actifs (lot 8) : la somme de leurs formules, réglées hors du jeu. Comme la démo, sans borne de saison. */
+    private function merchants(): int
+    {
+        return (int) DB::table('merchants')->where('status', 'active')->where('currency', 'XOF')->sum('price');
     }
 }

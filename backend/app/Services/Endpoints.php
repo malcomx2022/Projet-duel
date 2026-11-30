@@ -20,8 +20,11 @@ class Endpoints
     /** Ne se coupe jamais : c'est lui qui dit si le service répond. */
     public const ALWAYS_OPEN = ['GET /api/v1/health'];
 
-    /** Fermés tant qu'un administrateur ne les ouvre pas (constat 6 du plan du lot 7), même sans ligne en base. */
-    public const CLOSED_BY_DEFAULT = ['GET /api/v1/partner/questions'];
+    /**
+     * Fermés tant qu'un administrateur ne les ouvre pas, même sans ligne en base : les questions des partenaires
+     * (constat 6 du plan du lot 7) et le scan du QR d'un commerçant (constat 16 du plan du lot 8).
+     */
+    public const CLOSED_BY_DEFAULT = ['GET /api/v1/partner/questions', 'POST /api/v1/qr/{code}/scan'];
 
     /** @return array{enabled: bool, limit: ?int} */
     public function for(string $method, string $path): array

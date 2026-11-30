@@ -101,7 +101,7 @@ it('additionne les paiements réussis de la saison en cours, et eux seuls', func
     ppPaid(900, '2027-01-02 12:00', Payment::PENDING);
     ppPaid(900, '2027-01-02 12:00', Payment::FAILED);
 
-    expect(app(Dashboard::class)->revenue())->toBe(['season' => 'Vodun', 'sponsors' => 0, 'payments' => 2500]);
+    expect(app(Dashboard::class)->revenue())->toBe(['season' => 'Vodun', 'sponsors' => 0, 'payments' => 2500, 'merchants' => 0]);
 
     $this->actingAs(AdminUser::factory()->role(AdminRole::Sales)->withTwoFactor()->create(), 'admin');
     Livewire::test(RevenueStats::class)->assertSee(['Paiements encaissés', '2 500 FCFA']);

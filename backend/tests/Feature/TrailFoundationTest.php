@@ -127,6 +127,6 @@ it('écrit au journal la création et le changement de statut d\'un achat', func
     $purchase = TrailPurchase::factory()->create();
     $purchase->forceFill(['status' => TrailPurchase::ACTIVE, 'activated_at' => now()])->save();
 
-    expect(AuditLog::where('subject_type', 'trail_purchase')->pluck('action')->all())
+    expect(AuditLog::where('subject_type', 'trail_purchase')->orderBy('id')->pluck('action')->all())
         ->toBe(['trail_purchase.created', 'trail_purchase.updated']);
 });

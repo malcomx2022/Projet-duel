@@ -39,7 +39,7 @@ it('crée une ligne par route de l\'API, avec son mode d\'authentification', fun
         ->and($rows['POST /api/v1/trails/{trail}/purchases']->auth)->toBe('player')
         ->and($rows['GET /api/v1/partner/trails']->auth)->toBe('api_key')
         ->and($rows['POST /api/v1/webhooks/payments/{provider}']->auth)->toBe('signature')
-        ->and($rows->where('enabled', false)->keys()->all())->toBe(['GET /api/v1/partner/questions'])
+        ->and($rows->where('enabled', false)->keys()->all())->toBe(['POST /api/v1/qr/{code}/scan', 'GET /api/v1/partner/questions'])
         ->and($rows->whereNotNull('limit_per_minute')->count())->toBe(0)
         ->and(AuditLog::where('action', 'api_endpoint_setting.created')->count())->toBe($rows->count());
 });

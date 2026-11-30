@@ -9,6 +9,7 @@ use App\Models\AuditLog;
 use App\Models\CheatFlag;
 use App\Models\Creator;
 use App\Models\Duel;
+use App\Models\Merchant;
 use App\Models\Payment;
 use App\Models\Player;
 use App\Models\PlayerToken;
@@ -93,6 +94,7 @@ class AppServiceProvider extends ServiceProvider
             'api_key' => ApiKey::class,
             'api_endpoint_setting' => ApiEndpointSetting::class,
             'webhook' => Webhook::class,
+            'merchant' => Merchant::class,
         ]);
 
         // Par joueur et par jour : sans plafond, quelques comptes feraient repasser toute la banque « À valider ».

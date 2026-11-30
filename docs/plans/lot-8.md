@@ -233,3 +233,17 @@ WhatsApp (robot de défi et campagnes), une application ou un compte pour le com
 - **Le texte d'une ligne rejetée** est gardé au rapport, coupé à 200 caractères.
 - **Journal** : une ligne `question.imported` par import, sans sujet, avec le numéro de l'import et ses deux comptes ; aucune ligne par question.
 - **Le filtre « Import en lot » du module Questions** liste les cinquante derniers imports.
+
+### Groupe C (commerçants et QR)
+
+- **Le prix d'un commerce** est celui de sa formule à la création (15 000 ou 40 000 FCFA) ; il se corrige ensuite sur la fiche. Le tarif et sa période restent à fixer (constat 11).
+- **Le code du QR ne change plus après la création** : il est imprimé. Majuscules, chiffres et tirets seulement ; le scan le lit sans tenir compte de la casse.
+- **Le jeton du QR** est gardé en clair en base (il faut le réimprimer) et masqué au journal. « Remplacer le QR » en tire un nouveau : l'affiche déjà imprimée cesse de répondre.
+- **La fenêtre « QR code »** montre l'image (SVG), le code et l'adresse complète, jeton compris : c'est ce que porte l'affiche. Pas de bouton d'impression ni de téléchargement : l'image s'enregistre depuis le navigateur.
+- **La colonne « Coupons »** de la démo arrive au groupe D ; `POST /qr/{code}/scan` rend d'ici là une liste de coupons vide.
+- **`chillerlan/php-qrcode`** est déclarée dans `composer.json` (version déjà installée par Filament : seule l'empreinte de `composer.lock` change).
+- **Fermeture par défaut** : `POST /api/v1/qr/{code}/scan` rejoint `Endpoints::CLOSED_BY_DEFAULT`. L'avertissement « bonne réponse » du lot 7 ne s'affiche plus que pour les questions des partenaires.
+- **Limite d'appels** : 20 scans par minute et par joueur, en plus de la limite générale du jeu.
+- **« Commerçants actifs »** des revenus additionne les formules des commerces actifs, sans borne de saison, comme la démo.
+- **Place dans le menu** : après Paiements, et non entre Sponsors et Coupons, pour ne pas renuméroter les modules existants.
+- **Un compte de l'équipe qui scanne** est compté comme un joueur.

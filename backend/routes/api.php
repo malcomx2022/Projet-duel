@@ -12,6 +12,7 @@ use App\Http\Controllers\Api\V1\PaymentController;
 use App\Http\Controllers\Api\V1\PaymentWebhookController;
 use App\Http\Controllers\Api\V1\PhoneVerificationController;
 use App\Http\Controllers\Api\V1\PlayerController;
+use App\Http\Controllers\Api\V1\QrController;
 use App\Http\Controllers\Api\V1\QuestionReportController;
 use App\Http\Controllers\Api\V1\TrailController;
 use App\Http\Middleware\EnsurePlayerActive;
@@ -43,6 +44,9 @@ Route::prefix('v1')->middleware('endpoint')->group(function () {
         // Paiements (lot 5). La lecture reste ouverte quand les achats sont coupés : un paiement lancé doit pouvoir se suivre.
         Route::post('/payments', [PaymentController::class, 'store'])->middleware(['feature:purchases', 'throttle:10,1']);
         Route::get('/payments/{payment}', [PaymentController::class, 'show']);
+        // Commerçants (lot 8) : le joueur scanne le QR d'un commerce. Fermé tant qu'un administrateur ne l'ouvre pas
+        // dans « Points d'accès » (App\Services\Endpoints::CLOSED_BY_DEFAULT).
+        Route::post('/qr/{code}/scan', QrController::class)->where('code', '[A-Za-z0-9-]{1,32}')->middleware('throttle:20,1');
         // Parcours (lot 6) : fermés tant que la fonctionnalité est coupée ; l'achat exige aussi les achats.
         Route::middleware('feature:trails')->group(function () {
             Route::get('/trails', [TrailController::class, 'index']);
