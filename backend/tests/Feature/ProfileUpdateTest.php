@@ -19,7 +19,7 @@ it('change la ville du joueur, et son pays avec elle', function () {
     $response = updateMe($player, ['city' => 'Paris'])->assertOk();
 
     expect($response->json('data.player'))->toMatchArray(['id' => $player->id, 'city' => 'Paris', 'country' => 'FR'])
-        ->and(array_keys($response->json('data')))->toBe(['player', 'cards_count', 'season', 'features']) // même forme que GET /me
+        ->and(array_keys($response->json('data')))->toBe(['player', 'cards_count', 'season', 'features', 'notifications']) // même forme que GET /me
         ->and($player->refresh()->only(['city', 'country']))->toBe(['city' => 'Paris', 'country' => 'FR']);
 });
 

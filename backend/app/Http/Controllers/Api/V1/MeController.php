@@ -7,6 +7,7 @@ use App\Http\Requests\UpdateMeRequest;
 use App\Http\Resources\PlayerResource;
 use App\Models\Player;
 use App\Models\Season;
+use App\Services\Notifications;
 use App\Services\Settings;
 use App\Services\SponsorExposure;
 use Illuminate\Http\JsonResponse;
@@ -22,18 +23,22 @@ class MeController extends Controller
 
     /**
      * Le joueur change de ville ou de langue. Le pays suit la ville. Les points déjà donnés restent
-     * à l'ancienne ville ; les suivants iront à la nouvelle.
+     * à l'ancienne ville ; les suivants iront à la nouvelle. Il donne ou retire aussi son accord aux notifications.
      */
-    public function update(UpdateMeRequest $request): JsonResponse
+    public function update(UpdateMeRequest $request, Notifications $notifications): JsonResponse
     {
         $player = $request->user();
-        $data = $request->validated();
+        $data = $request->safe()->except('notifications_opt_in');
 
         if (isset($data['city'])) {
             $data['country'] = config('duel.cities')[$data['city']]['country'];
         }
 
         $player->update($data);
+
+        if ($request->has('notifications_opt_in')) {
+            $notifications->setOptIn($player, $request->boolean('notifications_opt_in'));
+        }
 
         return $this->respond($player);
     }
@@ -51,6 +56,8 @@ class MeController extends Controller
                     : null,
                 // Seules les fonctionnalités actives : une fonctionnalité coupée dans les réglages disparaît du jeu.
                 'features' => array_keys(array_filter((array) app(Settings::class)->get('features', []))),
+                // L'accord du joueur aux campagnes (lot 8) : sans lui, aucun message ne part.
+                'notifications' => ['opt_in' => $player->notifications_opt_in_at !== null],
             ],
         ]);
     }

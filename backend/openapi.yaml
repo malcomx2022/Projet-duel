@@ -177,10 +177,16 @@ paths:
                 properties:
                   data:
                     type: object
-                    required: [player, cards_count, season, features]
+                    required: [player, cards_count, season, features, notifications]
                     properties:
                       player: { $ref: '#/components/schemas/Player' }
                       cards_count: { type: integer, minimum: 0 }
+                      notifications:
+                        type: object
+                        description: "Accord du joueur aux campagnes de notifications. Sans accord, aucun message de campagne ne lui part."
+                        required: [opt_in]
+                        properties:
+                          opt_in: { type: boolean }
                       features:
                         type: array
                         description: "Fonctionnalités actives. Une fonctionnalité coupée dans les réglages en est absente, et ses points d'accès répondent 503 endpoint_disabled."
@@ -199,10 +205,11 @@ paths:
               schema: { $ref: '#/components/schemas/Error' }
         '503': { $ref: '#/components/responses/Error' }
     patch:
-      summary: Changer de ville ou de langue
+      summary: Changer de ville, de langue ou d'accord aux notifications
       description: >
         Le pays suit la ville. Les points déjà donnés restent à l'ancienne ville. Aucun autre champ
-        du profil ne se modifie par ici.
+        du profil ne se modifie par ici. `notifications_opt_in` donne ou retire l'accord du joueur
+        aux campagnes de notifications.
       operationId: updateMe
       security:
         - bearer: []
@@ -217,6 +224,7 @@ paths:
               properties:
                 city: { $ref: '#/components/schemas/City' }
                 locale: { $ref: '#/components/schemas/Locale' }
+                notifications_opt_in: { type: boolean }
       responses:
         '200':
           description: Le profil mis à jour, au format de GET /me.
@@ -226,6 +234,28 @@ paths:
         '401': { $ref: '#/components/responses/Error' }
         '403': { $ref: '#/components/responses/Error' }
         '422': { $ref: '#/components/responses/Error' }
+        '503': { $ref: '#/components/responses/Error' }
+  /notifications/unsubscribe:
+    post:
+      summary: Se désabonner des campagnes de notifications
+      description: >
+        Sans jeton de joueur : le jeton signé du lien reçu à la fin de chaque SMS de campagne fait foi.
+        Répond 204 que le jeton soit connu ou non : la réponse ne dit pas si un compte existe.
+      operationId: unsubscribeNotifications
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [token]
+              properties:
+                token: { type: string, maxLength: 100, description: "Le paramètre « t » du lien de désabonnement." }
+      responses:
+        '204':
+          description: "Pris en compte, ou jeton inconnu : rien ne les distingue."
+        '422': { $ref: '#/components/responses/Error' }
+        '429': { $ref: '#/components/responses/Error' }
         '503': { $ref: '#/components/responses/Error' }
   /broadcasting/auth:
     get:

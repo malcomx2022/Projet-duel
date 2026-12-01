@@ -26,6 +26,7 @@ class DatabaseSeeder extends Seeder
             'quality.rate_low' => 10,
             'quality.min_plays' => 30,     // sous ce nombre de parties, le taux de réussite ne s'affiche pas
             'notifications.per_day' => 1,
+            'notifications.sms_per_day' => 500, // budget quotidien de SMS de campagne (lot 8), séparé des codes de vérification
             'anticheat.pair_per_hour' => 5, // alerte à partir de ce nombre de duels entre deux mêmes comptes en une heure
             'anticheat.fast_answers' => 3,  // alerte à partir de ce nombre de réponses sous duel.min_ms dans un duel
             // Plafonds quotidiens d'envoi du code de vérification par SMS (lot 4)

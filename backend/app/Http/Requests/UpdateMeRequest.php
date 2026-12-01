@@ -13,12 +13,13 @@ class UpdateMeRequest extends FormRequest
         return true;
     }
 
-    /** Le joueur ne change que sa ville et sa langue. Niveau, série, statut : jamais par ici. */
+    /** Le joueur ne change que sa ville, sa langue et son accord aux notifications. Niveau, série, statut : jamais par ici. */
     public function rules(): array
     {
         return [
             'city' => ['sometimes', 'required', 'string', Rule::in(array_keys(config('duel.cities')))],
             'locale' => ['sometimes', 'required', 'string', Rule::in(app(Settings::class)->get('locales', config('duel.locales')))],
+            'notifications_opt_in' => ['sometimes', 'required', 'boolean'],
         ];
     }
 }

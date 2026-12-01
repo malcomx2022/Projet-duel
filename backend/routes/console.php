@@ -20,3 +20,6 @@ Schedule::command('model:prune')->dailyAt('03:30')->timezone(config('duel.timezo
 
 // Tournois (lot 8) : ouverture et clôture à l'heure dite. Chaque minute : un tournoi commence à l'heure annoncée.
 Schedule::command('tournaments:tick')->everyMinute()->withoutOverlapping();
+
+// Campagnes de notifications (lot 8) : une campagne programmée part à la minute dite.
+Schedule::command('notifications:dispatch')->everyMinute()->withoutOverlapping();

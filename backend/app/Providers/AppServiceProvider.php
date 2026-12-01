@@ -12,6 +12,7 @@ use App\Models\CouponTranslation;
 use App\Models\Creator;
 use App\Models\Duel;
 use App\Models\Merchant;
+use App\Models\NotificationCampaign;
 use App\Models\Payment;
 use App\Models\Player;
 use App\Models\PlayerToken;
@@ -101,6 +102,7 @@ class AppServiceProvider extends ServiceProvider
             'coupon' => Coupon::class,
             'coupon_translation' => CouponTranslation::class,
             'tournament' => Tournament::class,
+            'notification_campaign' => NotificationCampaign::class,
         ]);
 
         // Par joueur et par jour : sans plafond, quelques comptes feraient repasser toute la banque « À valider ».

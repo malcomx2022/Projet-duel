@@ -8,6 +8,7 @@ use App\Http\Controllers\Api\V1\DuelPlayController;
 use App\Http\Controllers\Api\V1\HealthController;
 use App\Http\Controllers\Api\V1\LeaderboardController;
 use App\Http\Controllers\Api\V1\MeController;
+use App\Http\Controllers\Api\V1\NotificationController;
 use App\Http\Controllers\Api\V1\PartnerController;
 use App\Http\Controllers\Api\V1\PaymentController;
 use App\Http\Controllers\Api\V1\PaymentWebhookController;
@@ -26,6 +27,9 @@ Route::prefix('v1')->middleware('endpoint')->group(function () {
     Route::post('/players', [PlayerController::class, 'store'])->middleware('throttle:player-creation');
     // Confirmation de l'agrégateur de paiement : pas de jeton, la signature du webhook fait foi.
     Route::post('/webhooks/payments/{provider}', PaymentWebhookController::class)->middleware('throttle:300,1');
+
+    // Désabonnement des campagnes (lot 8) : pas de jeton de joueur, le jeton signé du lien reçu par SMS fait foi.
+    Route::post('/notifications/unsubscribe', [NotificationController::class, 'unsubscribe'])->middleware('throttle:30,1');
 
     // Le jeu : jeton d'un joueur non suspendu, et une limite générale de requêtes par joueur (AppServiceProvider).
     Route::middleware(['auth:sanctum', EnsurePlayerActive::class, 'throttle:game'])->group(function () {

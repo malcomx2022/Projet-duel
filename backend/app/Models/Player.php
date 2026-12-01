@@ -35,6 +35,7 @@ class Player extends Authenticatable
             'streak_joker_used_on' => 'date',
             'trail_offer_shown_on' => 'date',
             'is_staff' => 'boolean',
+            'notifications_opt_in_at' => 'datetime',
         ];
     }
 }

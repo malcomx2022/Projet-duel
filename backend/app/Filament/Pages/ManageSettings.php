@@ -90,6 +90,8 @@ class ManageSettings extends Page
                     $number('anticheat.fast_answers', 'answers', 1),
                     $number('anticheat.pair_per_hour', 'duels_per_hour', 2),
                     $number('notifications.per_day', 'per_day'),
+                    // Budget des campagnes (lot 8), séparé des plafonds du code de vérification plus bas.
+                    $number('notifications.sms_per_day', 'per_day'),
                 ]),
                 Section::make(__('admin.settings.sections.locales'))->schema([
                     CheckboxList::make('locales')
