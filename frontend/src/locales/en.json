@@ -251,6 +251,22 @@
   "sponsor": {
     "offeredBy": "Season brought to you by"
   },
+  "notifications": {
+    "title": "Notifications",
+    "sms": "Receive SMS from Duel Bénin",
+    "smsHint": "One message a day at most, for game news. You can stop here, or with the link at the end of each SMS.",
+    "smsNeedsPhone": "A verified number is required to receive SMS from Duel Bénin.",
+    "push": "Notifications on this device",
+    "pushHint": "Game news, even when the game is closed. You can stop here.",
+    "pushDenied": "Notifications are blocked for this site. Allow them in your browser settings, then come back here."
+  },
+  "stop": {
+    "done": "Request recorded",
+    "doneHint": "If this link comes from a Duel Bénin SMS, this number will no longer receive game news by SMS.",
+    "missing": "Incomplete link",
+    "missingHint": "Open the link exactly as written at the end of the SMS, in full.",
+    "home": "Go to home"
+  },
   "soon": "Coming soon.",
   "errors": {
     "network": "Connection failed. Check your network and try again.",

@@ -29,19 +29,22 @@ export function setUnauthenticatedHandler(handler: () => void): void {
   onUnauthenticated = handler
 }
 
+type Method = 'GET' | 'POST' | 'PATCH' | 'DELETE'
+
 /** GET sans corps, POST avec corps, sauf méthode précisée. « extra » : en-têtes en plus (Idempotency-Key). Renvoie le contenu de « data ». */
-export async function api<T>(path: string, body?: unknown, method?: 'GET' | 'POST' | 'PATCH', extra: Record<string, string> = {}): Promise<T> {
-  return (await request(path, body, method, extra)).data as T
+export async function api<T>(path: string, body?: unknown, method?: Method, extra: Record<string, string> = {}): Promise<T> {
+  // Une réponse 204 n'a pas de corps.
+  return (await request(path, body, method, extra))?.data as T
 }
 
 /** Lecture d'une liste avec sa « meta » (classements). */
 export async function apiWithMeta<T, M>(path: string): Promise<{ data: T; meta: M | null }> {
-  const json = await request(path)
+  const json = (await request(path))!
 
   return { data: json.data as T, meta: (json.meta ?? null) as M | null }
 }
 
-async function request(path: string, body?: unknown, method?: 'GET' | 'POST' | 'PATCH', extra: Record<string, string> = {}): Promise<{ data: unknown; meta?: unknown }> {
+async function request(path: string, body?: unknown, method?: Method, extra: Record<string, string> = {}): Promise<{ data: unknown; meta?: unknown } | null> {
   const headers: Record<string, string> = {
     Accept: 'application/json',
     'Accept-Language': i18n.global.locale.value,

@@ -56,8 +56,9 @@ class MeController extends Controller
                     : null,
                 // Seules les fonctionnalités actives : une fonctionnalité coupée dans les réglages disparaît du jeu.
                 'features' => array_keys(array_filter((array) app(Settings::class)->get('features', []))),
-                // L'accord du joueur aux campagnes (lot 8) : sans lui, aucun message ne part.
-                'notifications' => ['opt_in' => $player->notifications_opt_in_at !== null],
+                // L'accord du joueur aux campagnes par SMS (lot 8) : sans lui, aucun SMS ne part. Et la clé publique
+                // avec laquelle le navigateur s'abonne aux notifications, nulle tant que le serveur n'a pas ses clés.
+                'notifications' => ['opt_in' => $player->notifications_opt_in_at !== null, 'push_key' => app(Notifications::class)->pushKey()],
             ],
         ]);
     }

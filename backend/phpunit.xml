@@ -32,5 +32,9 @@
         <env name="QUEUE_CONNECTION" value="sync"/>
         <env name="SESSION_DRIVER" value="array"/>
         <env name="TELESCOPE_ENABLED" value="false"/>
+        <!-- Aucune clé VAPID dans les tests, quoi que porte le poste : chaque test pose les siennes (config). -->
+        <env name="VAPID_SUBJECT" value=""/>
+        <env name="VAPID_PUBLIC_KEY" value=""/>
+        <env name="VAPID_PRIVATE_KEY" value=""/>
     </php>
 </phpunit>

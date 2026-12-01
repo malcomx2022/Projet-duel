@@ -183,7 +183,6 @@ it('refuse une campagne mal formée, et les canaux qui ne s\'envoient pas encore
     'message trop long pour un SMS' => [['message' => str_repeat('a', 81)], 'message'],
     'sans cible' => [['target' => null], 'target'],
     'ville sans ville' => [['target' => 'city'], 'target_city'],
-    'notification push (groupe J)' => [['channel' => 'push'], 'channel'],
     'WhatsApp (hors du lot)' => [['channel' => 'whatsapp'], 'channel'],
     'sans date' => [['scheduled_at' => null], 'scheduled_at'],
 ]);
@@ -363,7 +362,7 @@ it('refuse d\'envoyer par un canal qui ne s\'envoie pas encore', function (strin
 
     expect(fn () => app(Notifications::class)->send($campaign))->toThrow(DomainException::class, "Ce canal ne s'envoie pas encore.")
         ->and($campaign->refresh()->status)->toBe('scheduled');
-})->with(['push', 'whatsapp']);
+})->with(['whatsapp']); // la notification push s'envoie depuis le groupe J (PushNotificationTest)
 
 // --- Plafond par joueur et par jour (constat 31) ---
 
@@ -499,10 +498,10 @@ it('donne et retire l\'accord par PATCH /me, et le montre dans GET /me', functio
     $me = fn (string $method, array $body = []) => $this->actingAs($player, 'sanctum')->json($method, '/api/v1/me', $body)->assertOk();
 
     expectContract($response = $me('GET'), 'get', '/me');
-    expect($response->json('data.notifications'))->toBe(['opt_in' => false]);
+    expect($response->json('data.notifications'))->toBe(['opt_in' => false, 'push_key' => null]);
 
     expectContract($response = $me('PATCH', ['notifications_opt_in' => true]), 'patch', '/me');
-    expect($response->json('data.notifications'))->toBe(['opt_in' => true])
+    expect($response->json('data.notifications'))->toBe(['opt_in' => true, 'push_key' => null])
         ->and($player->refresh()->notifications_opt_in_at->toIso8601ZuluString())->toBe('2027-01-03T12:00:00Z');
 
     // Redire oui garde la date du premier accord ; changer de ville n'y touche pas.
@@ -511,9 +510,9 @@ it('donne et retire l\'accord par PATCH /me, et le montre dans GET /me', functio
     $me('PATCH', ['city' => 'Cotonou']);
     expect($player->refresh()->notifications_opt_in_at->toIso8601ZuluString())->toBe('2027-01-03T12:00:00Z');
 
-    expect($me('PATCH', ['notifications_opt_in' => false])->json('data.notifications'))->toBe(['opt_in' => false])
+    expect($me('PATCH', ['notifications_opt_in' => false])->json('data.notifications'))->toBe(['opt_in' => false, 'push_key' => null])
         ->and($player->refresh()->notifications_opt_in_at)->toBeNull()
-        ->and($me('GET')->json('data.notifications'))->toBe(['opt_in' => false]);
+        ->and($me('GET')->json('data.notifications'))->toBe(['opt_in' => false, 'push_key' => null]);
 
     $this->actingAs($player, 'sanctum')->patchJson('/api/v1/me', ['notifications_opt_in' => 'peut-être'])->assertStatus(422);
 });

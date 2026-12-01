@@ -9,6 +9,7 @@ import Ligues from './views/Ligues.vue'
 import Paiement from './views/Paiement.vue'
 import Parcours from './views/Parcours.vue'
 import ParcoursEtapes from './views/ParcoursEtapes.vue'
+import Stop from './views/Stop.vue'
 import Telephone from './views/Telephone.vue'
 
 // Les cinq entrées de la navigation basse, dans l'ordre de demo/jeu/index.html, avec leur icône.
@@ -41,11 +42,16 @@ export const router = createRouter({
     { path: '/paiement/:id', name: 'paiement', component: Paiement },
     // Le QR imprimé chez un commerçant mène ici, avec « ?t=… » (lot 8). Hors navigation basse.
     { path: '/qr/:code', name: 'commerce', component: Commerce },
+    // Lien de désabonnement à la fin d'un SMS, avec « ?t=… » (lot 8). Ouvert sans compte.
+    { path: '/stop', name: 'stop', component: Stop },
     { path: '/:pathMatch(.*)*', redirect: '/' },
   ],
 })
 
 router.beforeEach((to) => {
+  // Se désabonner ne demande ni compte ni inscription.
+  if (to.name === 'stop') return true
+
   const connected = getToken() !== null
   if (to.name === 'arrivee') return connected ? { name: 'accueil' } : true
   if (connected) return true

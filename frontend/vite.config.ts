@@ -17,7 +17,8 @@ export default defineConfig({
     VitePWA({
       registerType: 'autoUpdate',
       includeAssets: ['favicon.svg', 'icons/*.png'],
-      workbox: { globPatterns: ['**/*.{js,css,html,svg,woff2,png}'], navigateFallbackDenylist: [/^\/api\//, /^\/admin/] },
+      // push-sw.js (dans public/) ajoute au service worker généré la réception des notifications.
+      workbox: { importScripts: ['push-sw.js'], globPatterns: ['**/*.{js,css,html,svg,woff2,png}'], navigateFallbackDenylist: [/^\/api\//, /^\/admin/] },
       manifest: {
         name: 'Duel Bénin',
         short_name: 'Duel Bénin',

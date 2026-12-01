@@ -5,16 +5,20 @@ namespace App\Services;
 use App\Jobs\SendCampaignNotification;
 use App\Models\NotificationCampaign;
 use App\Models\Player;
+use App\Models\PushSubscription;
+use App\Push\PushSender;
 use App\Sms\SmsSender;
 use DomainException;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Support\Facades\DB;
+use Throwable;
 
 /**
- * Campagnes de notifications (lot 8, groupe I) : cible, envoi par une tâche par destinataire, plafond par joueur
- * et par jour, budget quotidien de SMS, accord du joueur et désabonnement.
+ * Campagnes de notifications (lot 8, groupes I et J) : cible, envoi par une tâche par destinataire, plafond par joueur
+ * et par jour tous canaux réunis, budget quotidien de SMS, accord du joueur et désabonnement, abonnement des appareils
+ * à la notification du navigateur.
  *
- * Seul le SMS s'envoie : la notification du navigateur arrive au groupe J, WhatsApp est hors du lot.
+ * Le SMS et la notification du navigateur s'envoient ; WhatsApp est hors du lot.
  * Le code de vérification du téléphone n'est pas une notification : ses plafonds (sms.*, PhoneVerification)
  * et ce budget ne se connaissent pas, une campagne ne prive jamais un joueur de son code.
  */
@@ -26,22 +30,24 @@ class Notifications
     public const CHANNELS = ['push', 'whatsapp', 'sms'];
 
     /** Les canaux qui partent réellement aujourd'hui. */
-    public const SENDABLE = ['sms'];
+    public const SENDABLE = ['push', 'sms'];
 
     public function __construct(private Settings $settings) {}
 
     /**
-     * Les joueurs que la campagne peut joindre : actifs, hors équipe, de la langue de la campagne, qui ont donné
-     * leur accord et dont le téléphone est vérifié. Relu à chaque envoi : un joueur désabonné, suspendu ou
-     * supprimé depuis la mise en file n'est pas joint.
+     * Les joueurs que la campagne peut joindre : actifs, hors équipe, de la langue de la campagne. Par SMS : qui ont
+     * donné leur accord et dont le téléphone est vérifié. Par notification du navigateur : qui ont au moins un
+     * appareil abonné (l'autorisation donnée au navigateur vaut accord, constat 30). Relu à chaque envoi : un joueur
+     * désabonné, suspendu ou supprimé depuis la mise en file n'est pas joint.
      *
      * @return Builder<Player>
      */
     public function audience(NotificationCampaign $campaign): Builder
     {
-        $query = Player::query()
-            ->where('status', 'active')->where('is_staff', false)->where('locale', $campaign->locale)
-            ->whereNotNull('notifications_opt_in_at')->whereNotNull('phone')->whereNotNull('phone_verified_at');
+        $query = Player::query()->where('status', 'active')->where('is_staff', false)->where('locale', $campaign->locale);
+        $query = $campaign->channel === 'push'
+            ? $query->whereHas('pushSubscriptions')
+            : $query->whereNotNull('notifications_opt_in_at')->whereNotNull('phone')->whereNotNull('phone_verified_at');
 
         return match ($campaign->target) {
             'all' => $query,
@@ -70,11 +76,12 @@ class Notifications
 
     /**
      * Envoie la campagne : une tâche en file par destinataire. Elle ne part qu'une fois : son statut se relit
-     * sous verrou. Au-delà du budget de SMS du jour, les destinataires restants ne sont pas mis en file.
+     * sous verrou. Au-delà du budget de SMS du jour, les destinataires restants d'une campagne par SMS ne sont pas
+     * mis en file ; la notification du navigateur ne coûte rien et ne connaît pas ce budget.
      *
      * @param  bool  $manual  « Envoyer maintenant » refuse une cible vide ; la tâche planifiée la marque envoyée, à zéro
      *
-     * @throws DomainException Déjà envoyée, canal qui ne s'envoie pas encore, ou cible vide
+     * @throws DomainException Déjà envoyée, canal qui ne s'envoie pas encore, clés VAPID absentes, ou cible vide
      */
     public function send(NotificationCampaign $campaign, bool $manual = true): NotificationCampaign
     {
@@ -87,16 +94,20 @@ class Notifications
             if (! in_array($campaign->channel, self::SENDABLE, true)) {
                 throw new DomainException(__('admin.notifications.refusals.channel'));
             }
+            $push = $campaign->channel === 'push';
+            if ($push && $this->pushKey() === null) {
+                throw new DomainException(__('admin.notifications.refusals.push_not_configured'));
+            }
 
             // ponytail: tous les identifiants en mémoire et une mise en file dans la requête ; une tâche de
             // répartition par tranches si une cible dépasse quelques dizaines de milliers de joueurs.
             $ids = $this->audience($campaign)->orderBy('id')->pluck('id');
             if ($ids->isEmpty() && $manual) {
-                throw new DomainException(__('admin.notifications.refusals.empty'));
+                throw new DomainException(__('admin.notifications.refusals.'.($push ? 'empty_push' : 'empty')));
             }
 
             // Ce contrôle arrête la campagne tôt et le dit ; celui qui fait foi est dans claim(), à chaque envoi.
-            $queued = $ids->take($this->smsLeft($this->today()));
+            $queued = $push ? $ids : $ids->take($this->smsLeft($this->today()));
             $campaign->forceFill([
                 'status' => 'sent', 'sent_at' => now(), 'recipients_count' => $ids->count(), 'skipped_count' => $ids->count() - $queued->count(),
             ])->saveQuietly();
@@ -137,8 +148,11 @@ class Notifications
         return $done;
     }
 
-    /** L'envoi à un joueur, appelé par la tâche en file. Sauté et compté : plus joignable, au plafond, budget épuisé. */
-    public function deliver(int $campaignId, string $playerId, SmsSender $sender): void
+    /**
+     * L'envoi à un joueur, appelé par la tâche en file. Sauté et compté : plus joignable, au plafond, budget de SMS
+     * épuisé, ou plus aucun appareil abonné.
+     */
+    public function deliver(int $campaignId, string $playerId, SmsSender $sender, ?PushSender $push = null): void
     {
         if (! $campaign = NotificationCampaign::find($campaignId)) {
             return;
@@ -156,7 +170,17 @@ class Notifications
             return; // tâche rejouée après un envoi abouti
         }
 
-        $sender->send($player->phone, $campaign->message.' '.__('sms.unsubscribe', ['url' => $this->unsubscribeUrl($player)], $campaign->locale));
+        if ($campaign->channel !== 'push') {
+            $sender->send($player->phone, $campaign->message.' '.__('sms.unsubscribe', ['url' => $this->unsubscribeUrl($player)], $campaign->locale));
+        } elseif (! $this->push($campaign, $player, $push ?? app(PushSender::class))) {
+            // Tous ses abonnements étaient morts : il n'a rien reçu, sa place du jour est rendue.
+            // ponytail: une place rendue sous une place plus haute (plafond à 2 ou plus) laisse un trou que le joueur
+            // ne reprend pas ce jour-là ; numéroter par la première place libre si le plafond monte.
+            DB::table('notification_deliveries')->where('id', $delivery->id)->delete();
+            NotificationCampaign::whereKey($campaignId)->increment('skipped_count');
+
+            return;
+        }
 
         DB::table('notification_deliveries')->where('id', $delivery->id)->update(['status' => 'sent']);
         NotificationCampaign::whereKey($campaignId)->increment('sent_count');
@@ -166,6 +190,40 @@ class Notifications
     public function setOptIn(Player $player, bool $optIn): void
     {
         $player->forceFill(['notifications_opt_in_at' => $optIn ? ($player->notifications_opt_in_at ?? now()) : null])->save();
+    }
+
+    /** La clé publique VAPID que la PWA donne au navigateur pour s'abonner (GET /me), ou rien si les clés ne sont pas configurées. */
+    public function pushKey(): ?string
+    {
+        $vapid = config('push.vapid');
+
+        return $vapid['subject'] && $vapid['public_key'] && $vapid['private_key']
+            ? rtrim(strtr($vapid['public_key'], '+/', '-_'), '=')
+            : null;
+    }
+
+    /**
+     * Abonne un appareil du joueur (POST /push-subscriptions). L'adresse est unique : l'appareil qui se réabonne,
+     * ou qui change de compte, met sa ligne à jour, et le nouveau joueur la prend.
+     *
+     * @param  array{p256dh: string, auth: string}  $keys
+     */
+    public function subscribeDevice(Player $player, string $endpoint, array $keys): void
+    {
+        PushSubscription::upsert(
+            [['player_id' => $player->id, 'endpoint' => $endpoint, 'p256dh' => $keys['p256dh'], 'auth' => $keys['auth']]],
+            ['endpoint'], ['player_id', 'p256dh', 'auth', 'updated_at'],
+        );
+
+        // Au-delà de la borne, les appareils les plus anciens du joueur sont retirés.
+        $kept = $player->pushSubscriptions()->orderByDesc('updated_at')->orderByDesc('id')->limit(config('push.max_per_player'))->pluck('id');
+        $player->pushSubscriptions()->whereNotIn('id', $kept)->delete();
+    }
+
+    /** Retire un appareil du joueur (DELETE /push-subscriptions), jamais celui d'un autre. */
+    public function unsubscribeDevice(Player $player, string $endpoint): void
+    {
+        $player->pushSubscriptions()->where('endpoint', $endpoint)->delete();
     }
 
     /** Le lien à la fin de chaque SMS : la PWA y lit le jeton et appelle POST /notifications/unsubscribe. */
@@ -185,6 +243,40 @@ class Notifications
     }
 
     /**
+     * La notification part à tous les appareils du joueur. Un abonnement que le service de push ne connaît plus
+     * (404, 410) est supprimé. Faux si aucun appareil ne l'a reçue parce que tous étaient morts.
+     *
+     * @throws Throwable Aucun appareil joint et au moins un envoi en échec : la tâche est rejouée
+     */
+    private function push(NotificationCampaign $campaign, Player $player, PushSender $sender): bool
+    {
+        $payload = json_encode(['title' => $campaign->title, 'body' => $campaign->message, 'url' => '/'], JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES);
+        $sent = 0;
+        $failure = null;
+
+        foreach ($player->pushSubscriptions as $subscription) {
+            try {
+                if ($sender->send($subscription, $payload)) {
+                    $subscription->forceFill(['last_used_at' => now()])->save();
+                    $sent++;
+                } else {
+                    $subscription->delete();
+                }
+            } catch (Throwable $e) {
+                // ponytail: dès qu'un appareil a reçu, l'échec d'un autre est perdu (rejouer la tâche notifierait deux
+                // fois le premier) ; une ligne par appareil dans notification_deliveries si cela se voit.
+                $failure = $e;
+            }
+        }
+
+        if ($sent === 0 && $failure) {
+            throw $failure;
+        }
+
+        return $sent > 0;
+    }
+
+    /**
      * Prend la place du jour du joueur pour cette campagne, ou rien s'il est au plafond ou si le budget est épuisé.
      * Une tâche rejouée retrouve sa place. Le plafond tient par l'index unique (joueur, jour, place) :
      * deux campagnes simultanées qui visent la même place, la base n'en garde qu'une.
@@ -198,11 +290,14 @@ class Notifications
             }
 
             $day = $this->today();
-            // ponytail: un verrou par jour pour tous les SMS de campagne, tenu le temps d'une insertion
-            // (l'envoi au fournisseur se fait hors de lui) ; un compteur atomique si le débit le demande.
-            DB::select('select pg_advisory_xact_lock(hashtext(?))', ["notifications:sms:{$day}"]);
-            if ($this->smsLeft($day) === 0) {
-                return null;
+            // Le budget ne concerne que le SMS : une notification du navigateur ne le lit ni ne le consomme.
+            if ($campaign->channel === 'sms') {
+                // ponytail: un verrou par jour pour tous les SMS de campagne, tenu le temps d'une insertion
+                // (l'envoi au fournisseur se fait hors de lui) ; un compteur atomique si le débit le demande.
+                DB::select('select pg_advisory_xact_lock(hashtext(?))', ["notifications:sms:{$day}"]);
+                if ($this->smsLeft($day) === 0) {
+                    return null;
+                }
             }
 
             $cap = $this->settings->int('notifications.per_day');

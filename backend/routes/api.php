@@ -14,6 +14,7 @@ use App\Http\Controllers\Api\V1\PaymentController;
 use App\Http\Controllers\Api\V1\PaymentWebhookController;
 use App\Http\Controllers\Api\V1\PhoneVerificationController;
 use App\Http\Controllers\Api\V1\PlayerController;
+use App\Http\Controllers\Api\V1\PushSubscriptionController;
 use App\Http\Controllers\Api\V1\QrController;
 use App\Http\Controllers\Api\V1\QuestionReportController;
 use App\Http\Controllers\Api\V1\TournamentController;
@@ -38,6 +39,9 @@ Route::prefix('v1')->middleware('endpoint')->group(function () {
         // Vérification du téléphone : les plafonds d'envoi sont dans PhoneVerification ; la saisie du code a sa propre limite.
         Route::post('/players/verify-phone', [PhoneVerificationController::class, 'store']);
         Route::post('/players/verify-phone/confirm', [PhoneVerificationController::class, 'confirm'])->middleware('throttle:20,1');
+        // Notification du navigateur (lot 8) : l'appareil s'abonne et se désabonne. L'adresse est dans le corps, pas dans l'URL.
+        Route::post('/push-subscriptions', [PushSubscriptionController::class, 'store'])->middleware('throttle:20,1');
+        Route::delete('/push-subscriptions', [PushSubscriptionController::class, 'destroy'])->middleware('throttle:20,1');
         Route::get('/cards', CardController::class);
         Route::get('/leaderboards/cities', [LeaderboardController::class, 'cities']);
         Route::get('/leaderboards/players', [LeaderboardController::class, 'players']);

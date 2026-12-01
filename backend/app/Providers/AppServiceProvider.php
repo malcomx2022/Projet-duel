@@ -33,6 +33,8 @@ use App\Models\Webhook;
 use App\Payments\FakeGateway;
 use App\Payments\FedaPayGateway;
 use App\Payments\PaymentGateway;
+use App\Push\PushSender;
+use App\Push\WebPushSender;
 use App\Services\Settings;
 use App\Sms\LogSmsSender;
 use App\Sms\SmsSender;
@@ -56,6 +58,10 @@ class AppServiceProvider extends ServiceProvider
             'log' => new LogSmsSender,
             default => throw new LogicException('Pilote SMS inconnu : '.config('sms.driver')),
         });
+
+        // Notification du navigateur : Web Push, avec les clés VAPID de l'environnement (config/push.php).
+        // Les tests lient à la place une liste en mémoire.
+        $this->app->bind(PushSender::class, WebPushSender::class);
 
         // Agrégateur de paiement : simulé par défaut, FedaPay par PAYMENT_DRIVER (config/payments.php).
         $this->app->bind(PaymentGateway::class, fn () => match (config('payments.driver')) {

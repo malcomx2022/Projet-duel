@@ -5,6 +5,7 @@ namespace App\Models;
 use Database\Factories\PlayerFactory;
 use Illuminate\Database\Eloquent\Concerns\HasUlids;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
+use Illuminate\Database\Eloquent\Relations\HasMany;
 use Illuminate\Database\Eloquent\SoftDeletes;
 use Illuminate\Foundation\Auth\User as Authenticatable;
 use Laravel\Sanctum\HasApiTokens;
@@ -25,6 +26,16 @@ class Player extends Authenticatable
     public function streak(): array
     {
         return [$this->last_played_on?->toDateString(), (int) $this->streak_days, $this->streak_joker_used_on?->toDateString()];
+    }
+
+    /**
+     * Les appareils abonnés à la notification du navigateur (lot 8).
+     *
+     * @return HasMany<PushSubscription, $this>
+     */
+    public function pushSubscriptions(): HasMany
+    {
+        return $this->hasMany(PushSubscription::class);
     }
 
     protected function casts(): array

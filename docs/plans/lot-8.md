@@ -115,7 +115,7 @@ Champ `tournament` (identifiant), à côté de `challenge` déjà accepté (`Sto
 
 ### `GET /me` et `PATCH /me` (ajouts)
 
-`GET /me` : `season.sponsor` (`name`, `logo_url`, ou nul) et `notifications.opt_in`. `PATCH /me` accepte `notifications_opt_in` (booléen).
+`GET /me` : `season.sponsor` (`name`, `logo_url`, ou nul), `notifications.opt_in` et, depuis le groupe J, `notifications.push_key` : la clé publique VAPID (base64url sans remplissage), ou nul si le serveur n'a pas de clés. `PATCH /me` accepte `notifications_opt_in` (booléen).
 
 ### `POST /notifications/unsubscribe`
 
@@ -123,7 +123,11 @@ Sans jeton de joueur. Corps : `{ "token": "…" }`, le jeton signé du lien reç
 
 ### `POST /push-subscriptions` et `DELETE /push-subscriptions` (groupe J)
 
-Corps : l'abonnement du navigateur (`endpoint`, `keys.p256dh`, `keys.auth`). `204`.
+Jeton du joueur. `POST` : corps `{ "endpoint": "https://…", "keys": { "p256dh": "…", "auth": "…" } }`, l'abonnement rendu par le navigateur. `204`. Idempotent sur `endpoint` : l'appareil qui se réabonne, ou qui change de compte, met sa ligne à jour. `endpoint` hors des services de push connus, ou clés mal formées : `422`.
+
+`DELETE` : corps `{ "endpoint": "…" }`. `204`, même si rien n'existe ; ne retire que l'abonnement du joueur connecté.
+
+Charge envoyée au navigateur : `{ "title": <titre de la campagne>, "body": <message>, "url": "/" }`.
 
 ### `GET /partner/reports/sponsors/{sponsor}`
 
@@ -153,7 +157,7 @@ Une mesure non enregistrée pour ce sponsor est absente de `metrics`, pas à zé
 - `notification_campaigns` : `title`, `message`, `locale`, `country`, `target`, `target_city`, `channel` (`sms`, `push`, `whatsapp`), `scheduled_at`, `status` (`draft`, `scheduled`, `sent`), `recipients_count`, `sent_count`, `skipped_count`, `created_by`, `sent_at`, dates.
 - `notification_deliveries` : `campaign_id`, `player_id`, `channel`, `sent_on`, `slot`, `status`, `created_at` ; unique par joueur, jour et place, et par campagne et joueur.
 - `players.notifications_opt_in_at` (nul). Réglage `notifications.sms_per_day`, créé par migration.
-- `push_subscriptions` (groupe J) : `player_id`, `endpoint` (unique), `p256dh`, `auth`, `last_used_at`, dates.
+- `push_subscriptions` (groupe J) : `player_id`, `endpoint` (unique), `p256dh`, `auth`, `last_used_at`, dates ; supprimée en cascade avec le joueur.
 
 `merchant_scans`, `sponsor_exposures` (après le gel) et `notification_deliveries` sont purgés après 90 jours par `model:prune`, comme au lot 7. Les rapports d'import se gardent.
 
@@ -317,12 +321,12 @@ WhatsApp (robot de défi et campagnes), une application ou un compte pour le com
 
 ### Groupe I (notifications par campagne)
 
-- **Canaux** : les trois canaux de la démo restent dans la liste ; seul « SMS » se choisit. « Notification push » (groupe J) et « WhatsApp » (hors du lot) sont grisés, refusés par le formulaire, et `Notifications::send` refuse d'envoyer une campagne qui porterait l'un d'eux. Le SMS part par `App\Sms\SmsSender`, déjà en place : seul le pilote « journal » existe, aucun SMS réel ne part.
+- **Canaux** (état au groupe I ; « Notification push » se choisit depuis le groupe J) : les trois canaux de la démo restent dans la liste ; seul « SMS » se choisit. « Notification push » (groupe J) et « WhatsApp » (hors du lot) sont grisés, refusés par le formulaire, et `Notifications::send` refuse d'envoyer une campagne qui porterait l'un d'eux. Le SMS part par `App\Sms\SmsSender`, déjà en place : seul le pilote « journal » existe, aucun SMS réel ne part.
 - **Gestes de la démo** : « Programmer » d'un brouillon, « Envoyer maintenant » d'une campagne programmée. Un brouillon ne s'envoie pas sans être programmé. Une campagne envoyée ne se modifie ni ne se supprime.
 - **Formulaire** : la ville est un second champ (« Une ville », puis la ville) au lieu d'une entrée par ville ; la campagne a une langue (constat 6) ; la date d'envoi porte une heure, saisie à l'heure de Cotonou, et elle est obligatoire. Écarts avec la démo.
 - **Le titre ne part pas dans le SMS** : il nomme la campagne dans l'administration (il servira à la notification du navigateur). Le SMS porte le message, puis « STOP : » et le lien.
 - **Message limité à 80 caractères** : « STOP : » et le lien de désabonnement en prennent près de 80 (adresse de la PWA, puis `/#/stop?t=` et 39 caractères). Avec une adresse de vingt caractères, le SMS tient en 160. Le nom de domaine définitif et le découpage du fournisseur (accents, plusieurs segments) ne sont pas connus.
-- **Le lien de désabonnement** est `{PWA}/#/stop?t={joueur}.{signature}` : signature HMAC de 72 bits liée à la clé de l'application, sans date de fin. **La PWA n'a pas encore l'écran `#/stop`** qui lit le jeton et appelle `POST /notifications/unsubscribe` : tant qu'il manque, le lien ne désabonne personne. À faire avec l'écran d'accord (groupe J), avant toute campagne réelle.
+- **Le lien de désabonnement** est `{PWA}/#/stop?t={joueur}.{signature}` : signature HMAC de 72 bits liée à la clé de l'application, sans date de fin. À la livraison du groupe I, la PWA n'avait pas l'écran `#/stop` qui lit le jeton et appelle `POST /notifications/unsubscribe` ; il est écrit depuis le groupe J (1er décembre 2026, voir plus bas).
 - **`POST /notifications/unsubscribe`** répond 204 pour tout jeton, connu ou non ; un corps sans jeton répond 422, au format du projet (écart avec « 204, toujours »). Limite : trente appels par minute et par adresse. Rien au journal : ce n'est pas un geste de l'équipe.
 - **L'accord** : `PATCH /me` avec `notifications_opt_in` ; la date du premier accord se garde tant qu'il n'est pas retiré. Le texte de l'accord et son écran sont à faire dans la PWA.
 - **Qui est joint** : joueur actif, hors équipe, non supprimé, de la langue de la campagne, accord donné, téléphone vérifié. Le pays de la campagne est l'édition du jeu (`BJ`) et ne filtre pas les joueurs : la diaspora en fait partie. « Inactifs depuis 7 jours » : aucune question reçue depuis sept jours, comme les joueurs actifs du tableau de bord. « Acheteurs de parcours » : un achat actif ou terminé.
@@ -337,3 +341,24 @@ WhatsApp (robot de défi et campagnes), une application ou un compte pour le com
 - **Réglages** : le budget s'affiche à côté de « Notifications par joueur », dans le bloc « Qualité et anti-triche », réservé à l'administrateur comme toute la page.
 - **Place dans le menu** : groupe « Communauté », après Duels.
 - **Non vérifié** : un vrai SMS (pas de fournisseur) ; deux campagnes réellement simultanées (les tests posent la même place deux fois et vérifient que la base refuse, sans processus concurrents) ; `notifications:dispatch` sous le planificateur et les tâches sous Horizon ; le module dans un navigateur (champ « Ville » qui apparaît, options grisées, fenêtre de confirmation et son nombre de destinataires) ; les tests Playwright, dont l'API simulée (`frontend/e2e/mock.ts`) ne rend pas encore `notifications` dans `GET /me`.
+
+### Groupe J (notification du navigateur)
+
+- **Bibliothèque** : `minishlink/web-push` 11.0, déjà installée. Charge chiffrée pour l'appareil en `aes128gcm` (RFC 8291), requête signée par les clés VAPID. Durée de vie d'une notification non remise : un jour, comme le plafond. `composer.json` la déclare avec la contrainte `*` : à resserrer (`^11.0`) au prochain passage de composer.
+- **Clés VAPID** : `VAPID_SUBJECT`, `VAPID_PUBLIC_KEY`, `VAPID_PRIVATE_KEY` dans l'environnement, lues par `config/push.php` ; jamais en base ni au journal. Le sujet est une adresse `mailto:` ou `https://`. Tant que l'une des trois manque : `push_key` est nul dans `GET /me`, la PWA ne propose pas l'interrupteur, et « Envoyer maintenant » d'une campagne push est refusé avec « La notification push n'est pas configurée sur ce serveur ». Une campagne push programmée reste « Programmée » et la tâche planifiée le redit chaque minute dans sa sortie. Changer de paire de clés invalide tous les abonnements.
+- **Adresse de l'abonnement** : le serveur fait une requête vers une adresse fournie par le client. Elle n'est acceptée qu'en `https`, sans port ni identifiants, et vers un hôte de la liste de `config/push.php` : `fcm.googleapis.com`, `*.push.services.mozilla.com`, `*.notify.windows.com`, `*.push.apple.com`. Tout le reste répond 422. 1 000 caractères au plus ; `p256dh` de 87 caractères et `auth` de 22, en base64url sans remplissage, tels que le navigateur les rend. À l'envoi, une redirection n'est pas suivie ; délai de dix secondes. Un navigateur dont le service de push n'est pas dans la liste ne peut pas s'abonner : la liste s'allonge dans la configuration.
+- **Dix appareils par joueur** (`push.max_per_player`) : au-delà, les plus anciens sont retirés. Sans borne, un seul compte ferait partir autant de requêtes qu'il déclare d'adresses à chaque campagne. Ajout au contrat.
+- **Abonnement** : idempotent sur l'adresse, en une requête (`upsert`). Le même appareil qui change de compte passe au nouveau joueur. `DELETE` ne retire que la ligne du joueur connecté. Les deux routes : vingt appels par minute. Rien au journal d'audit : ce n'est pas un geste de l'équipe.
+- **Qui est joint par une campagne push** : joueur actif, hors équipe, non supprimé, de la langue de la campagne, avec au moins un appareil abonné. Ni téléphone vérifié ni accord SMS (constat 30 : l'autorisation du navigateur vaut accord). L'interrupteur des SMS et celui de l'appareil sont indépendants.
+- **Plusieurs appareils** : une seule place du jour, la notification part à tous. Dès qu'un appareil l'a reçue, le joueur est compté « envoyé » ; l'échec d'un autre appareil est alors perdu, pour ne pas notifier deux fois le premier en rejouant la tâche. Si aucun appareil ne reçoit et qu'au moins un envoi échoue, la tâche est rejouée (trois essais, comme le SMS).
+- **Abonnement expiré** : un 404 ou un 410 du service de push supprime la ligne. Le joueur dont tous les abonnements étaient morts est compté sauté, et sa place du jour lui est **rendue** : il n'a rien reçu, un SMS du même jour le joint encore. Avec un plafond à 2 ou plus, une place rendue sous une place plus haute laisse un trou que le joueur ne reprend pas ce jour-là. `last_used_at` porte le dernier envoi accepté.
+- **Plafond commun** : la place du jour se compte tous canaux réunis, sans changement : un SMS reçu bloque un push le même jour, et l'inverse.
+- **Budget de SMS** : `notifications.sms_per_day` ne concerne que le SMS. Une campagne push ne le lit ni à l'envoi ni à chaque destinataire, n'est pas arrêtée par lui et ne le consomme pas ; le verrou quotidien du budget n'est pris que pour un SMS.
+- **Message limité à 80 caractères, pour les deux canaux** : la limite posée pour le SMS est gardée pour le push. Un seul champ et une seule règle ; une notification est de toute façon coupée après deux lignes sur un téléphone. Le titre (100 caractères) part dans la notification, alors qu'il reste dans l'administration pour un SMS : l'aide du champ le dit. La notification ne porte pas de lien de désabonnement : elle se coupe sur l'appareil ou dans le jeu.
+- **`url`** vaut toujours `/` : une campagne n'a pas de page de destination dans ce lot.
+- **Module** : « Notification push » et « SMS » se choisissent ; « WhatsApp » reste grisé et refusé. La fenêtre de confirmation compte les joueurs abonnés. Une cible vide en push a son propre message.
+- **Joueur supprimé** : la suppression d'un joueur est logique (`deleted_at`) ; ses abonnements restent en base jusqu'à la suppression définitive, mais il n'est plus joint.
+- **Écarts au contrat** : `422` pour un corps mal formé sur les deux routes, et pour un hôte refusé ; `push_key` est nul aussi quand la paire est incomplète.
+- **Partie PWA** (écrite par un autre agent) : bloc « Notifications » sur l'accueil, puisqu'il n'y a pas d'écran de profil, avec l'interrupteur des SMS (masqué si le téléphone n'est pas vérifié, avec un lien vers l'écran du téléphone) et l'interrupteur « sur cet appareil » (masqué si `push_key` est nul ou si le navigateur n'en est pas capable). Écran `#/stop`, sans connexion : il dit « Demande prise en compte » sans affirmer le désabonnement, puisque le serveur répond 204 à tout jeton. Réception dans `frontend/public/push-sw.js`, chargé par `workbox.importScripts`. Ces écrans n'ont pas de référence dans la démo. La phrase d'accord dit « au plus un message par jour » : elle devient fausse si `notifications.per_day` dépasse 1.
+- **`frontend/e2e/mock.ts`** suit le serveur : `notifications.push_key` dans `GET /me`, 204 sur les deux routes d'abonnement, 204 ou 422 (`validation_failed`, `details.token`) sur `POST /notifications/unsubscribe`. Seuls les textes des messages d'erreur diffèrent, sans effet. Il ne simule ni le 422 d'un hôte refusé ni le 401.
+- **Non vérifié** : un vrai envoi. Aucune notification n'est partie vers un service de push : les tests simulent le service, et le pilote réel n'est exercé que jusqu'à la requête chiffrée et signée, remise à un client HTTP simulé (201, 404, 410, 500). Restent donc à essayer avec de vraies clés : l'acceptation du jeton VAPID et du sujet par FCM, Mozilla, Windows et Apple ; le parcours dans un navigateur (Playwright bloque les service workers) ; un vrai téléphone, Android ou iPhone (sur iPhone, le jeu doit d'abord être ajouté à l'écran d'accueil) ; les tâches sous Horizon ; le module dans un navigateur.

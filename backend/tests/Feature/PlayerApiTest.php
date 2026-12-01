@@ -90,7 +90,7 @@ it('renvoie le profil, le nombre de cartes et la saison', function () {
             'cards_count' => 1,
             'season' => ['name' => 'Vodun', 'starts_on' => '2026-12-28', 'ends_on' => '2027-01-17', 'sponsor' => null],
             'features' => [], // toutes coupées au départ (lot 3)
-            'notifications' => ['opt_in' => false], // aucun accord par défaut (lot 8)
+            'notifications' => ['opt_in' => false, 'push_key' => null], // aucun accord par défaut, aucune clé VAPID (lot 8)
         ]]);
 });
 

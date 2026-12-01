@@ -37,6 +37,9 @@ export interface GameOptions {
   tournaments: MockTournament[] | null
   /** Sponsor de la saison (lot 8) : rendu par /me (season.sponsor) et par le classement des villes (meta.sponsor). Nul par défaut. */
   sponsor: { name: string; logo_url: string | null } | null
+  /** Notifications (lot 8, groupe J) : accord pour les SMS, et clé publique VAPID. Clé nulle par défaut : serveur non configuré. */
+  optIn: boolean
+  pushKey: string | null
 }
 
 export interface MockTournament {
@@ -80,7 +83,7 @@ export const diasporaCities = ['Lagos', 'Paris', 'Abidjan', 'Montréal']
 export async function mockGame(page: Page, options: Partial<GameOptions> = {}): Promise<{ calls: Call[]; to: (path: string) => Call[] }> {
   const state = { searchingPolls: 0, remainingMs: 8000, failAnswerOnce: false, city: 'Ouidah', phoneVerified: false, features: [] as string[], country: 'BJ', owned: false, stepsDone: 0, trailType: 'self_guided' as const,
     paymentStatus: 'succeeded' as const, paymentPolls: 0, failPurchaseOnce: false, gift: false, offer: false, merchantClosed: false, failScanOnce: false, redeemRefusal: null as GameOptions['redeemRefusal'],
-    tournaments: null as GameOptions['tournaments'], sponsor: null as GameOptions['sponsor'],
+    tournaments: null as GameOptions['tournaments'], sponsor: null as GameOptions['sponsor'], optIn: false, pushKey: null as string | null,
     ...options, answered: 0, score: 0, opponent: 0, usedCoupons: ['VODUN-CAFE'], inTournament: false }
   const calls: Call[] = []
 
@@ -89,6 +92,7 @@ export async function mockGame(page: Page, options: Partial<GameOptions> = {}): 
     cards_count: 2,
     season: { name: 'Vodun', starts_on: '2026-12-28', ends_on: '2027-01-17', sponsor: state.sponsor },
     features: state.features,
+    notifications: { opt_in: state.optIn, push_key: state.pushKey },
   })
 
   const duel = (searching = false) => {
@@ -167,9 +171,16 @@ export async function mockGame(page: Page, options: Partial<GameOptions> = {}): 
 
     if (path === '/me' && method === 'PATCH') {
       state.city = body.city ?? state.city
+      state.optIn = body.notifications_opt_in ?? state.optIn
       return ok(me())
     }
     if (path === '/me') return ok(me())
+    // Notifications (lot 8, groupe J). Le désabonnement par lien répond 204 à tout jeton, 422 s'il manque.
+    if (path === '/notifications/unsubscribe' && method === 'POST') {
+      if (body?.token) return route.fulfill({ status: 204 })
+      return route.fulfill({ status: 422, json: { error: { code: 'validation_failed', message: 'Données invalides.', details: { token: ['Le jeton est obligatoire.'] } } } })
+    }
+    if (path === '/push-subscriptions' && (method === 'POST' || method === 'DELETE')) return route.fulfill({ status: 204 })
     if (path === '/daily-challenge') {
       return ok({ date: '2026-12-28', questions_count: 5, played: false, duel_id: null, streak_days: 3, joker_available: true, me: null, leaderboard: [] })
     }

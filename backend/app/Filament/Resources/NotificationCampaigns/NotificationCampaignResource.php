@@ -27,9 +27,8 @@ use Filament\Tables\Table;
 /**
  * Module « Notifications » de demo/admin/index.html. Les droits sont dans NotificationCampaignPolicy, l'envoi
  * dans App\Services\Notifications.
- * Écarts avec la démo : seul le SMS se choisit (la notification du navigateur arrive au groupe J, WhatsApp est
- * hors du lot) ; la ville est un second champ ; la campagne a une langue et une heure d'envoi ; la tâche planifiée
- * envoie à l'heure dite ; une campagne envoyée ne se modifie ni ne se supprime.
+ * Écarts avec la démo : WhatsApp reste visible mais ne se choisit pas (hors du lot) ; la ville est un second
+ * champ ; la campagne a une langue et une heure d'envoi ; la tâche planifiée envoie à l'heure dite ; une campagne envoyée ne se modifie ni ne se supprime.
  */
 class NotificationCampaignResource extends Resource
 {
@@ -78,6 +77,7 @@ class NotificationCampaignResource extends Resource
                     ->maxLength(100)
                     ->columnSpanFull(),
                 // 80 caractères : le lien de désabonnement en prend près de 80 à la fin, et un SMS tient en 160.
+                // La même limite vaut pour la notification push : un seul champ, et un téléphone coupe au-delà de deux lignes.
                 Textarea::make('message')
                     ->label(__('admin.notifications.message'))
                     ->helperText(__('admin.notifications.message_help'))
@@ -138,7 +138,7 @@ class NotificationCampaignResource extends Resource
                     return;
                 }
 
-                // Budget de SMS du jour dépassé : la campagne s'est arrêtée là, et le dit.
+                // Budget de SMS du jour dépassé (campagne par SMS seulement) : la campagne s'est arrêtée là, et le dit.
                 Notification::make()
                     ->title(__("admin.notifications.done.{$name}"))
                     ->body($over > 0 ? __('admin.notifications.over_budget', ['count' => $over]) : null)

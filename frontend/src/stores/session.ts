@@ -26,6 +26,8 @@ export interface Me {
   season: { name: string; starts_on: string; ends_on: string; sponsor: SeasonSponsor | null } | null
   /** Fonctionnalités actives (trails, purchases, tournaments, whatsapp_bot). L'écran Parcours lit trails et purchases. */
   features: string[]
+  /** Accord pour les SMS de campagne, et clé publique VAPID (base64url) ; clé nulle : pas de notification du navigateur. */
+  notifications: { opt_in: boolean; push_key: string | null }
 }
 
 /** Identifiant aléatoire de cet appareil, gardé dans le navigateur. Il sert aux limites anti-abus du serveur. */
@@ -56,8 +58,8 @@ export const useSession = defineStore('session', () => {
     me.value = await api<Me>('/me')
   }
 
-  /** Le joueur ne change que sa ville et sa langue. */
-  async function update(changes: { city?: string; locale?: string }): Promise<void> {
+  /** Le joueur ne change que sa ville, sa langue et son accord pour les SMS. */
+  async function update(changes: { city?: string; locale?: string; notifications_opt_in?: boolean }): Promise<void> {
     me.value = await api<Me>('/me', changes, 'PATCH')
   }
 

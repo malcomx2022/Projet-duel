@@ -183,10 +183,13 @@ paths:
                       cards_count: { type: integer, minimum: 0 }
                       notifications:
                         type: object
-                        description: "Accord du joueur aux campagnes de notifications. Sans accord, aucun message de campagne ne lui part."
-                        required: [opt_in]
+                        description: "Accord du joueur aux campagnes par SMS (sans accord, aucun SMS de campagne ne lui part), et clé de la notification du navigateur."
+                        required: [opt_in, push_key]
                         properties:
                           opt_in: { type: boolean }
+                          push_key:
+                            type: [string, 'null']
+                            description: "Clé publique VAPID (base64url sans remplissage), à donner à pushManager.subscribe. Nulle si le serveur n'a pas de clés : la notification du navigateur n'est alors pas proposée."
                       features:
                         type: array
                         description: "Fonctionnalités actives. Une fonctionnalité coupée dans les réglages en est absente, et ses points d'accès répondent 503 endpoint_disabled."
@@ -254,6 +257,64 @@ paths:
       responses:
         '204':
           description: "Pris en compte, ou jeton inconnu : rien ne les distingue."
+        '422': { $ref: '#/components/responses/Error' }
+        '429': { $ref: '#/components/responses/Error' }
+        '503': { $ref: '#/components/responses/Error' }
+  /push-subscriptions:
+    post:
+      summary: Abonner cet appareil à la notification du navigateur
+      description: >
+        Le corps est l'abonnement rendu par le navigateur (PushSubscription.toJSON()). Idempotent sur `endpoint` :
+        l'appareil qui se réabonne, ou qui change de compte, met son abonnement à jour, et le joueur connecté le prend.
+        `endpoint` doit être une adresse https d'un service de push connu (Chrome et Android, Firefox, Edge, Safari) ;
+        toute autre adresse est refusée. Dix appareils au plus par joueur : au-delà, les plus anciens sont retirés.
+        La charge reçue ensuite par le service worker est `{ "title": "…", "body": "…", "url": "/" }`.
+      operationId: storePushSubscription
+      security:
+        - bearer: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [endpoint, keys]
+              properties:
+                endpoint: { type: string, format: uri, maxLength: 1000 }
+                keys:
+                  type: object
+                  required: [p256dh, auth]
+                  properties:
+                    p256dh: { type: string, pattern: '^[A-Za-z0-9_-]{87}$', description: "Clé publique de l'appareil, base64url sans remplissage." }
+                    auth: { type: string, pattern: '^[A-Za-z0-9_-]{22}$', description: "Secret de l'appareil, base64url sans remplissage." }
+      responses:
+        '204': { description: Appareil abonné. }
+        '401': { $ref: '#/components/responses/Error' }
+        '403': { $ref: '#/components/responses/Error' }
+        '422': { $ref: '#/components/responses/Error' }
+        '429': { $ref: '#/components/responses/Error' }
+        '503': { $ref: '#/components/responses/Error' }
+    delete:
+      summary: Désabonner cet appareil
+      description: >
+        Ne retire que l'abonnement du joueur connecté. Répond 204 même si rien n'existe.
+        L'adresse est dans le corps, pas dans l'URL.
+      operationId: destroyPushSubscription
+      security:
+        - bearer: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [endpoint]
+              properties:
+                endpoint: { type: string, maxLength: 1000 }
+      responses:
+        '204': { description: "Appareil désabonné, ou abonnement inconnu : rien ne les distingue." }
+        '401': { $ref: '#/components/responses/Error' }
+        '403': { $ref: '#/components/responses/Error' }
         '422': { $ref: '#/components/responses/Error' }
         '429': { $ref: '#/components/responses/Error' }
         '503': { $ref: '#/components/responses/Error' }

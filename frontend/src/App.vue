@@ -37,7 +37,7 @@ const otherLocale = computed<Locale>(() => (locale.value === 'fr' ? 'en' : 'fr')
         <RouterView />
       </main>
 
-      <template v-if="route.name !== 'arrivee'">
+      <template v-if="route.name !== 'arrivee' && route.name !== 'stop'">
         <div class="bande-b"></div>
         <nav class="grid grid-cols-5 bg-indigo" :aria-label="t('shell.nav')">
           <RouterLink
