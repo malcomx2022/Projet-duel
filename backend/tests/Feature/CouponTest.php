@@ -15,6 +15,7 @@ use App\Services\Coupons;
 use Filament\Actions\Testing\TestAction;
 use Illuminate\Testing\TestResponse;
 use Livewire\Livewire;
+use Symfony\Component\HttpKernel\Exception\HttpException;
 
 // Lot 8, groupe D : module « Coupons » et POST /coupons/{code}/redeem (docs/plans/lot-8.md).
 // Les aides mcMerchant(), mcOpen() et mcScan() sont dans MerchantTest, gamer() dans DuelMatchTest,
@@ -210,7 +211,7 @@ it('utilise un coupon une fois, et rend la même utilisation si la demande est r
     $redemption = CouponRedemption::sole();
     expect($again->json('data'))->toBe($first->json('data'))
         ->and($coupon->refresh()->uses_count)->toBe(1)
-        ->and($redemption)->player_id->toBe($player->id)->phone_hash->toBe(hash('sha256', $player->phone))
+        ->and($redemption)->player_id->toBe($player->id)->phone_hash->toBe(hash_hmac('sha256', $player->phone, config('app.key')))->phone_hash->not->toBe(hash('sha256', $player->phone))
         ->and($first->getContent())->not->toContain($player->phone)
         // L'utilisation d'un joueur n'est pas un geste de l'équipe : rien au journal.
         ->and(AuditLog::where('action', 'coupon.updated')->count())->toBe(0);
@@ -362,4 +363,52 @@ it('rend la remise dans la langue du joueur, à défaut en français', function 
         ->postJson('/api/v1/qr/OUI-001/scan', ['token' => $merchant->qr_token], ['Accept-Language' => 'en'])->assertOk()->json('data.coupons');
 
     expect(array_column($coupons, 'discount', 'code'))->toBe(['VODUN-REPAS' => '10% off the bill', 'SANS-ANGLAIS' => 'Une boisson offerte']);
+});
+
+// --- Relecture indépendante (groupe K) ---
+
+it('refuse « Suspendre » à qui n\'a pas le droit, même appelé sans passer par le bouton', function () {
+    $this->actingAs(cpMember(), 'admin');
+    $coupon = cpCoupon();
+    $table = Livewire::test(ManageCoupons::class)->instance()->getTable();
+
+    $this->actingAs(cpMember(AdminRole::Support), 'admin');
+
+    expect(fn () => $table->getAction('toggle')->record($coupon)->call())
+        ->toThrow(fn (HttpException $refusal) => expect($refusal->getStatusCode())->toBe(403))
+        ->and($coupon->refresh()->status)->toBe('active');
+});
+
+it('montre « utilisé » au scan le coupon déjà servi à ce numéro sur un autre compte', function () {
+    cpOpen();
+    $coupon = cpCoupon();
+    $first = cpPlayer();
+    cpOnSite($first, $coupon->merchant);
+    cpRedeem($first)->assertStatus(201);
+
+    $phone = $first->phone;
+    $first->delete();
+    $second = gamer();
+    $second->forceFill(['phone' => $phone, 'phone_verified_at' => now()])->save();
+
+    expect(mcScan($second, 'OUI-001', $coupon->merchant->qr_token)->assertOk()->json('data.coupons.0'))
+        ->toMatchArray(['code' => 'VODUN-REPAS', 'used' => true]);
+
+    // Le même numéro, pas encore vérifié sur ce compte : rien ne le rattache à l'utilisation.
+    $second->forceFill(['phone_verified_at' => null])->save();
+    expect(mcScan($second, 'OUI-001', $coupon->merchant->qr_token)->json('data.coupons.0.used'))->toBeFalse();
+});
+
+it('compte les appels du coupon à part de ceux du scan', function () {
+    cpOpen();
+    $merchant = mcMerchant();
+    $player = cpPlayer();
+
+    foreach (range(1, 20) as $call) {
+        mcScan($player, 'OUI-001', 'jeton-faux')->assertStatus(404);
+    }
+
+    // Vingt scans ne consomment pas la limite de dix du coupon : chaque route a son compteur.
+    mcScan($player, 'OUI-001', $merchant->qr_token)->assertStatus(429);
+    cpRedeem($player, 'INCONNU')->assertStatus(404);
 });

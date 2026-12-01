@@ -150,3 +150,10 @@ it('ne fait aucune requête de plus par appel du jeu une fois le cache chargé',
     expect(collect(DB::getQueryLog())->pluck('query')->filter(fn ($sql) => str_contains($sql, 'api_endpoint_settings'))->all())->toBe([])
         ->and(app(Endpoints::class)->for('GET', '/api/v1/cards'))->toBe(['enabled' => true, 'limit' => 100]);
 });
+
+it('ne coupe jamais le désabonnement des campagnes', function () {
+    endpointSetting('POST', '/api/v1/notifications/unsubscribe', ['enabled' => false, 'limit_per_minute' => 1]);
+
+    $this->postJson('/api/v1/notifications/unsubscribe', ['token' => 'inconnu.faux'])->assertNoContent();
+    $this->postJson('/api/v1/notifications/unsubscribe', ['token' => 'inconnu.faux'])->assertNoContent();
+});

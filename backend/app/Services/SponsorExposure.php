@@ -7,6 +7,7 @@ use App\Models\Season;
 use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Storage;
+use Throwable;
 
 /**
  * Emplacement du sponsor dans le jeu (lot 8) : le sponsor principal de la saison en cours, montré sur l'accueil
@@ -24,7 +25,9 @@ class SponsorExposure
      */
     public function serve(Player $player, string $placement): ?array
     {
-        $sponsor = Season::current()?->sponsor;
+        // La saison active seulement, comme le classement des villes : Season::current() rend aussi une saison
+        // programmée, dont le logo serait servi et compté avant son début.
+        $sponsor = Season::active()?->sponsor;
 
         if ($sponsor === null) {
             return null;
@@ -39,11 +42,18 @@ class SponsorExposure
             $day = now(config('duel.timezone'))->toDateString();
 
             // Une clé de cache par joueur, jour et emplacement : après le premier affichage du jour, plus aucune écriture.
-            if (Cache::add("exposure:{$sponsor->id}:{$player->id}:{$placement}:{$day}", true, now()->addDay())) {
-                // L'index unique fait foi si le cache a été vidé entre-temps.
-                DB::table('sponsor_exposures')->insertOrIgnore([
-                    'sponsor_id' => $sponsor->id, 'player_id' => $player->id, 'placement' => $placement, 'seen_on' => $day, 'created_at' => now(),
-                ]);
+            if (Cache::add($key = "exposure:{$sponsor->id}:{$player->id}:{$placement}:{$day}", true, now()->addDay())) {
+                try {
+                    // L'index unique fait foi si le cache a été vidé entre-temps.
+                    DB::table('sponsor_exposures')->insertOrIgnore([
+                        'sponsor_id' => $sponsor->id, 'player_id' => $player->id, 'placement' => $placement, 'seen_on' => $day, 'created_at' => now(),
+                    ]);
+                } catch (Throwable $e) {
+                    // L'affichage n'est pas noté : la clé est rendue pour qu'il le soit au prochain passage, l'erreur
+                    // va au journal, et le joueur garde son accueil (GET /me ne tombe pas pour une mesure d'audience).
+                    Cache::forget($key);
+                    report($e);
+                }
             }
         }
 

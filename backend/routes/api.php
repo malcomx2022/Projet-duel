@@ -30,7 +30,7 @@ Route::prefix('v1')->middleware('endpoint')->group(function () {
     Route::post('/webhooks/payments/{provider}', PaymentWebhookController::class)->middleware('throttle:300,1');
 
     // Désabonnement des campagnes (lot 8) : pas de jeton de joueur, le jeton signé du lien reçu par SMS fait foi.
-    Route::post('/notifications/unsubscribe', [NotificationController::class, 'unsubscribe'])->middleware('throttle:30,1');
+    Route::post('/notifications/unsubscribe', [NotificationController::class, 'unsubscribe'])->middleware('throttle:30,1,unsubscribe');
 
     // Le jeu : jeton d'un joueur non suspendu, et une limite générale de requêtes par joueur (AppServiceProvider).
     Route::middleware(['auth:sanctum', EnsurePlayerActive::class, 'throttle:game'])->group(function () {
@@ -40,8 +40,10 @@ Route::prefix('v1')->middleware('endpoint')->group(function () {
         Route::post('/players/verify-phone', [PhoneVerificationController::class, 'store']);
         Route::post('/players/verify-phone/confirm', [PhoneVerificationController::class, 'confirm'])->middleware('throttle:20,1');
         // Notification du navigateur (lot 8) : l'appareil s'abonne et se désabonne. L'adresse est dans le corps, pas dans l'URL.
-        Route::post('/push-subscriptions', [PushSubscriptionController::class, 'store'])->middleware('throttle:20,1');
-        Route::delete('/push-subscriptions', [PushSubscriptionController::class, 'destroy'])->middleware('throttle:20,1');
+        // Le troisième paramètre de « throttle » préfixe la clé du compteur : sans lui, toutes les routes
+        // « throttle:N,1 » d'un même joueur partagent un seul compteur.
+        Route::post('/push-subscriptions', [PushSubscriptionController::class, 'store'])->middleware('throttle:20,1,push-subscriptions');
+        Route::delete('/push-subscriptions', [PushSubscriptionController::class, 'destroy'])->middleware('throttle:20,1,push-subscriptions');
         Route::get('/cards', CardController::class);
         Route::get('/leaderboards/cities', [LeaderboardController::class, 'cities']);
         Route::get('/leaderboards/players', [LeaderboardController::class, 'players']);
@@ -56,9 +58,9 @@ Route::prefix('v1')->middleware('endpoint')->group(function () {
         Route::get('/payments/{payment}', [PaymentController::class, 'show']);
         // Commerçants (lot 8) : le joueur scanne le QR d'un commerce. Fermé tant qu'un administrateur ne l'ouvre pas
         // dans « Points d'accès » (App\Services\Endpoints::CLOSED_BY_DEFAULT).
-        Route::post('/qr/{code}/scan', QrController::class)->where('code', '[A-Za-z0-9-]{1,32}')->middleware('throttle:20,1');
+        Route::post('/qr/{code}/scan', QrController::class)->where('code', '[A-Za-z0-9-]{1,32}')->middleware('throttle:20,1,qr-scan');
         // Coupon utilisé devant le commerçant : fermé par défaut lui aussi.
-        Route::post('/coupons/{code}/redeem', CouponController::class)->where('code', '[A-Za-z0-9-]{1,32}')->middleware('throttle:10,1');
+        Route::post('/coupons/{code}/redeem', CouponController::class)->where('code', '[A-Za-z0-9-]{1,32}')->middleware('throttle:10,1,coupon-redeem');
         // Tournois (lot 8) : inscription gratuite. La partie se lance par POST /duels avec « tournament ».
         Route::get('/tournaments', [TournamentController::class, 'index'])->middleware('feature:tournaments');
         Route::post('/tournaments/{tournament}/entries', [TournamentController::class, 'register'])
@@ -84,7 +86,7 @@ Route::prefix('v1')->middleware('endpoint')->group(function () {
         Route::get('/questions', [PartnerController::class, 'questions'])->middleware('partner:questions:read');
         // Bilan figé d'un sponsor : seule la clé liée à ce sponsor le lit (api_keys.sponsor_id).
         Route::get('/reports/sponsors/{sponsor}', [PartnerController::class, 'sponsorReport'])
-            ->whereNumber('sponsor')->middleware('partner:reports:read');
+            ->where('sponsor', '[0-9]{1,9}')->middleware('partner:reports:read');
         Route::post('/webhooks', [PartnerController::class, 'storeWebhook'])->middleware('partner:webhooks:manage');
     });
 });

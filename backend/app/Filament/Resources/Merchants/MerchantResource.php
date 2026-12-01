@@ -160,7 +160,9 @@ class MerchantResource extends Resource
                     ->visible(fn (Merchant $record): bool => $can($record) && $record->status === 'pending')
                     ->requiresConfirmation()
                     ->modalDescription(__('admin.merchants.activate_confirm'))
-                    ->action(function (Merchant $record): void {
+                    ->action(function (Merchant $record) use ($can): void {
+                        abort_unless($can($record), 403);
+
                         try {
                             app(Merchants::class)->activate($record);
                         } catch (DomainException $refusal) {
@@ -177,7 +179,8 @@ class MerchantResource extends Resource
                     ->visible($can)
                     ->requiresConfirmation()
                     ->modalDescription(__('admin.merchants.rotate_confirm'))
-                    ->action(function (Merchant $record): void {
+                    ->action(function (Merchant $record) use ($can): void {
+                        abort_unless($can($record), 403);
                         app(Merchants::class)->rotateToken($record);
 
                         Notification::make()->title(__('admin.merchants.rotated'))->success()->send();

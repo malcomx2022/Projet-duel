@@ -39,7 +39,7 @@ class Question extends Model
     /** « À compléter » n'est pas une source : même règle qu'à l'import. */
     public function hasSource(): bool
     {
-        return filled($this->source) && ! preg_match('/^\s*à compléter/iu', $this->source);
+        return filled($this->source) && ! preg_match('/^\s*[àa] compl[ée]ter/iu', $this->source);
     }
 
     /** Taux de réussite en pourcentage ; nul tant que la question n'a pas assez de parties pour qu'il dise quelque chose. */

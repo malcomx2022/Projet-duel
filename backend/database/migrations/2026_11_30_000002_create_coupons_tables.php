@@ -36,7 +36,7 @@ return new class extends Migration
             $table->id();
             $table->foreignId('coupon_id')->constrained()->restrictOnDelete();
             $table->foreignUlid('player_id')->constrained()->cascadeOnDelete();
-            $table->char('phone_hash', 64); // SHA-256 du numéro vérifié : un usage par numéro, sans garder le numéro ici
+            $table->char('phone_hash', 64); // HMAC-SHA-256 du numéro vérifié (clé de l'application) : un usage par numéro, sans garder le numéro ici
             $table->char('control_code', 4); // montré au commerçant, retrouvé par l'équipe
             $table->timestamp('created_at');
 

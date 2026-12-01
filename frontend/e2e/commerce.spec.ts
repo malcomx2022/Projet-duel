@@ -77,18 +77,38 @@ test('utiliser : confirmation, puis preuve avec l\'heure et le code de contrôle
   await expect(coupon(page, "10 % sur l'addition").getByRole('button', { name: 'Utiliser' })).toHaveCount(0)
 })
 
-test('un coupon déjà utilisé se revoit : la même preuve, sans confirmation', async ({ page }) => {
+test('un coupon déjà utilisé se revoit : la même preuve, sans confirmation, et pas comme une première fois', async ({ page }) => {
   await signedIn(page)
   const game = await mockGame(page)
   await page.goto(qr)
 
   await coupon(page, 'Un café offert').getByRole('button', { name: 'Revoir ma preuve' }).click()
 
-  const proof = page.getByRole('region', { name: 'Coupon utilisé' })
+  // Le titre dit la date de l'utilisation, sur fond rouge ; ni « Coupon utilisé », ni la consigne de la première fois.
+  const proof = page.getByRole('region', { name: /^Déjà utilisé le 3 janvier 2027.*19:42$/ })
+  await expect(proof.getByRole('heading')).toHaveClass(/bg-rouge/)
+  await expect(page.getByText('Coupon utilisé')).toHaveCount(0)
+  await expect(page.getByText('Montre cet écran au commerçant.')).toHaveCount(0)
   await expect(proof.getByText('Un café offert')).toBeVisible()
   await expect(proof.getByText('K7P4')).toBeVisible()
   await expect(proof.locator('time')).toHaveText(/19:42/)
   expect(game.to(redeem('VODUN-CAFE'))).toHaveLength(1)
+})
+
+test('confirmation rejouée après une coupure (200) : c\'est encore la première présentation', async ({ page }) => {
+  await signedIn(page)
+  await mockGame(page)
+  // Le serveur avait enregistré l'utilisation, la réponse s'était perdue : il rend la même, en 200.
+  await page.route(`**/api/v1${redeem('VODUN-REPAS')}`, (route) =>
+    route.fulfill({ status: 200, json: { data: { code: 'VODUN-REPAS', merchant: 'Chez Adjoa', discount: "10 % sur l'addition", redeemed_at: '2027-01-03T18:42:10Z', control: 'K7P4' } } }),
+  )
+  await page.goto(qr)
+
+  await coupon(page, "10 % sur l'addition").getByRole('button', { name: 'Utiliser' }).click()
+  await page.getByRole('button', { name: 'Oui, utiliser' }).click()
+
+  await expect(page.getByRole('region', { name: 'Coupon utilisé' })).toBeVisible()
+  await expect(page.getByText('Montre cet écran au commerçant.')).toBeVisible()
 })
 
 test('refus : numéro non vérifié, avec le lien vers la vérification', async ({ page }) => {

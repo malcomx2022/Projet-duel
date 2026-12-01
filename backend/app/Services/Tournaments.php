@@ -2,6 +2,7 @@
 
 namespace App\Services;
 
+use App\Exceptions\CouponRefused;
 use App\Exceptions\DuelInProgress;
 use App\Exceptions\FeatureDisabled;
 use App\Models\Duel;
@@ -87,6 +88,8 @@ class Tournaments
         return DB::table('tournament_entries as e')
             ->join('players as p', 'p.id', '=', 'e.player_id')
             ->where('e.tournament_id', $tournament->id)->whereNotNull('e.rank')
+            // Les mêmes filtres qu'à la clôture : un joueur suspendu ou supprimé depuis ne s'affiche plus au podium.
+            ->where('p.is_staff', false)->where('p.status', 'active')->whereNull('p.deleted_at')
             ->orderBy('e.rank')->limit($size)
             ->get(['e.rank', 'p.nickname', 'p.city', 'e.score'])
             ->map(fn ($row) => ['rank' => (int) $row->rank, 'nickname' => $row->nickname, 'city' => $row->city, 'score' => (int) $row->score])
@@ -98,10 +101,13 @@ class Tournaments
      *
      * @return array{0: TournamentEntry, 1: bool} l'inscription, et si elle vient d'être créée
      *
+     * @throws CouponRefused Téléphone non vérifié (403, phone_unverified)
      * @throws ConflictHttpException Le tournoi est terminé
      */
     public function register(Player $player, Tournament $tournament): array
     {
+        $this->requireVerifiedPhone($player);
+
         $key = ['tournament_id' => $tournament->id, 'player_id' => $player->id];
 
         if ($existing = TournamentEntry::where($key)->first()) {
@@ -140,6 +146,7 @@ class Tournaments
      * dans un ordre propre à chaque joueur ; l'ordre des réponses aussi (graine du duel).
      *
      * @throws FeatureDisabled Les tournois sont coupés dans les réglages
+     * @throws CouponRefused Téléphone non vérifié, même pour un inscrit d'avant la règle (403, phone_unverified)
      * @throws DuelInProgress La partie est commencée, pas finie : la PWA la reprend
      * @throws ConflictHttpException Tournoi pas en cours, joueur non inscrit, ou partie déjà jouée
      */
@@ -148,9 +155,12 @@ class Tournaments
         if (! ($this->settings->get('features', [])['tournaments'] ?? false)) {
             throw new FeatureDisabled('tournaments');
         }
+        $this->requireVerifiedPhone($player);
 
         return DB::transaction(function () use ($player, $tournamentId) {
-            $tournament = Tournament::where('country', config('duel.country'))->find($tournamentId);
+            // Verrou partagé : close() prend la même ligne en exclusif, et attend donc cette partie avant de
+            // chercher les parties en cours. Aucune partie ne naît dans un tournoi en train de se clore.
+            $tournament = Tournament::where('country', config('duel.country'))->sharedLock()->find($tournamentId);
             $entry = $tournament
                 ? TournamentEntry::where('tournament_id', $tournament->id)->where('player_id', $player->id)->lockForUpdate()->first()
                 : null;
@@ -247,6 +257,11 @@ class Tournaments
      */
     public function tick(): array
     {
+        // Coupés dans les réglages, les tournois restent en l'état : rien ne s'ouvre ni ne se clôt, tout reprend à la réouverture.
+        if (! ($this->settings->get('features', [])['tournaments'] ?? false)) {
+            return [];
+        }
+
         $done = [];
 
         foreach (Tournament::where('status', 'scheduled')->where('starts_at', '<=', now())->orderBy('id')->get() as $tournament) {
@@ -258,6 +273,17 @@ class Tournaments
         }
 
         return $done;
+    }
+
+    /**
+     * Un compte invité ne coûte rien : sans numéro vérifié, il jouerait l'épreuve en éclaireur avant son vrai compte.
+     * Même refus que pour un coupon (ApiExceptionRenderer) : 403 forbidden, details.reason « phone_unverified ».
+     */
+    private function requireVerifiedPhone(Player $player): void
+    {
+        if ($player->phone === null || $player->phone_verified_at === null) {
+            throw new CouponRefused(403, 'phone_unverified');
+        }
     }
 
     private function attempt(Tournament $tournament, string $step, callable $do): string

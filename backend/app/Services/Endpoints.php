@@ -17,8 +17,11 @@ class Endpoints
 {
     public const CACHE_KEY = 'api:endpoints';
 
-    /** Ne se coupe jamais : c'est lui qui dit si le service répond. */
-    public const ALWAYS_OPEN = ['GET /api/v1/health'];
+    /**
+     * Ne se coupent jamais : le point de santé dit si le service répond, et le lien de désabonnement d'un SMS
+     * doit toujours aboutir. CheckMaintenance les laisse passer aussi.
+     */
+    public const ALWAYS_OPEN = ['GET /api/v1/health', 'POST /api/v1/notifications/unsubscribe'];
 
     /**
      * Fermés tant qu'un administrateur ne les ouvre pas, même sans ligne en base : les questions des partenaires

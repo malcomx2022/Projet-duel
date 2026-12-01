@@ -21,7 +21,8 @@ class ManageTournaments extends ManageRecords
             // Un tournoi naît « Programmé » (valeur par défaut de la base) : la tâche planifiée l'ouvrira à l'heure dite.
             CreateAction::make()
                 ->label(__('admin.tournaments.new'))
-                ->modalHeading(__('admin.tournaments.new')),
+                ->modalHeading(__('admin.tournaments.new'))
+                ->mutateDataUsing(fn (array $data): array => $data + ['country' => config('duel.country')]),
         ];
     }
 }

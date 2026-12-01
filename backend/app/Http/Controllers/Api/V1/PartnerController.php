@@ -53,10 +53,15 @@ class PartnerController extends Controller
         ]);
     }
 
-    /** Bilan figé du sponsor auquel la clé est liée. Tout autre cas répond 404, sans dire lequel. */
-    public function sponsorReport(Request $request, Sponsor $sponsor, SponsorReports $reports): JsonResponse
+    /**
+     * Bilan figé du sponsor auquel la clé est liée. Tout autre cas répond 404, sans dire lequel.
+     * L'identifiant arrive brut et le sponsor se cherche ici, après le contrôle de la clé : sans clé, la réponse
+     * est 401 que le sponsor existe ou non.
+     */
+    public function sponsorReport(Request $request, string $sponsor, SponsorReports $reports): JsonResponse
     {
-        $report = $reports->forKey($request->attributes->get('api_key'), $sponsor);
+        $found = Sponsor::find((int) $sponsor);
+        $report = $found ? $reports->forKey($request->attributes->get('api_key'), $found) : null;
         abort_if($report === null, 404);
 
         return response()->json(['data' => $report]);

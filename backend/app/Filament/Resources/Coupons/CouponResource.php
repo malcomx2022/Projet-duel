@@ -160,7 +160,8 @@ class CouponResource extends Resource
                     ->color(fn (Coupon $record): string => $record->status === 'active' ? 'danger' : 'success')
                     ->visible($can)
                     ->requiresConfirmation()
-                    ->action(function (Coupon $record): void {
+                    ->action(function (Coupon $record) use ($can): void {
+                        abort_unless($can($record), 403);
                         $record->update(['status' => $record->status === 'active' ? 'suspended' : 'active']);
 
                         Notification::make()->title(__('admin.coupons.'.($record->status === 'active' ? 'reactivated' : 'suspended')))->success()->send();

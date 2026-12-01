@@ -9,6 +9,7 @@ use App\Models\QuestionImport;
 use App\Services\QuestionBatchImporter;
 use App\Services\QuestionWorkflow;
 use Filament\Actions\Testing\TestAction;
+use Illuminate\Support\Facades\DB;
 use Livewire\Livewire;
 
 // Lot 8, groupe B : module « Import en lot » de l'administration (docs/plans/lot-8.md).
@@ -101,7 +102,20 @@ it('accepte une source vide en brouillon, et la refuse à la soumission', functi
     expect($question)->status->toBe('draft')->source->toBeNull()
         ->and(fn () => app(QuestionWorkflow::class)->submit($question))->toThrow(DomainException::class)
         ->and($question->refresh()->status)->toBe('draft');
-})->with(['vide' => [''], 'à compléter' => ['À compléter'], 'à compléter plus tard' => ['à compléter (voir le musée)']]);
+})->with(['vide' => [''], 'à compléter' => ['À compléter'], 'à compléter plus tard' => ['à compléter (voir le musée)'], 'sans accent' => ['A completer'], 'un accent sur deux' => ['a compléter']]);
+
+it('reconnaît un doublon écrit avec une espace insécable, et enregistre l\'énoncé normalisé', function () {
+    biImport(str_replace(' ?', "\u{00A0}?", BI_VALID));
+    expect(DB::table('question_translations')->sole()->prompt)->toBe('Quelle ville abrite le Temple des Pythons ?');
+
+    // Une question saisie à la main garde ses espaces : la comparaison les normalise aussi en base.
+    DB::table('question_translations')->update(['prompt' => "Quelle ville abrite  le Temple des Pythons\u{202F}?"]);
+    $import = biImport(BI_VALID);
+
+    expect($import)->created_count->toBe(0)
+        ->and(array_column($import->errors, 'reason'))->toBe(['énoncé déjà présent dans la banque'])
+        ->and(Question::count())->toBe(1);
+});
 
 it('refuse plus de 200 lignes, sans rien créer', function () {
     $this->actingAs(biMember(), 'admin');

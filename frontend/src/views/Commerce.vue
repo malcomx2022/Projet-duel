@@ -19,6 +19,8 @@ const confirming = ref<MerchantCoupon | null>(null)
 const busy = ref(false)
 const refusal = ref<{ reason: string | null; message: string } | null>(null)
 const proof = ref<CouponRedemption | null>(null)
+// La preuve est relue depuis un coupon déjà marqué utilisé : ce n'est plus la première présentation au commerçant.
+const reviewed = ref(false)
 const panel = ref<HTMLElement | null>(null)
 
 const day = (date: string): string => new Intl.DateTimeFormat(locale.value, { day: 'numeric', month: 'long', year: 'numeric', timeZone: 'UTC' }).format(new Date(date))
@@ -56,6 +58,8 @@ async function redeem(coupon: MerchantCoupon): Promise<void> {
   refusal.value = null
   try {
     proof.value = await redeemCoupon(coupon.code)
+    // L'état d'avant l'appel, pas le code de la réponse : une confirmation rejouée après une coupure (200) reste une première fois.
+    reviewed.value = coupon.used
     coupon.used = true
     confirming.value = null
     await focusPanel()
@@ -91,9 +95,15 @@ onMounted(load)
 
   <!-- La preuve à montrer au commerçant : tout vient de la réponse du serveur. -->
   <section v-else-if="proof" ref="panel" tabindex="-1" class="text-center pt-4 outline-none" aria-labelledby="proof-title">
-    <Icone nom="ok" class="w-16 h-16 text-feuille inline-block" />
-    <h1 id="proof-title" class="font-titre text-2xl mt-3">{{ t('merchant.proofTitle') }}</h1>
-    <p class="mt-1 text-kaolin/85">{{ t('merchant.proofHint') }}</p>
+    <template v-if="reviewed">
+      <Icone nom="ticket" class="w-16 h-16 text-kaolin/70 inline-block" />
+      <h1 id="proof-title" class="font-titre text-2xl mt-3 bg-rouge text-kaolin rounded-lg px-3 py-2">{{ t('merchant.reviewTitle', { date: moment(proof.redeemed_at) }) }}</h1>
+    </template>
+    <template v-else>
+      <Icone nom="ok" class="w-16 h-16 text-feuille inline-block" />
+      <h1 id="proof-title" class="font-titre text-2xl mt-3">{{ t('merchant.proofTitle') }}</h1>
+      <p class="mt-1 text-kaolin/85">{{ t('merchant.proofHint') }}</p>
+    </template>
 
     <div class="mt-5 bg-indigo rounded-2xl p-4">
       <p class="font-titre text-xl">{{ proof.merchant }}</p>

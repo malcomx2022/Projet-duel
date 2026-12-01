@@ -2,6 +2,8 @@
 import { computed, onBeforeUnmount, onMounted, ref } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { ApiError, errorMessage } from '../api'
+import { refusalOf } from '../merchants'
+import { useSession } from '../stores/session'
 import { getTournaments, registerToTournament, type Tournament } from '../tournaments'
 import Icone from './Icone.vue'
 
@@ -18,6 +20,12 @@ const tournament = ref<Tournament | null>(null)
 const now = ref(Date.now())
 const registering = ref(false)
 const error = ref('')
+// L'inscription exige un numéro vérifié : le profil le dit d'avance, et le serveur tranche (403 phone_unverified).
+const session = useSession()
+const refused = ref(false)
+const needsPhone = computed(() => refused.value || !session.me?.player.phone_verified)
+// L'heure de fin est passée mais la clôture attend : le serveur refuse déjà partie et inscription (409).
+const over = computed(() => tournament.value?.state === 'live' && now.value >= Date.parse(tournament.value.ends_at))
 
 let ticker: number | undefined
 
@@ -62,7 +70,8 @@ async function register(): Promise<void> {
   try {
     tournament.value.me.registered = (await registerToTournament(tournament.value.id)).registered
   } catch (e) {
-    error.value = errorMessage(e)
+    if (refusalOf(e) === 'phone_unverified') refused.value = true
+    else error.value = errorMessage(e)
   }
   // Dans les deux cas, le serveur dit où en est le tournoi (nombre d'inscrits, état).
   await load()
@@ -151,12 +160,19 @@ const prize = computed(() => {
       {{ t('tournament.played', tournament.me.score) }}
     </p>
 
+    <!-- Heure de fin passée, clôture en attente : plus rien à lancer, inscrit ou non. -->
+    <p v-else-if="over" class="mt-3 text-sm" role="status">{{ t('tournament.over') }}</p>
+
     <!-- 1. Pas inscrit : l'inscription reste ouverte jusqu'à l'heure de fin, tournoi en cours compris. -->
     <template v-else-if="!tournament.me.registered">
       <p class="mt-3 text-sm">{{ t('tournament.pitch', tournament.questions_count) }}</p>
       <p v-if="prize" class="mt-1 text-sm font-semibold">{{ prize }}</p>
       <p class="mt-1 text-sm text-kaolin/80">{{ t('tournament.entries', tournament.entries_count) }}</p>
-      <button type="button" class="btn bg-mais text-nuit w-full py-3 mt-3 disabled:opacity-60" :disabled="registering" @click="register">
+      <p v-if="needsPhone" class="mt-3 text-sm">
+        {{ t('tournament.needsPhone') }}
+        <RouterLink :to="{ name: 'telephone' }" class="inline-block underline font-bold py-2">{{ t('phone.title') }}</RouterLink>
+      </p>
+      <button v-else type="button" class="btn bg-mais text-nuit w-full py-3 mt-3 disabled:opacity-60" :disabled="registering" @click="register">
         {{ registering ? t('tournament.registering') : t('tournament.register') }}
       </button>
     </template>

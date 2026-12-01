@@ -52,11 +52,15 @@ class QuestionBatchImporter
 
                     if ($reason === null) {
                         $entry += $shared + ['ref' => "import-{$import->id}-{$number}"];
-                        $prompt = Str::lower(Str::squish($entry['fr']['enonce']));
+                        // L'énoncé s'enregistre normalisé (espaces insécables et multiples ramenés à une espace) :
+                        // c'est sous cette forme que les doublons se comparent, ici et en base.
+                        $entry['fr']['enonce'] = Str::squish($entry['fr']['enonce']);
+                        $prompt = Str::lower($entry['fr']['enonce']);
                         // ponytail: une recherche par ligne, 200 au plus ; à regrouper si l'import grossit.
                         $reason = match (true) {
                             isset($seen[$prompt]) => "énoncé déjà présent à la ligne {$seen[$prompt]}",
-                            QuestionTranslation::whereRaw('lower(prompt) = ?', [$prompt])->exists() => 'énoncé déjà présent dans la banque',
+                            // Normalisé côté base aussi : une question saisie à la main peut porter une espace insécable.
+                            QuestionTranslation::whereRaw("lower(btrim(regexp_replace(prompt, ?, ' ', 'g'))) = ?", ["[\\s\u{00A0}\u{202F}]+", $prompt])->exists() => 'énoncé déjà présent dans la banque',
                             default => $this->importer->check($entry, array_keys($themes), false)[0] ?? null,
                         };
                     }
@@ -98,8 +102,8 @@ class QuestionBatchImporter
             $parts[3] === '' => 'explication vide',
             default => [
                 'bonne_reponse' => (int) $parts[2],
-                // « À compléter » n'est pas une source : le brouillon reste sans source, et ne se soumettra pas ainsi.
-                'source' => preg_match('/^(à compléter.*)?$/iu', $parts[4]) ? null : $parts[4],
+                // « À compléter », avec ou sans accents, n'est pas une source : le brouillon reste sans source, et ne se soumettra pas ainsi.
+                'source' => preg_match('/^([àa] compl[ée]ter.*)?$/iu', $parts[4]) ? null : $parts[4],
                 'fr' => ['enonce' => $parts[0], 'reponses' => $answers, 'explication' => $parts[3]],
             ],
         };

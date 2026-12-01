@@ -3,6 +3,7 @@
 use App\Enums\AdminRole;
 use App\Filament\Pages\ViewSponsorReports;
 use App\Filament\Resources\ApiKeys\Pages\ManageApiKeys;
+use App\Filament\Resources\Sponsors\Pages\ManageSponsors;
 use App\Models\AdminUser;
 use App\Models\AuditLog;
 use App\Models\Duel;
@@ -442,4 +443,46 @@ it('purge le détail des affichages 90 jours après le gel, sans toucher au bila
 
     expect(DB::table('sponsor_exposures')->pluck('sponsor_id')->all())->toBe([$live->id])
         ->and(srReport($sponsor))->toBe($frozen);
+});
+
+// --- Relecture indépendante (groupe K) ---
+
+it('répond la même chose sans clé, que le sponsor existe ou non', function () {
+    $sponsor = srSponsor();
+    srClose($sponsor);
+
+    $known = $this->getJson("/api/v1/partner/reports/sponsors/{$sponsor->id}")->assertUnauthorized();
+    $unknown = $this->getJson('/api/v1/partner/reports/sponsors/999999')->assertUnauthorized();
+
+    expect($unknown->getContent())->toBe($known->getContent());
+});
+
+it('garde la saison close dans un bilan figé, et ne laisse plus changer la saison de la fiche', function () {
+    $sponsor = srSponsor();
+    $vodun = $sponsor->season_id;
+    $other = srSeason('Gaani', 'scheduled');
+    srClose($sponsor);
+
+    // Depuis la fiche : le champ est désactivé, la saison ne bouge pas.
+    $this->actingAs(srMember(), 'admin');
+    Livewire::test(ManageSponsors::class)->callAction(TestAction::make('edit')->table($sponsor), ['season_id' => $other->id, 'contact' => 'autre@sponsor.example']);
+    expect($sponsor->refresh())->season_id->toBe($vodun)->contact->toBe('autre@sponsor.example');
+
+    // Et si la fiche est rattachée ailleurs par un autre chemin, le bilan figé garde la saison qu'il mesure.
+    $sponsor->forceFill(['season_id' => $other->id])->save();
+    expect(srReport($sponsor->refresh())['season']['name'])->toBe('Vodun');
+});
+
+it('fige aussi le sponsor principal de la saison, même si sa fiche n\'y est pas rattachée', function () {
+    $season = Season::where('name', 'Vodun')->first();
+    $main = srSponsor(['name' => 'Sponsor principal', 'season_id' => null, 'theme' => null]);
+    $season->forceFill(['sponsor_id' => $main->id])->save();
+    srDuel(srSponsor(['status' => 'prospect']), null, ['mode' => 'challenge']); // un défi relevé de la saison
+
+    app(Seasons::class)->close($season);
+
+    expect(srReport($main))->frozen_at->toBe('2027-01-10T12:00:00Z')
+        ->season->toMatchArray(['name' => 'Vodun'])
+        ->metrics->toMatchArray(['challenges_accepted' => 1])
+        ->and(SponsorReport::sole())->sponsor_id->toBe($main->id)->season_id->toBe($season->id);
 });

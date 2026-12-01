@@ -19,7 +19,8 @@ Schedule::command('payments:expire')->everyFiveMinutes()->withoutOverlapping();
 Schedule::command('model:prune')->dailyAt('03:30')->timezone(config('duel.timezone'))->withoutOverlapping();
 
 // Tournois (lot 8) : ouverture et clôture à l'heure dite. Chaque minute : un tournoi commence à l'heure annoncée.
-Schedule::command('tournaments:tick')->everyMinute()->withoutOverlapping();
+// Verrou de cinq minutes, pas des vingt-quatre heures par défaut : un processus tué ne bloque pas la tâche une journée.
+Schedule::command('tournaments:tick')->everyMinute()->withoutOverlapping(5);
 
 // Campagnes de notifications (lot 8) : une campagne programmée part à la minute dite.
-Schedule::command('notifications:dispatch')->everyMinute()->withoutOverlapping();
+Schedule::command('notifications:dispatch')->everyMinute()->withoutOverlapping(5);

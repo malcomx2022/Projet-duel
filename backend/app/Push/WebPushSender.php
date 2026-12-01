@@ -21,7 +21,10 @@ class WebPushSender implements PushSender
 
     private ?WebPush $webPush = null;
 
-    /** @param  ClientInterface|null  $client  Remplacé dans les tests ; sinon Guzzle, sans redirection suivie */
+    /**
+     * @param  ClientInterface|null  $client  Remplacé dans les tests ; sinon Guzzle, sans redirection suivie, et
+     *                                        5 s par appel : dix appareils (push.max_per_player) tiennent sous les 60 s de Horizon
+     */
     public function __construct(private ?ClientInterface $client = null) {}
 
     public function send(PushSubscription $subscription, string $payload): bool
@@ -35,7 +38,7 @@ class WebPushSender implements PushSender
                 'privateKey' => (string) config('push.vapid.private_key'),
             ]],
             ['TTL' => self::TTL],
-            $this->client ?? new Client(['allow_redirects' => false, 'connect_timeout' => 5, 'timeout' => 10]),
+            $this->client ?? new Client(['allow_redirects' => false, 'connect_timeout' => 5, 'timeout' => 5]),
         );
 
         $report = $this->webPush->sendOneNotification(new Subscription(

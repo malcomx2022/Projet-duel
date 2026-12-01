@@ -17,7 +17,14 @@ class SendCampaignNotification implements ShouldQueue
 
     public int $tries = 3;
 
-    public function __construct(public int $campaignId, public string $playerId) {}
+    /** Secondes d'attente avant le deuxième, puis le troisième essai : un fournisseur en panne a le temps de revenir. */
+    public array $backoff = [60, 300];
+
+    public function __construct(public int $campaignId, public string $playerId)
+    {
+        // File à part (config/horizon.php) : une campagne ne retarde jamais le code de vérification du téléphone.
+        $this->onQueue('campaigns');
+    }
 
     public function handle(Notifications $notifications, SmsSender $sender): void
     {

@@ -199,7 +199,9 @@ return [
     'defaults' => [
         'supervisor-1' => [
             'connection' => 'redis',
-            'queue' => ['default'],
+            // « campaigns » : les envois de campagne (SendCampaignNotification). Avec « balance: auto », chaque file garde
+            // ses propres processus : une campagne ne retarde pas le code de vérification du téléphone, sur « default ».
+            'queue' => ['default', 'campaigns'],
             'balance' => 'auto',
             'autoScalingStrategy' => 'time',
             'maxProcesses' => 1,

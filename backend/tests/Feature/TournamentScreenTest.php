@@ -14,6 +14,7 @@ use App\Services\Tournaments;
 use Database\Factories\QuestionFactory;
 use Filament\Actions\Testing\TestAction;
 use Livewire\Livewire;
+use Symfony\Component\HttpKernel\Exception\HttpException;
 
 // Lot 8, groupe F : GET /tournaments et module « Tournois » de l'administration (docs/plans/lot-8.md).
 // Les aides tnOn(), tnTournament(), tnLive(), tnRegister(), tnStart() et tnPlay() sont dans TournamentTest,
@@ -144,13 +145,14 @@ it('affiche les colonnes et les statuts de la démo', function () {
 it('crée un tournoi programmé, à l\'heure de Cotonou, sans aucun champ de prix', function () {
     $this->actingAs(tsMember(), 'admin');
     $season = Season::forceCreate(['name' => 'Vodun', 'starts_on' => '2026-12-28', 'ends_on' => '2027-01-17', 'status' => 'active']);
+    config(['duel.country' => 'TG']); // l'édition vient de la configuration, pas de la valeur par défaut de la base
 
     Livewire::test(ManageTournaments::class)
         ->callAction('create', ['name' => 'Tournoi du samedi', 'season_id' => $season->id, 'sponsor_id' => null, 'starts_at' => '2027-01-16 18:00', 'ends_at' => '2027-01-16 18:30'])
         ->assertHasNoActionErrors();
 
     $tournament = Tournament::sole();
-    expect($tournament->refresh())->name->toBe('Tournoi du samedi')->status->toBe('scheduled')->country->toBe('BJ')->question_ids->toBeNull()
+    expect($tournament->refresh())->name->toBe('Tournoi du samedi')->status->toBe('scheduled')->country->toBe('TG')->question_ids->toBeNull()
         ->and($tournament->starts_at->toDateTimeString())->toBe('2027-01-16 17:00:00') // 18 h à Cotonou
         ->and($tournament->ends_at->toDateTimeString())->toBe('2027-01-16 17:30:00')
         ->and(AuditLog::where('action', 'tournament.created')->count())->toBe(1);
@@ -238,3 +240,16 @@ it('rattache un lot à un tournoi depuis le module Lots', function () {
     expect(Reward::sole()->tournament_id)->toBe($tournament->id)
         ->and($tournament->rewards()->sole()->label)->toBe('Repas pour deux');
 });
+
+// Relecture indépendante (groupe K) : le bouton caché ne suffit pas, l'action revérifie la politique.
+it('refuse « Lancer » et « Clore » au commercial, même appelés sans passer par le bouton', function (string $action, string $status) {
+    tnOn();
+    $this->actingAs(tsMember(AdminRole::Sales), 'admin');
+    $tournament = tnTournament();
+    $tournament->forceFill(['status' => $status, 'question_ids' => [1]])->saveQuietly();
+
+    $call = fn () => Livewire::test(ManageTournaments::class)->instance()->getTable()->getAction($action)->record($tournament)->call();
+
+    expect($call)->toThrow(fn (HttpException $refusal) => expect($refusal->getStatusCode())->toBe(403))
+        ->and($tournament->refresh()->status)->toBe($status);
+})->with([['open', 'scheduled'], ['close', 'live']]);

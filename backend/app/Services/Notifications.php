@@ -76,7 +76,9 @@ class Notifications
 
     /**
      * Envoie la campagne : une tâche en file par destinataire. Elle ne part qu'une fois : son statut se relit
-     * sous verrou. Au-delà du budget de SMS du jour, les destinataires restants d'une campagne par SMS ne sont pas
+     * sous verrou. La mise en file se fait dans la transaction : si elle échoue, la campagne n'est pas marquée
+     * « Envoyée » et repart ; une tâche déjà partie retrouve sa place (claim), personne n'est joint deux fois.
+     * Au-delà du budget de SMS du jour, les destinataires restants d'une campagne par SMS ne sont pas
      * mis en file ; la notification du navigateur ne coûte rien et ne connaît pas ce budget.
      *
      * @param  bool  $manual  « Envoyer maintenant » refuse une cible vide ; la tâche planifiée la marque envoyée, à zéro
@@ -85,7 +87,7 @@ class Notifications
      */
     public function send(NotificationCampaign $campaign, bool $manual = true): NotificationCampaign
     {
-        [$campaign, $queued] = DB::transaction(function () use ($campaign, $manual): array {
+        return DB::transaction(function () use ($campaign, $manual): NotificationCampaign {
             $campaign = NotificationCampaign::lockForUpdate()->findOrFail($campaign->id);
 
             if ($campaign->status === 'sent') {
@@ -117,14 +119,12 @@ class Notifications
                 'channel' => $campaign->channel, 'recipients' => $ids->count(), 'over_budget' => $campaign->skipped_count,
             ]);
 
-            return [$campaign, $queued];
+            foreach ($queued as $playerId) {
+                SendCampaignNotification::dispatch($campaign->id, $playerId);
+            }
+
+            return $campaign;
         });
-
-        foreach ($queued as $playerId) {
-            SendCampaignNotification::dispatch($campaign->id, $playerId);
-        }
-
-        return $campaign;
     }
 
     /**
@@ -142,6 +142,10 @@ class Notifications
                 $done[] = __('admin.notifications.tick_sent', ['title' => $sent->title, 'count' => $sent->recipients_count]);
             } catch (DomainException $refusal) {
                 $done[] = __('admin.notifications.tick_refused', ['title' => $campaign->title, 'reason' => $refusal->getMessage()]);
+            } catch (Throwable $failure) {
+                // Une panne (file injoignable…) n'arrête pas les campagnes suivantes : celle-ci reste programmée et repart.
+                report($failure);
+                $done[] = __('admin.notifications.tick_refused', ['title' => $campaign->title, 'reason' => $failure->getMessage()]);
             }
         }
 
@@ -211,7 +215,7 @@ class Notifications
     public function subscribeDevice(Player $player, string $endpoint, array $keys): void
     {
         PushSubscription::upsert(
-            [['player_id' => $player->id, 'endpoint' => $endpoint, 'p256dh' => $keys['p256dh'], 'auth' => $keys['auth']]],
+            [['player_id' => $player->id, 'endpoint' => $this->endpoint($endpoint), 'p256dh' => $keys['p256dh'], 'auth' => $keys['auth']]],
             ['endpoint'], ['player_id', 'p256dh', 'auth', 'updated_at'],
         );
 
@@ -223,7 +227,13 @@ class Notifications
     /** Retire un appareil du joueur (DELETE /push-subscriptions), jamais celui d'un autre. */
     public function unsubscribeDevice(Player $player, string $endpoint): void
     {
-        $player->pushSubscriptions()->where('endpoint', $endpoint)->delete();
+        $player->pushSubscriptions()->where('endpoint', $this->endpoint($endpoint))->delete();
+    }
+
+    /** L'hôte en minuscules : la même adresse écrite autrement reste la même ligne, à l'abonnement comme au retrait. */
+    private function endpoint(string $endpoint): string
+    {
+        return preg_replace_callback('#^https://[^/]+#i', fn (array $origin): string => strtolower($origin[0]), $endpoint);
     }
 
     /** Le lien à la fin de chaque SMS : la PWA y lit le jeton et appelle POST /notifications/unsubscribe. */

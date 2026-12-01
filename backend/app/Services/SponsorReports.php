@@ -23,13 +23,15 @@ class SponsorReports
     public const STATUSES = ['signed', 'paid'];
 
     /**
-     * Ce qui se fige : mesures d'audience et tournois du sponsor, pour sa saison (sponsors.season_id).
+     * Ce qui se fige : mesures d'audience et tournois du sponsor, pour sa saison (sponsors.season_id), ou pour
+     * la saison qui se clôt quand il en est le sponsor principal sans y être rattaché.
      * Le bilan provisoire et le bilan figé passent tous deux par ici.
      *
      * @return array{metrics: array<string, int>, tournaments: list<array{name: string, starts_at: string, entries: int, played: int}>}
      */
-    public function measure(Sponsor $sponsor): array
+    public function measure(Sponsor $sponsor, ?int $seasonId = null): array
     {
+        $seasonId ??= $sponsor->season_id;
         $metrics = [];
 
         // Sans logo, rien n'a jamais été servi : la mesure n'existe pas, elle ne vaut pas zéro.
@@ -39,8 +41,8 @@ class SponsorReports
             $metrics['logo_views'] = $exposures->count();
         }
 
-        if ($sponsor->season_id !== null) {
-            $duels = DB::table('duels')->where('season_id', $sponsor->season_id)->whereNull('deleted_at');
+        if ($seasonId !== null) {
+            $duels = DB::table('duels')->where('season_id', $seasonId)->whereNull('deleted_at');
 
             if ($sponsor->theme !== null) {
                 $metrics['themed_duels'] = (clone $duels)->where('state', 'finished')->whereNotIn('mode', ['daily', 'tournament'])
@@ -69,15 +71,20 @@ class SponsorReports
     }
 
     /**
-     * Fige le bilan de chaque sponsor signé ou payé de la saison. Appelé par Seasons::close, dans sa transaction.
+     * Fige le bilan de chaque sponsor signé ou payé de la saison, et celui de son sponsor principal
+     * (seasons.sponsor_id) même si sa fiche n'y est pas rattachée. Appelé par Seasons::close, dans sa transaction.
      * Un bilan déjà figé ne se réécrit pas.
      */
     public function freeze(Season $season): void
     {
-        foreach (Sponsor::where('season_id', $season->id)->whereIn('status', self::STATUSES)->orderBy('id')->get() as $sponsor) {
+        $sponsors = Sponsor::whereIn('status', self::STATUSES)
+            ->where(fn ($query) => $query->where('season_id', $season->id)->orWhere('id', $season->sponsor_id))
+            ->orderBy('id')->get();
+
+        foreach ($sponsors as $sponsor) {
             $report = SponsorReport::firstOrCreate(
                 ['sponsor_id' => $sponsor->id],
-                ['season_id' => $season->id, 'metrics' => $this->measure($sponsor), 'frozen_at' => now()],
+                ['season_id' => $season->id, 'metrics' => $this->measure($sponsor, $season->id), 'frozen_at' => now()],
             );
 
             if ($report->wasRecentlyCreated) {
@@ -95,7 +102,8 @@ class SponsorReports
     public function report(Sponsor $sponsor): array
     {
         $frozen = SponsorReport::where('sponsor_id', $sponsor->id)->first();
-        $season = $sponsor->season;
+        // Figé, le bilan garde la saison qu'il mesure, même si la fiche a été rattachée ailleurs depuis.
+        $season = $frozen ? Season::find($frozen->season_id) : $sponsor->season;
 
         return [
             'sponsor' => $sponsor->name,

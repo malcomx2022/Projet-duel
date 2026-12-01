@@ -195,11 +195,26 @@ it('refuse toute adresse qui n\'est pas celle d\'un service de push connu, en ht
     'hôte connu après une barre inverse' => ['https://evil.example\\@fcm.googleapis.com/abc'],
     'hôte connu dans le chemin' => ['https://evil.example/web.push.apple.com/abc'],
     'port' => ['https://fcm.googleapis.com:8443/abc'],
+    'fragment' => ['https://fcm.googleapis.com/fcm/send/abc#fragment'],
+    'hôte qui commence par un point' => ['https://.push.apple.com/abc'],
+    'deux points de suite dans l\'hôte' => ['https://web..push.apple.com/abc'],
     'domaine Apple nu' => ['https://push.apple.com.evil.example/abc'],
     'sans chemin' => ['https://fcm.googleapis.com'],
     'trop longue' => ['https://fcm.googleapis.com/'.str_repeat('a', 1000)],
     'pas une adresse' => ['bonjour'],
 ]);
+
+it('range l\'hôte en minuscules : la même adresse écrite autrement reste le même appareil, à l\'abonnement comme au retrait', function () {
+    $player = Player::factory()->create();
+    $shouted = str_replace('fcm.googleapis.com', 'FCM.GoogleAPIs.com', PN_FCM);
+
+    $this->actingAs($player, 'sanctum')->postJson('/api/v1/push-subscriptions', pnBody($shouted))->assertNoContent();
+    $this->postJson('/api/v1/push-subscriptions', pnBody())->assertNoContent();
+    expect(PushSubscription::sole()->endpoint)->toBe(PN_FCM); // le chemin garde sa casse
+
+    $this->deleteJson('/api/v1/push-subscriptions', ['endpoint' => $shouted])->assertNoContent();
+    expect(PushSubscription::count())->toBe(0);
+});
 
 it('refuse des clés absentes ou mal formées', function (array $keys) {
     $this->actingAs(Player::factory()->create(), 'sanctum')

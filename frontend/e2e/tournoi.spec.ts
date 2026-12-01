@@ -54,7 +54,7 @@ test('une autre erreur de l\'appel ne casse pas l\'accueil', async ({ page }) =>
 
 test('inscription ouverte : date à l\'heure du téléphone, gratuité, lot du sponsor, inscrits', async ({ page }) => {
   await signedIn(page)
-  const game = await mockGame(page, { tournaments: [tournament()] })
+  const game = await mockGame(page, { phoneVerified: true, tournaments: [tournament()] })
   await page.goto('/')
 
   await expect(block(page)).toHaveAttribute('data-state', 'scheduled')
@@ -86,7 +86,7 @@ test('inscription ouverte : lot sans sponsor, puis sans lot', async ({ page }) =
 test('s\'inscrire : appel sans corps, puis l\'état « inscrit » avec le compte à rebours', async ({ page }) => {
   await page.clock.install({ time: new Date('2027-01-07T13:48:00Z') })
   await signedIn(page)
-  const game = await mockGame(page, { tournaments: [tournament()] })
+  const game = await mockGame(page, { phoneVerified: true, tournaments: [tournament()] })
   await page.goto('/')
 
   await block(page).getByRole('button', { name: "S'inscrire" }).click()
@@ -141,7 +141,11 @@ test('à l\'heure de l\'ouverture, le serveur est relu et dit si l\'épreuve est
   await expect(block(page).getByRole('link', { name: 'Jouer ma partie' })).toBeVisible()
 })
 
+// « En cours » se lit pendant la fenêtre de l'épreuve : passé l'heure de fin, le bloc ne propose plus rien.
+const during = { time: new Date('2027-01-09T17:10:00Z') }
+
 test('en cours : bloc rouge, « Jouer ma partie » lance la partie du tournoi sur l\'écran de duel', async ({ page }) => {
+  await page.clock.install(during)
   await signedIn(page)
   const game = await mockGame(page, { tournaments: [tournament({ state: 'live', me: { registered: true } })] })
   await page.goto('/')
@@ -171,8 +175,9 @@ test('en cours : bloc rouge, « Jouer ma partie » lance la partie du tournoi su
 })
 
 test('en cours, pas encore inscrit : s\'inscrire d\'abord, puis jouer', async ({ page }) => {
+  await page.clock.install(during)
   await signedIn(page)
-  const game = await mockGame(page, { tournaments: [tournament({ state: 'live' })] })
+  const game = await mockGame(page, { phoneVerified: true, tournaments: [tournament({ state: 'live' })] })
   await page.goto('/')
 
   await expect(block(page).getByText("En cours · jusqu'à 18:30")).toBeVisible()
@@ -183,7 +188,53 @@ test('en cours, pas encore inscrit : s\'inscrire d\'abord, puis jouer', async ({
   expect(game.to(entries)[0].body).toBeNull()
 })
 
+test('en cours, heure de fin passée : plus de bouton, le classement arrive', async ({ page }) => {
+  await page.clock.install({ time: new Date('2027-01-09T17:29:30Z') })
+  await signedIn(page)
+  // Le serveur n'a pas encore clos : le tournoi reste « live », mais il refuserait la partie (409).
+  const game = await mockGame(page, { tournaments: [tournament({ state: 'live', me: { registered: true } })] })
+  await page.goto('/')
+
+  await expect(block(page).getByRole('link', { name: 'Jouer ma partie' })).toBeVisible()
+
+  await page.clock.fastForward(60_000)
+  await expect(block(page).getByRole('status')).toHaveText("L'épreuve est finie. Le classement arrive.")
+  await expect(block(page).getByRole('link')).toHaveCount(0)
+  await expect(block(page).getByRole('button')).toHaveCount(0)
+  expect(game.to('/duels')).toHaveLength(0)
+})
+
+test('numéro non vérifié : une phrase et le lien vers le téléphone à la place du bouton', async ({ page }) => {
+  await signedIn(page)
+  const game = await mockGame(page, { tournaments: [tournament()] })
+  await page.goto('/')
+
+  await expect(block(page).getByText("Il faut un numéro vérifié pour s'inscrire au tournoi.")).toBeVisible()
+  await expect(block(page).getByRole('button')).toHaveCount(0)
+  await block(page).getByRole('link', { name: 'Vérifier mon numéro' }).click()
+
+  await expect(page).toHaveURL(/#\/telephone$/)
+  expect(game.to(entries)).toHaveLength(0)
+})
+
+test('le serveur refuse quand même (403 phone_unverified) : le même message, pas une erreur brute', async ({ page }) => {
+  await signedIn(page)
+  await mockGame(page, { phoneVerified: true, tournaments: [tournament()] })
+  await page.route(`**/api/v1${entries}`, (route) =>
+    route.fulfill({ status: 403, json: { error: { code: 'forbidden', message: 'Refusé.', details: { reason: 'phone_unverified' } } } }),
+  )
+  await page.goto('/')
+
+  await block(page).getByRole('button', { name: "S'inscrire" }).click()
+
+  await expect(block(page).getByText("Il faut un numéro vérifié pour s'inscrire au tournoi.")).toBeVisible()
+  await expect(block(page).getByRole('link', { name: 'Vérifier mon numéro' })).toBeVisible()
+  await expect(block(page).getByRole('button')).toHaveCount(0)
+  await expect(page.getByRole('alert')).toHaveCount(0)
+})
+
 test('en cours, partie commencée : elle se reprend par l\'écran de duel', async ({ page }) => {
+  await page.clock.install(during)
   await signedIn(page)
   const game = await mockGame(page, { tournaments: [tournament({ state: 'live', me: { registered: true, played: true } })] })
   // Le serveur refuse d'en lancer une seconde et donne l'identifiant de la partie commencée.

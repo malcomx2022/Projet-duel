@@ -8,14 +8,17 @@ use Illuminate\Http\Request;
 use Symfony\Component\HttpFoundation\Response;
 use Symfony\Component\HttpKernel\Exception\ServiceUnavailableHttpException;
 
-/** Le réglage « maintenance » ferme l'API du jeu. Le point de santé reste ouvert pour la surveillance. */
+/**
+ * Le réglage « maintenance » ferme l'API du jeu. Le point de santé reste ouvert pour la surveillance,
+ * et le désabonnement des campagnes aussi : le lien d'un SMS déjà parti doit toujours aboutir.
+ */
 class CheckMaintenance
 {
     public function __construct(private Settings $settings) {}
 
     public function handle(Request $request, Closure $next): Response
     {
-        if ($request->is('api/*') && ! $request->is('api/v1/health') && $this->settings->get('maintenance', false)) {
+        if ($request->is('api/*') && ! $request->is('api/v1/health', 'api/v1/notifications/unsubscribe') && $this->settings->get('maintenance', false)) {
             throw new ServiceUnavailableHttpException;
         }
 

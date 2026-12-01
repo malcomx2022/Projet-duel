@@ -4,6 +4,7 @@ namespace App\Filament\Resources\Sponsors;
 
 use App\Filament\Resources\Sponsors\Pages\ManageSponsors;
 use App\Models\Sponsor;
+use App\Models\SponsorReport;
 use App\Services\Sponsors;
 use DomainException;
 use Filament\Actions\Action;
@@ -88,6 +89,8 @@ class SponsorResource extends Resource
                 Select::make('season_id')
                     ->label(__('admin.sponsors.season'))
                     ->relationship('season', 'name')
+                    // Bilan figé : la saison ne se change plus, le bilan en dépend.
+                    ->disabled(fn (?Sponsor $record): bool => $record !== null && SponsorReport::where('sponsor_id', $record->id)->exists())
                     ->placeholder(__('admin.none')),
                 TextInput::make('contact')
                     ->label(__('admin.sponsors.contact'))

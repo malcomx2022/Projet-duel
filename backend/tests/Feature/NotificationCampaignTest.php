@@ -23,6 +23,7 @@ use Illuminate\Support\Facades\Queue;
 use Illuminate\Support\Facades\RateLimiter;
 use Illuminate\Support\Str;
 use Livewire\Livewire;
+use Symfony\Component\HttpKernel\Exception\HttpException;
 
 // Lot 8, groupe I : campagnes de notifications (docs/plans/lot-8.md, constats 6 et 29 à 33).
 // Les aides gamer() et expectContract() sont dans DuelMatchTest et ContractTest.
@@ -351,6 +352,9 @@ it('met en file une tâche par destinataire, qui ne porte ni numéro ni message'
     $campaign = ncSend(ncCampaign());
 
     Queue::assertPushed(SendCampaignNotification::class, 2);
+    // File à part : une campagne ne retarde pas le code de vérification du téléphone, resté sur « default ».
+    Queue::assertPushedOn('campaigns', SendCampaignNotification::class);
+    expect(Queue::pushed(SendCampaignNotification::class)->first()->backoff)->toBe([60, 300]);
     expect(Queue::pushed(SendCampaignNotification::class)->map(fn ($job) => ['campaignId' => $job->campaignId, 'playerId' => $job->playerId])->all())
         ->toEqualCanonicalizing(collect($players)->map(fn ($player) => ['campaignId' => $campaign->id, 'playerId' => $player->id])->all())
         ->and(serialize(Queue::pushed(SendCampaignNotification::class)->first()))->not->toContain($players[0]->phone, $players[1]->phone);
@@ -579,7 +583,8 @@ it('montre le budget de SMS de campagne dans les réglages, créé par la migrat
 it('planifie l\'envoi chaque minute', function () {
     $event = collect(app(Schedule::class)->events())->first(fn ($event) => str_contains($event->command, 'notifications:dispatch'));
 
-    expect($event?->expression)->toBe('* * * * *');
+    // Verrou de cinq minutes : un processus tué ne bloque pas la tâche une journée.
+    expect($event?->expression)->toBe('* * * * *')->and($event->expiresAt)->toBe(5);
 });
 
 it('purge les envois après 90 jours', function () {
@@ -595,4 +600,34 @@ it('purge les envois après 90 jours', function () {
 
     expect(NotificationDelivery::count())->toBe(1)
         ->and(NotificationDelivery::sole()->created_at->gt(now()->subDays(90)))->toBeTrue();
+});
+
+// --- Relecture indépendante (groupe K) ---
+
+it('refuse « Programmer » et « Envoyer maintenant » à qui n\'a pas le droit, même appelés sans passer par le bouton', function (string $action, string $status) {
+    $this->actingAs(ncMember(), 'admin');
+    $campaign = ncCampaign(['status' => $status]);
+    $table = Livewire::test(ManageNotificationCampaigns::class)->instance()->getTable();
+
+    $this->actingAs(ncMember(AdminRole::Support), 'admin');
+
+    expect(fn () => $table->getAction($action)->record($campaign)->call())
+        ->toThrow(fn (HttpException $refusal) => expect($refusal->getStatusCode())->toBe(403))
+        ->and($campaign->refresh()->status)->toBe($status);
+})->with([['schedule', 'draft'], ['send', 'scheduled']]);
+
+it('laisse la campagne programmée si la mise en file échoue, et passe à la suivante', function () {
+    ncPlayer();
+    $first = ncCampaign(['status' => 'scheduled', 'scheduled_at' => '2027-01-03 11:58:00']);
+    $second = ncCampaign(['title' => 'Seconde campagne', 'status' => 'scheduled', 'scheduled_at' => '2027-01-03 11:59:00']);
+    Queue::shouldReceive('connection')->andThrow(new RuntimeException('File injoignable.'));
+
+    $this->artisan('notifications:dispatch')
+        ->expectsOutputToContain('En attente : La saison Vodun commence (File injoignable.)')
+        ->expectsOutputToContain('En attente : Seconde campagne (File injoignable.)')
+        ->assertSuccessful();
+
+    expect($first->refresh())->status->toBe('scheduled')->sent_at->toBeNull()
+        ->and($second->refresh()->status)->toBe('scheduled')
+        ->and(AuditLog::where('action', 'notification_campaign.sent')->count())->toBe(0);
 });

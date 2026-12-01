@@ -68,6 +68,7 @@ it('ne sert rien sans sponsor principal, et ne compte rien sans logo', function 
 
     // La saison du jeu de données n'a pas de sponsor.
     $season = Season::current();
+    $season->forceFill(['status' => 'active'])->save();
     expect(spxHome($player)['sponsor'])->toBeNull()->and(spxBoard($player))->toBeNull();
 
     // Sponsor sans logo : son nom, rien de compté.
@@ -167,4 +168,36 @@ it('enregistre le thème sponsorisé depuis la fiche', function () {
         ->assertHasNoActionErrors();
 
     expect($sponsor->refresh()->theme)->toBe('heritage');
+});
+
+// --- Relecture indépendante (groupe K) ---
+
+it('ne sert ni ne compte le sponsor d\'une saison seulement programmée', function () {
+    $sponsor = Sponsor::create(['name' => 'Sponsor exemple A', 'tier' => 'gold', 'amount' => 750000, 'status' => 'paid', 'logo_path' => 'sponsors/logo.png']);
+    Season::query()->update(['status' => 'scheduled', 'sponsor_id' => $sponsor->id]);
+    $player = gamer();
+
+    expect(spxHome($player))->toMatchArray(['name' => 'Vodun', 'sponsor' => null])
+        ->and(spxBoard($player))->toBeNull()
+        ->and(spxRows())->toBe([]);
+
+    Season::query()->update(['status' => 'active']);
+    expect(spxHome($player)['sponsor']['name'])->toBe('Sponsor exemple A')->and(spxRows())->toHaveCount(1);
+});
+
+it('rend l\'accueil même si l\'affichage ne peut pas être noté, et le note au passage suivant', function () {
+    spxSponsor();
+    $player = gamer();
+    $down = true;
+    DB::connection()->beforeExecuting(function (string $query) use (&$down) {
+        if ($down && str_starts_with($query, 'insert') && str_contains($query, 'sponsor_exposures')) {
+            throw new RuntimeException('Base indisponible.');
+        }
+    });
+
+    expect(spxHome($player)['sponsor']['name'])->toBe('Sponsor exemple A')->and(spxRows())->toBe([]);
+
+    $down = false;
+    spxHome($player);
+    expect(spxRows())->toHaveCount(1);
 });

@@ -244,6 +244,7 @@ paths:
       description: >
         Sans jeton de joueur : le jeton signé du lien reçu à la fin de chaque SMS de campagne fait foi.
         Répond 204 que le jeton soit connu ou non : la réponse ne dit pas si un compte existe.
+        Répond aussi en maintenance, et ne se coupe pas dans « Points d'accès ».
       operationId: unsubscribeNotifications
       requestBody:
         required: true
@@ -571,7 +572,8 @@ paths:
                   description: >-
                     Lance la partie du joueur dans ce tournoi (mode tournament) : une seule, pendant la fenêtre,
                     pour un inscrit. Incompatible avec « mode » et « challenge ». 409 si le tournoi n'est pas en
-                    cours, si le joueur n'est pas inscrit ou s'il a déjà joué ; 503 si les tournois sont coupés.
+                    cours, si le joueur n'est pas inscrit ou s'il a déjà joué ; 403 (details.reason phone_unverified)
+                    si son téléphone n'est pas vérifié ; 503 si les tournois sont coupés.
       responses:
         '201':
           description: Duel créé ou rejoint.
@@ -998,7 +1000,8 @@ paths:
       summary: S'inscrire à un tournoi
       description: >
         Inscription gratuite, ouverte jusqu'à l'heure de fin du tournoi. Aucun achat ne l'ouvre ni ne
-        l'améliore. La partie se lance ensuite par POST /duels avec « tournament ».
+        l'améliore. Le téléphone du joueur doit être vérifié (403 sinon). La partie se lance ensuite par
+        POST /duels avec « tournament ».
         503 endpoint_disabled tant que les tournois sont coupés dans les réglages.
       operationId: registerToTournament
       security:
@@ -1020,6 +1023,11 @@ paths:
             application/json:
               schema: { $ref: '#/components/schemas/TournamentEntryEnvelope' }
         '401': { $ref: '#/components/responses/Error' }
+        '403':
+          description: Téléphone non vérifié. details.reason vaut phone_unverified.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Error' }
         '404':
           description: Tournoi inconnu, ou d'une autre édition.
           content:

@@ -129,7 +129,7 @@ class QuestionImporter
             // Identifiant de l'événement de la saison (seasons.event), par exemple « vodun_days »
             'evenement' => ['nullable', 'string', 'regex:/^[a-z0-9_]+$/'],
             // « À compléter » n'est pas une source
-            'source' => $requireSource ? ['required', 'string', 'not_regex:/^\s*à compléter/iu'] : ['nullable', 'string'],
+            'source' => $requireSource ? ['required', 'string', 'not_regex:/^\s*[àa] compl[ée]ter/iu'] : ['nullable', 'string'],
             'fr' => ['required', 'array'],
             'fr.enonce' => ['required', 'string'],
             'fr.reponses' => ['required', 'array', 'size:4'],

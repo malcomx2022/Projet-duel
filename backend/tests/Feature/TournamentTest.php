@@ -44,14 +44,25 @@ function tnTournament(array $attributes = []): Tournament
     ])->refresh();
 }
 
+/** Les joueurs de ces tests ont un téléphone vérifié : l'inscription et la partie l'exigent. */
+function tnVerified(Player $player): Player
+{
+    static $n = 0;
+    if ($player->phone_verified_at === null) {
+        $player->forceFill(['phone' => '+22901980'.str_pad((string) ++$n, 5, '0', STR_PAD_LEFT), 'phone_verified_at' => now()])->save();
+    }
+
+    return $player;
+}
+
 function tnRegister(Player $player, Tournament $tournament): TestResponse
 {
-    return test()->actingAs($player, 'sanctum')->postJson("/api/v1/tournaments/{$tournament->id}/entries");
+    return test()->actingAs(tnVerified($player), 'sanctum')->postJson("/api/v1/tournaments/{$tournament->id}/entries");
 }
 
 function tnStart(Player $player, Tournament $tournament): TestResponse
 {
-    return test()->actingAs($player, 'sanctum')->postJson('/api/v1/duels', ['tournament' => $tournament->id]);
+    return test()->actingAs(tnVerified($player), 'sanctum')->postJson('/api/v1/duels', ['tournament' => $tournament->id]);
 }
 
 /** Le joueur joue toute sa partie : juste ou faux, en $ms millisecondes par question. */
@@ -132,6 +143,7 @@ it('répond 404 pour un tournoi inconnu ou d\'une autre édition, 401 sans joueu
 // --- Ouverture et clôture à l'heure ---
 
 it('ouvre à l\'heure dite par la tâche planifiée, pas avant, et tire alors la série', function () {
+    tnOn();
     $tournament = tnTournament();
 
     $this->travelTo('2027-01-09 16:59:00');
@@ -153,10 +165,12 @@ it('ouvre à l\'heure dite par la tâche planifiée, pas avant, et tire alors la
 it('planifie la tâche chaque minute', function () {
     $event = collect(app(Schedule::class)->events())->first(fn ($event) => str_contains($event->command, 'tournaments:tick'));
 
-    expect($event?->expression)->toBe('* * * * *');
+    // Verrou de cinq minutes : un processus tué ne bloque pas la tâche une journée.
+    expect($event?->expression)->toBe('* * * * *')->and($event->expiresAt)->toBe(5);
 });
 
 it('n\'ouvre pas un tournoi dont la série ne peut pas être tirée, et le reprend ensuite', function () {
+    tnOn();
     DB::table('questions')->update(['status' => 'retired']);
     $tournament = tnTournament();
     $this->travelTo('2027-01-09 17:00:00');
@@ -323,7 +337,8 @@ it('attribue le lot d\'un tournoi au premier classé éligible, une fois le tour
     $verified->forceFill(['phone' => '+2290197000099', 'phone_verified_at' => now()])->save();
     $tournament = tnLive($guest, $verified);
     $reward = Reward::create(['label' => 'Repas pour deux', 'season_id' => $tournament->season_id, 'tournament_id' => $tournament->id, 'condition' => '1er du tournoi'])->refresh();
-    tnPlay($guest, $tournament, ms: 1000);   // premier, mais sans téléphone vérifié
+    tnPlay($guest, $tournament, ms: 1000);   // premier, mais sans téléphone vérifié au moment du lot
+    $guest->forceFill(['phone' => null, 'phone_verified_at' => null])->save(); // l'inscription l'exige : il l'a perdu depuis
     tnPlay($verified, $tournament, ms: 5000); // second
 
     expect(fn () => app(Rewards::class)->assignToFirst($reward))->toThrow(DomainException::class, 'pas terminé');
@@ -335,4 +350,53 @@ it('attribue le lot d\'un tournoi au premier classé éligible, une fois le tour
     expect($winner->id)->toBe($verified->id)
         ->and($reward->refresh())->status->toBe('assigned')->winner_id->toBe($verified->id)
         ->and(AuditLog::where('action', 'reward.assigned')->sole()->after)->toMatchArray(['rank' => 2, 'nickname' => 'Avec_tel'])->toHaveKey('score');
+});
+
+// --- Relecture indépendante (groupe K) ---
+
+it('refuse l\'inscription et la partie sans téléphone vérifié, même à un inscrit d\'avant la règle', function () {
+    tnOn();
+    $tournament = tnTournament();
+    $guest = gamer();
+
+    $refused = $this->actingAs($guest, 'sanctum')->postJson("/api/v1/tournaments/{$tournament->id}/entries")
+        ->assertStatus(403)->assertJsonPath('error.code', 'forbidden')->assertJsonPath('error.details.reason', 'phone_unverified');
+    expectContract($refused, 'post', TN_ENTRIES);
+    expect(TournamentEntry::count())->toBe(0);
+
+    TournamentEntry::create(['tournament_id' => $tournament->id, 'player_id' => $guest->id]); // inscrit avant la règle
+    $this->travelTo('2027-01-09 17:00:00');
+    $this->artisan('tournaments:tick')->expectsOutputToContain('Ouvert : Tournoi du samedi');
+
+    $this->actingAs($guest, 'sanctum')->postJson('/api/v1/duels', ['tournament' => $tournament->id])
+        ->assertStatus(403)->assertJsonPath('error.details.reason', 'phone_unverified');
+    expect(Duel::count())->toBe(0);
+});
+
+it('n\'ouvre ni ne clôt rien tant que les tournois sont coupés, et reprend à la réouverture', function () {
+    $live = tnLive();
+    $next = tnTournament(['name' => 'Suivant', 'starts_at' => '2027-01-09 17:10:00', 'ends_at' => '2027-01-09 17:40:00']);
+
+    tnOn(false);
+    $this->travelTo('2027-01-09 17:30:00');
+    $this->artisan('tournaments:tick')->assertSuccessful();
+    expect($live->refresh()->status)->toBe('live')->and($next->refresh()->status)->toBe('scheduled');
+
+    tnOn();
+    $this->artisan('tournaments:tick')->expectsOutputToContain('Ouvert : Suivant')->assertSuccessful();
+    expect($live->refresh()->status)->toBe('finished')->and($next->refresh()->status)->toBe('live');
+});
+
+it('retire du podium un premier suspendu après la clôture', function () {
+    [$first, $second] = [gamer(['nickname' => 'Premier_001']), gamer(['nickname' => 'Second_002'])];
+    $tournament = tnLive($first, $second);
+    tnPlay($first, $tournament, ms: 1000);
+    tnPlay($second, $tournament, ms: 5000);
+    $this->travelTo('2027-01-09 17:30:00');
+    app(Tournaments::class)->close($tournament);
+    expect(array_column(app(Tournaments::class)->top($tournament, 10), 'nickname'))->toBe(['Premier_001', 'Second_002']);
+
+    $first->forceFill(['status' => 'suspended'])->save();
+
+    expect(array_column(app(Tournaments::class)->top($tournament, 10), 'nickname'))->toBe(['Second_002']);
 });

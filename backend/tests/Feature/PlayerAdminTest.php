@@ -62,6 +62,7 @@ it('compte les duels joués, pas les parties rejouées par d\'autres ni le défi
     Duel::factory()->create(['player_a_id' => $other->id, 'player_b_id' => $player->id, 'state' => 'finished']);     // adversaire en direct
     Duel::factory()->create(['player_a_id' => $other->id, 'player_b_id' => $player->id, 'mode' => 'async', 'state' => 'finished']); // sa partie rejouée
     Duel::factory()->daily()->create(['player_a_id' => $player->id, 'state' => 'finished']);                         // défi du jour
+    Duel::factory()->create(['player_a_id' => $player->id, 'mode' => 'tournament', 'state' => 'finished']);          // partie de tournoi
     Duel::factory()->create(['player_a_id' => $player->id, 'state' => 'playing']);                                   // pas fini
 
     $row = Livewire::test(ManagePlayers::class)->instance()->getTableRecords()->firstWhere('id', $player->id);

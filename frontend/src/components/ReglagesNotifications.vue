@@ -21,7 +21,10 @@ onMounted(async () => {
   if (!props.me.notifications.push_key || !('serviceWorker' in navigator) || !('PushManager' in window) || !('Notification' in window)) return
 
   const ready = await navigator.serviceWorker.ready
-  pushOn.value = (await ready.pushManager.getSubscription()) !== null
+  const subscription = await ready.pushManager.getSubscription()
+  // L'appareil a pu être abonné sous un autre compte (invité fusionné, nouvelle inscription) : on renvoie l'abonnement,
+  // le serveur le rattache au joueur connecté (appel idempotent). S'il ne répond pas, l'interrupteur reste éteint.
+  pushOn.value = subscription !== null && (await api('/push-subscriptions', subscription.toJSON()).then(() => true, () => false))
   denied.value = Notification.permission === 'denied'
   registration.value = ready
 })

@@ -76,6 +76,8 @@ it('ferme l\'API en maintenance, sauf le point de santé', function () {
     expect(Player::count())->toBe(1);
 
     $this->getJson('/api/v1/health')->assertOk();
+    // Le lien de désabonnement d'un SMS déjà parti aboutit toujours.
+    $this->postJson('/api/v1/notifications/unsubscribe', ['token' => 'inconnu.faux'])->assertNoContent();
     $this->get('/admin/login')->assertOk(); // l'équipe garde la main pour rouvrir le jeu
 });
 

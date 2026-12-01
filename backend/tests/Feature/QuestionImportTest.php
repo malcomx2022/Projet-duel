@@ -91,6 +91,7 @@ it('refuse tout le fichier dès qu\'une question est invalide, et dit laquelle',
 })->with([
     'sans source' => [['source' => '']],
     'source à compléter' => [['source' => 'À compléter par le valideur']],
+    'source à compléter, sans accent' => [['source' => 'A completer par le valideur']],
     'thème inconnu' => [['theme' => 'Cuisine']],
     'difficulté hors bornes' => [['difficulte' => 4]],
     'bonne réponse hors bornes' => [['bonne_reponse' => 5]],

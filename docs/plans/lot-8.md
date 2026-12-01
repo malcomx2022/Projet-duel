@@ -107,11 +107,11 @@ Sous `feature:tournaments`. Tournois programmés ou en cours de l'édition, et l
 
 ### `POST /tournaments/{tournament}/entries`
 
-Inscription, ouverte jusqu'à la clôture. `201`, ou `200` si déjà inscrit. Tournoi terminé : `409 conflict`.
+Inscription, ouverte jusqu'à la clôture. `201`, ou `200` si déjà inscrit. Tournoi terminé : `409 conflict`. Téléphone non vérifié : `403 forbidden`, `details.reason` : `phone_unverified` (groupe K).
 
 ### `POST /duels` (ajout)
 
-Champ `tournament` (identifiant), à côté de `challenge` déjà accepté (`StoreDuelRequest.php`). Crée la partie de l'épreuve, de mode `tournament`, jouée ensuite par les routes du duel. Tournoi pas en cours, joueur non inscrit ou partie déjà jouée : `409 conflict`.
+Champ `tournament` (identifiant), à côté de `challenge` déjà accepté (`StoreDuelRequest.php`). Crée la partie de l'épreuve, de mode `tournament`, jouée ensuite par les routes du duel. Tournoi pas en cours, joueur non inscrit ou partie déjà jouée : `409 conflict`. Téléphone non vérifié, même pour un inscrit d'avant la règle : `403 forbidden`, `details.reason` : `phone_unverified` (groupe K).
 
 ### `GET /me` et `PATCH /me` (ajouts)
 
@@ -119,7 +119,7 @@ Champ `tournament` (identifiant), à côté de `challenge` déjà accepté (`Sto
 
 ### `POST /notifications/unsubscribe`
 
-Sans jeton de joueur. Corps : `{ "token": "…" }`, le jeton signé du lien reçu par SMS. `204`, toujours, même pour un jeton inconnu.
+Sans jeton de joueur. Corps : `{ "token": "…" }`, le jeton signé du lien reçu par SMS. `204`, toujours, même pour un jeton inconnu. Répond aussi en maintenance et ne se coupe pas dans « Points d'accès » (groupe K).
 
 ### `POST /push-subscriptions` et `DELETE /push-subscriptions` (groupe J)
 
@@ -131,7 +131,7 @@ Charge envoyée au navigateur : `{ "title": <titre de la campagne>, "body": <mes
 
 ### `GET /partner/reports/sponsors/{sponsor}`
 
-Portée `reports:read`. `404` tant que le bilan n'est pas figé, ou si la clé est liée à un autre sponsor.
+Portée `reports:read`. `404` tant que le bilan n'est pas figé, ou si la clé est liée à un autre sponsor. Sans clé : `401`, que le sponsor existe ou non (groupe K).
 
 ```json
 { "data": { "sponsor": "…", "tier": "gold", "season": { "name": "Vodun", "starts_on": "2026-12-28", "ends_on": "2027-01-17" }, "frozen_at": "…",
@@ -232,8 +232,8 @@ WhatsApp (robot de défi et campagnes), une application ou un compte pour le com
 - **La lecture ligne par ligne vit dans `App\Services\QuestionBatchImporter`**, et non dans deux options de `QuestionImporter` : celui-ci rend seulement publiques ses règles (`check`) et sa création (`store`), que l'import en lot réutilise. La commande `questions:import` ne change pas.
 - **Le module est une liste des imports** avec un bouton « Contrôler et importer en brouillon » qui ouvre le formulaire, au lieu de la page à formulaire de la démo : chaque import garde sa ligne (date, auteur, thème, événement, difficulté, lignes, créées, rejetées), « Voir le rapport » et « Voir les brouillons ».
 - **Place dans le menu** : après Signalements, et non juste après Questions comme dans la démo, pour ne pas renuméroter les modules existants.
-- **Motifs de rejet** : ceux de la démo, plus trois : plus de cinq parties, deux réponses identiques, énoncé déjà présent (plus haut dans le texte collé, ou dans la banque, sans tenir compte de la casse ni des espaces).
-- **« À compléter »** saisi comme source vaut source vide : le brouillon naît sans source et ne se soumet pas ainsi.
+- **Motifs de rejet** : ceux de la démo, plus trois : plus de cinq parties, deux réponses identiques, énoncé déjà présent (plus haut dans le texte collé, ou dans la banque, sans tenir compte de la casse ni des espaces, insécables comprises depuis le groupe K). L'énoncé s'enregistre normalisé : espaces insécables et multiples ramenées à une espace.
+- **« À compléter »** saisi comme source, avec ou sans accents (groupe K), vaut source vide : le brouillon naît sans source et ne se soumet pas ainsi.
 - **Le texte d'une ligne rejetée** est gardé au rapport, coupé à 200 caractères.
 - **Journal** : une ligne `question.imported` par import, sans sujet, avec le numéro de l'import et ses deux comptes ; aucune ligne par question.
 - **Le filtre « Import en lot » du module Questions** liste les cinquante derniers imports.
@@ -247,7 +247,7 @@ WhatsApp (robot de défi et campagnes), une application ou un compte pour le com
 - **La colonne « Coupons »** de la démo arrive au groupe D ; `POST /qr/{code}/scan` rend d'ici là une liste de coupons vide.
 - **`chillerlan/php-qrcode`** est déclarée dans `composer.json` (version déjà installée par Filament : seule l'empreinte de `composer.lock` change).
 - **Fermeture par défaut** : `POST /api/v1/qr/{code}/scan` rejoint `Endpoints::CLOSED_BY_DEFAULT`. L'avertissement « bonne réponse » du lot 7 ne s'affiche plus que pour les questions des partenaires.
-- **Limite d'appels** : 20 scans par minute et par joueur, en plus de la limite générale du jeu.
+- **Limite d'appels** : 20 scans par minute et par joueur, en plus de la limite générale du jeu, sur un compteur propre à la route depuis le groupe K.
 - **« Commerçants actifs »** des revenus additionne les formules des commerces actifs, sans borne de saison, comme la démo.
 - **Place dans le menu** : après Paiements, et non entre Sponsors et Coupons, pour ne pas renuméroter les modules existants.
 - **Un compte de l'équipe qui scanne** est compté comme un joueur.
@@ -258,18 +258,18 @@ WhatsApp (robot de défi et campagnes), une application ou un compte pour le com
 - **« Sur place »** : le passage du jour garde l'heure du dernier scan. Un nouveau scan le même jour la rafraîchit, sans créer de second passage. La purge à 90 jours compte depuis ce dernier scan.
 - **Le dernier jour d'un coupon** est encore utilisable, à l'heure de Cotonou.
 - **Code de contrôle** : quatre caractères tirés au hasard, sans 0, O, 1 ni I. Il n'est pas unique : avec l'heure et le commerce, il sert à retrouver une utilisation, pas à la prouver seul.
-- **Empreinte du numéro** : SHA-256 du numéro vérifié. Elle tient la règle « un usage par numéro » quand un numéro change de compte ; le numéro reste lisible ailleurs, dans `players`.
+- **Empreinte du numéro** : HMAC-SHA-256 du numéro vérifié, lié à la clé de l'application (groupe K ; SHA-256 nu auparavant). Elle tient la règle « un usage par numéro » quand un numéro change de compte ; le numéro reste lisible ailleurs, dans `players`.
 - **Une utilisation n'écrit rien au journal** : ce n'est pas un geste de l'équipe. Elle se lit dans « Utilisations » du coupon (date, code de contrôle, pseudo, jamais le numéro), limitée aux cent dernières.
 - **Le code d'un coupon ne change plus après sa création**, comme celui d'un QR.
 - **Le commerce d'un coupon** se choisit parmi tous les commerces, actifs ou en attente : un coupon peut se préparer avant l'activation.
 - **Un commerce qui a des coupons ne se supprime pas** ; « Coupons » du module Commerçants compte les coupons utilisés.
 - **Une seule langue saisie** : la remise s'écrit en français dans l'administration ; `coupon_translations` accepte l'anglais, qu'aucun écran ne saisit encore.
-- **Limite d'appels** : dix utilisations par minute et par joueur.
+- **Limite d'appels** : dix utilisations par minute et par joueur, sur un compteur propre à la route depuis le groupe K.
 
 ### Groupe E (tournois côté serveur)
 
-- **Aucune colonne de prix** sur un tournoi : l'inscription est gratuite et rien ne la relie à un paiement. `features.tournaments` reste coupé ; coupé, ni l'inscription ni la partie ne répondent.
-- **L'inscription se ferme à l'heure de fin**, même si le tournoi n'est pas encore clos. Elle rend `{ tournament_id, registered, registered_at }`.
+- **Aucune colonne de prix** sur un tournoi : l'inscription est gratuite et rien ne la relie à un paiement. `features.tournaments` reste coupé ; coupé, ni l'inscription ni la partie ne répondent, et la tâche planifiée n'ouvre ni ne clôt rien (groupe K).
+- **L'inscription se ferme à l'heure de fin**, même si le tournoi n'est pas encore clos. Elle exige un téléphone vérifié depuis le groupe K, comme la partie. Elle rend `{ tournament_id, registered, registered_at }`.
 - **La série est tirée à l'ouverture**, d'une graine tirée au hasard à cet instant, aux règles du duel (nombre et mélange des réglages). Elle est masquée au journal.
 - **Ordre propre à chaque joueur** : chaque partie mélange la série et l'ordre des réponses d'après sa propre graine. La difficulté ne monte donc pas dans le même ordre pour tous.
 - **Une partie de tournoi ne rapporte rien** : ni niveau, ni carte, ni points de ville. Elle ne compte ni dans la limite de duels par heure, ni dans les duels par jour du tableau de bord, ne bloque pas un duel ordinaire, ne sert pas de partie enregistrée et ne se relève pas par lien.
@@ -284,18 +284,18 @@ WhatsApp (robot de défi et campagnes), une application ou un compte pour le com
 
 - **`GET /tournaments`** rend les tournois programmés et en cours de l'édition, dans l'ordre de leur début, puis le dernier terminé avec ses dix premiers. `sponsor.logo_url` est nul tant que l'emplacement sponsor (groupe G) n'existe pas ; `prize` est le nom du premier lot rattaché.
 - **`me`** : `played` vaut dès que la partie est commencée ; `score` n'apparaît qu'une fois la partie finie, `rank` qu'une fois le tournoi clos.
-- **Module « Tournois »** : début et fin saisis à l'heure de Cotonou, gardés en UTC. Un tournoi naît « Programmé » ; ouvert, il ne se modifie plus. « Lancer » et « Clore » sont réservés à l'administrateur, en secours de la tâche planifiée ; le commercial crée, modifie et supprime un tournoi programmé sans inscrit.
+- **Module « Tournois »** : début et fin saisis à l'heure de Cotonou, gardés en UTC. Un tournoi naît « Programmé », dans l'édition du jeu (`duel.country`, posé à la création depuis le groupe K) ; ouvert, il ne se modifie plus. « Lancer » et « Clore » sont réservés à l'administrateur, en secours de la tâche planifiée ; le commercial crée, modifie et supprime un tournoi programmé sans inscrit.
 - **Le lot** ne se saisit pas sur la fiche du tournoi : il se crée dans le module Lots, qui gagne un champ « Tournoi ». La colonne « Lot » du module Tournois le relit.
-- **« Classement »** d'un tournoi terminé : les vingt premiers, dans une fenêtre du module.
+- **« Classement »** d'un tournoi terminé : les vingt premiers, dans une fenêtre du module. Un joueur suspendu, supprimé ou passé dans l'équipe après la clôture n'y figure plus, ni dans `top` (groupe K) : le rang qu'il occupait manque alors dans la liste.
 - **Place dans le menu** : après Import en lot, pour ne pas renuméroter les modules existants.
 - **Bloc de la PWA** : un seul bloc sur l'accueil, sous le défi du jour, dans les quatre états de la maquette validée le 30 novembre 2026. Il n'apparaît pas tant que les tournois sont coupés ou qu'aucun n'existe.
 
 ### Groupe G (emplacement du sponsor)
 
 - **Où est le logo** : sur le disque `public` de Laravel (`storage/app/public/sponsors/`), servi sous `/storage/sponsors/…`. Sur le serveur, il faut le lien `php artisan storage:link` et un volume gardé d'un déploiement à l'autre ; ni l'un ni l'autre n'est encore dans `infra/`.
-- **Qui est montré** : le sponsor principal de la saison en cours (`seasons.sponsor_id`), sur l'accueil (`GET /me`, `season.sponsor`) et sur le classement des villes (`GET /leaderboards/cities`, `meta.sponsor`). Sans sponsor : nul. Sponsor sans logo : son nom, et rien n'est compté.
+- **Qui est montré** : le sponsor principal de la saison active (`seasons.sponsor_id`) ; celui d'une saison seulement programmée n'est ni servi ni compté (groupe K), sur l'accueil (`GET /me`, `season.sponsor`) et sur le classement des villes (`GET /leaderboards/cities`, `meta.sponsor`). Sans sponsor : nul. Sponsor sans logo : son nom, et rien n'est compté.
 - **Ce qui est compté** : une ligne par joueur, par jour de Cotonou et par emplacement, quand le serveur sert le logo. « Servi », pas « vu » : le serveur ne sait pas si l'image s'est affichée. Les comptes de l'équipe voient l'emplacement sans être comptés ; les partenaires de l'API ne reçoivent pas le sponsor.
-- **Coût** : une clé de cache par joueur, jour et emplacement évite toute écriture après le premier affichage du jour ; l'index unique fait foi si le cache est vidé. La lecture du sponsor ajoute une requête à `GET /me` et deux au classement des villes.
+- **Coût** : une clé de cache par joueur, jour et emplacement évite toute écriture après le premier affichage du jour ; l'index unique fait foi si le cache est vidé. Si l'écriture échoue, la clé est rendue et l'accueil répond quand même (groupe K). La lecture du sponsor ajoute une requête à `GET /me` et deux au classement des villes.
 - **Pas de modèle `SponsorExposure`** : le service écrit directement dans la table.
 - **Pas de purge** des affichages dans ce groupe : elle dépend du gel du bilan, au groupe H.
 - **`sponsors.theme`** se choisit sur la fiche ; il ne sert qu'au bilan (groupe H).
@@ -305,7 +305,7 @@ WhatsApp (robot de défi et campagnes), une application ou un compte pour le com
 
 - **`dompdf/dompdf` n'est pas installée** : `composer require` n'a pas abouti en deux minutes sur le poste (arrêté au chargement des dépôts ; `composer.json` et `composer.lock` sont inchangés). À la place, la solution de repli du constat 26 : le bouton « Télécharger la version imprimable » rend une page HTML A4 (`resources/views/reports/sponsor.blade.php`), sans image ni ressource distante, datée, que le navigateur imprime ou enregistre en PDF. Le jour où la bibliothèque s'installe, seule `ViewSponsorReports::download` change : la vue reste la même.
 - **Ce qui se fige** : `sponsor_reports.metrics` garde, en un seul JSON, les mesures d'audience (`metrics`) et les tournois (`tournaments`). Les lots n'y sont jamais : ils se lisent à chaque affichage.
-- **Qui est figé** : les sponsors signés ou payés dont `sponsors.season_id` est la saison close, dans la transaction de `Seasons::close()`. Le sponsor principal d'une saison (`seasons.sponsor_id`) rattaché à une autre saison ne l'est pas. Un sponsor signé après la clôture de sa saison n'a pas de bilan figé : il reste « provisoire », ni téléchargeable ni servi par l'API.
+- **Qui est figé** : les sponsors signés ou payés dont `sponsors.season_id` est la saison close, dans la transaction de `Seasons::close()`. Le sponsor principal de la saison (`seasons.sponsor_id`) l'est aussi depuis le groupe K, même si sa fiche est rattachée à une autre saison ou à aucune, sous les mêmes conditions de statut ; le bilan garde alors la saison close (`sponsor_reports.season_id`), et la saison de la fiche ne se change plus. Un sponsor signé après la clôture de sa saison n'a pas de bilan figé : il reste « provisoire », ni téléchargeable ni servi par l'API.
 - **Un bilan figé ne se réécrit pas** : un second gel ne change rien et n'écrit rien au journal.
 - **Mesures absentes** : `players_exposed` et `logo_views` n'existent que si le sponsor a un logo ou des affichages enregistrés ; `themed_duels` que s'il a un thème. `challenges_accepted` existe toujours : défis par lien de la saison, non annulés et non supprimés, finis ou non.
 - **`themed_duels`** compte aussi un défi par lien fini qui porte une question du thème : seuls les modes `daily` et `tournament` sont exclus.
@@ -314,7 +314,7 @@ WhatsApp (robot de défi et campagnes), une application ou un compte pour le com
 - **Texte du bilan** : celui de la démo, sans le montant du contrat ni le statut du sponsor (constat 27), avec une ligne « provisoire » ou « figé le … », et les libellés de ce qui est réellement mesuré (« Joueurs à qui le logo a été servi », « Défis relevés »). Les tournois disent inscrits et joueurs ayant joué.
 - **Boutons** : « Copier le bilan » et « Télécharger la version imprimable » sont en tête de page, et non sous le texte comme dans la démo. Le second n'apparaît que pour un bilan figé.
 - **Place dans le menu** : groupe « Pilotage », après le tableau de bord.
-- **API** : une clé sans sponsor ne lit aucun bilan (lecture la plus stricte du constat 27). Clé d'un autre sponsor, clé sans sponsor, bilan non figé, sponsor inconnu : le même 404. Aucun client, même `internal`, ne lit tous les bilans.
+- **API** : une clé sans sponsor ne lit aucun bilan (lecture la plus stricte du constat 27). Clé d'un autre sponsor, clé sans sponsor, bilan non figé, sponsor inconnu : le même 404. Sans clé : le même 401, sponsor connu ou non (groupe K). Aucun client, même `internal`, ne lit tous les bilans.
 - **Clés d'API** : champ « Sponsor lié », parmi tous les sponsors. Un sponsor supprimé délie ses clés, qui ne lisent alors plus rien.
 - **Purge** : `App\Models\SponsorExposure` n'existe que pour `model:prune`, déjà planifié chaque nuit ; il retire les affichages d'un sponsor 90 jours après le gel de son bilan. Les affichages d'un sponsor jamais figé (prospect, saison jamais close) ne sont pas purgés.
 - **Non vérifié** : la page et ses deux boutons dans un navigateur (la copie vers le presse-papiers, l'infobulle « Bilan copié. », l'impression en A4) ; le rendu PDF, faute de bibliothèque.
@@ -327,15 +327,15 @@ WhatsApp (robot de défi et campagnes), une application ou un compte pour le com
 - **Le titre ne part pas dans le SMS** : il nomme la campagne dans l'administration (il servira à la notification du navigateur). Le SMS porte le message, puis « STOP : » et le lien.
 - **Message limité à 80 caractères** : « STOP : » et le lien de désabonnement en prennent près de 80 (adresse de la PWA, puis `/#/stop?t=` et 39 caractères). Avec une adresse de vingt caractères, le SMS tient en 160. Le nom de domaine définitif et le découpage du fournisseur (accents, plusieurs segments) ne sont pas connus.
 - **Le lien de désabonnement** est `{PWA}/#/stop?t={joueur}.{signature}` : signature HMAC de 72 bits liée à la clé de l'application, sans date de fin. À la livraison du groupe I, la PWA n'avait pas l'écran `#/stop` qui lit le jeton et appelle `POST /notifications/unsubscribe` ; il est écrit depuis le groupe J (1er décembre 2026, voir plus bas).
-- **`POST /notifications/unsubscribe`** répond 204 pour tout jeton, connu ou non ; un corps sans jeton répond 422, au format du projet (écart avec « 204, toujours »). Limite : trente appels par minute et par adresse. Rien au journal : ce n'est pas un geste de l'équipe.
+- **`POST /notifications/unsubscribe`** répond 204 pour tout jeton, connu ou non ; un corps sans jeton répond 422, au format du projet (écart avec « 204, toujours »). Limite : trente appels par minute et par adresse, sur un compteur propre à la route depuis le groupe K. Rien au journal : ce n'est pas un geste de l'équipe.
 - **L'accord** : `PATCH /me` avec `notifications_opt_in` ; la date du premier accord se garde tant qu'il n'est pas retiré. Le texte de l'accord et son écran sont à faire dans la PWA.
 - **Qui est joint** : joueur actif, hors équipe, non supprimé, de la langue de la campagne, accord donné, téléphone vérifié. Le pays de la campagne est l'édition du jeu (`BJ`) et ne filtre pas les joueurs : la diaspora en fait partie. « Inactifs depuis 7 jours » : aucune question reçue depuis sept jours, comme les joueurs actifs du tableau de bord. « Acheteurs de parcours » : un achat actif ou terminé.
 - **Les conditions se relisent à l'envoi** de chaque SMS : un joueur désabonné, suspendu ou supprimé après la mise en file n'est pas joint, et ne consomme ni place ni budget.
 - **Plafond** : la place du jour est le nombre d'envois du jour du joueur plus un, tous canaux réunis, prise sous l'index unique (joueur, jour, place). Une place prise est gardée même si l'envoi au fournisseur échoue ensuite. Un plafond à zéro coupe toutes les campagnes.
 - **Budget de SMS** : `notifications.sms_per_day` vaut 500 à la création (valeur choisie sans connaître le prix d'un SMS, à régler). Il est contrôlé deux fois : à l'envoi de la campagne, qui ne met en file que ce que le budget permet et le dit (« non envoyés » dans la colonne « Envoyés », avertissement, journal) ; puis à chaque SMS, sous un verrou par jour, ce qui fait foi si deux campagnes partent ensemble. Il compte les places prises, pas les SMS confirmés par le fournisseur.
 - **« Envoyés »** compte les SMS remis au pilote d'envoi ; les destinataires sautés (plafond, budget, plus joignables) sont comptés à part. Aucune ligne par destinataire au journal.
-- **Tâche en échec** : une tâche est rejouée trois fois. Si l'envoi échoue les trois fois, l'envoi reste « pending » en base et n'est compté ni envoyé ni sauté ; l'écran ne le montre pas. Si le fournisseur accepte le SMS mais que la suite échoue, la tâche rejouée peut l'envoyer une seconde fois.
-- **Mise en file dans la requête** : « Envoyer maintenant » lit toute la cible et met une tâche en file par destinataire avant de répondre. Convient à quelques milliers de joueurs ; au-delà, une tâche de répartition par tranches sera nécessaire.
+- **Tâche en échec** : une tâche est rejouée trois fois, après 60 puis 300 secondes (groupe K). Si l'envoi échoue les trois fois, l'envoi reste « pending » en base et n'est compté ni envoyé ni sauté ; l'écran ne le montre pas. Si le fournisseur accepte le SMS mais que la suite échoue, la tâche rejouée peut l'envoyer une seconde fois.
+- **Mise en file dans la requête** : « Envoyer maintenant » lit toute la cible et met une tâche en file par destinataire avant de répondre, dans la transaction qui marque la campagne « Envoyée » et sur la file `campaigns` (groupe K). Convient à quelques milliers de joueurs ; au-delà, une tâche de répartition par tranches sera nécessaire.
 - **Journal** : `notification_campaign.created`, `.updated`, `.deleted`, `.scheduled` et `.sent` (titre, cible, canal, nombre de destinataires, nombre hors budget). Ni numéro ni jeton.
 - **Cible vide** : « Envoyer maintenant » refuse et le dit ; à l'heure dite, la tâche planifiée marque la campagne « Envoyée » avec 0 destinataire et l'écrit au journal.
 - **Réglages** : le budget s'affiche à côté de « Notifications par joueur », dans le bloc « Qualité et anti-triche », réservé à l'administrateur comme toute la page.
@@ -346,9 +346,9 @@ WhatsApp (robot de défi et campagnes), une application ou un compte pour le com
 
 - **Bibliothèque** : `minishlink/web-push` 11.0, déjà installée. Charge chiffrée pour l'appareil en `aes128gcm` (RFC 8291), requête signée par les clés VAPID. Durée de vie d'une notification non remise : un jour, comme le plafond. `composer.json` la déclare avec la contrainte `*` : à resserrer (`^11.0`) au prochain passage de composer.
 - **Clés VAPID** : `VAPID_SUBJECT`, `VAPID_PUBLIC_KEY`, `VAPID_PRIVATE_KEY` dans l'environnement, lues par `config/push.php` ; jamais en base ni au journal. Le sujet est une adresse `mailto:` ou `https://`. Tant que l'une des trois manque : `push_key` est nul dans `GET /me`, la PWA ne propose pas l'interrupteur, et « Envoyer maintenant » d'une campagne push est refusé avec « La notification push n'est pas configurée sur ce serveur ». Une campagne push programmée reste « Programmée » et la tâche planifiée le redit chaque minute dans sa sortie. Changer de paire de clés invalide tous les abonnements.
-- **Adresse de l'abonnement** : le serveur fait une requête vers une adresse fournie par le client. Elle n'est acceptée qu'en `https`, sans port ni identifiants, et vers un hôte de la liste de `config/push.php` : `fcm.googleapis.com`, `*.push.services.mozilla.com`, `*.notify.windows.com`, `*.push.apple.com`. Tout le reste répond 422. 1 000 caractères au plus ; `p256dh` de 87 caractères et `auth` de 22, en base64url sans remplissage, tels que le navigateur les rend. À l'envoi, une redirection n'est pas suivie ; délai de dix secondes. Un navigateur dont le service de push n'est pas dans la liste ne peut pas s'abonner : la liste s'allonge dans la configuration.
+- **Adresse de l'abonnement** : le serveur fait une requête vers une adresse fournie par le client. Elle n'est acceptée qu'en `https`, sans port, ni identifiants, ni fragment (groupe K), et vers un hôte de la liste de `config/push.php` : `fcm.googleapis.com`, `*.push.services.mozilla.com`, `*.notify.windows.com`, `*.push.apple.com`. Tout le reste répond 422. 1 000 caractères au plus ; `p256dh` de 87 caractères et `auth` de 22, en base64url sans remplissage, tels que le navigateur les rend. L'hôte est rangé en minuscules (groupe K). À l'envoi, une redirection n'est pas suivie ; délai de cinq secondes (dix avant le groupe K). Un navigateur dont le service de push n'est pas dans la liste ne peut pas s'abonner : la liste s'allonge dans la configuration.
 - **Dix appareils par joueur** (`push.max_per_player`) : au-delà, les plus anciens sont retirés. Sans borne, un seul compte ferait partir autant de requêtes qu'il déclare d'adresses à chaque campagne. Ajout au contrat.
-- **Abonnement** : idempotent sur l'adresse, en une requête (`upsert`). Le même appareil qui change de compte passe au nouveau joueur. `DELETE` ne retire que la ligne du joueur connecté. Les deux routes : vingt appels par minute. Rien au journal d'audit : ce n'est pas un geste de l'équipe.
+- **Abonnement** : idempotent sur l'adresse, en une requête (`upsert`). Le même appareil qui change de compte passe au nouveau joueur. `DELETE` ne retire que la ligne du joueur connecté. Les deux routes : vingt appels par minute, sur un compteur qu'elles ne partagent qu'entre elles depuis le groupe K. Rien au journal d'audit : ce n'est pas un geste de l'équipe.
 - **Qui est joint par une campagne push** : joueur actif, hors équipe, non supprimé, de la langue de la campagne, avec au moins un appareil abonné. Ni téléphone vérifié ni accord SMS (constat 30 : l'autorisation du navigateur vaut accord). L'interrupteur des SMS et celui de l'appareil sont indépendants.
 - **Plusieurs appareils** : une seule place du jour, la notification part à tous. Dès qu'un appareil l'a reçue, le joueur est compté « envoyé » ; l'échec d'un autre appareil est alors perdu, pour ne pas notifier deux fois le premier en rejouant la tâche. Si aucun appareil ne reçoit et qu'au moins un envoi échoue, la tâche est rejouée (trois essais, comme le SMS).
 - **Abonnement expiré** : un 404 ou un 410 du service de push supprime la ligne. Le joueur dont tous les abonnements étaient morts est compté sauté, et sa place du jour lui est **rendue** : il n'a rien reçu, un SMS du même jour le joint encore. Avec un plafond à 2 ou plus, une place rendue sous une place plus haute laisse un trou que le joueur ne reprend pas ce jour-là. `last_used_at` porte le dernier envoi accepté.
@@ -362,3 +362,70 @@ WhatsApp (robot de défi et campagnes), une application ou un compte pour le com
 - **Partie PWA** (écrite par un autre agent) : bloc « Notifications » sur l'accueil, puisqu'il n'y a pas d'écran de profil, avec l'interrupteur des SMS (masqué si le téléphone n'est pas vérifié, avec un lien vers l'écran du téléphone) et l'interrupteur « sur cet appareil » (masqué si `push_key` est nul ou si le navigateur n'en est pas capable). Écran `#/stop`, sans connexion : il dit « Demande prise en compte » sans affirmer le désabonnement, puisque le serveur répond 204 à tout jeton. Réception dans `frontend/public/push-sw.js`, chargé par `workbox.importScripts`. Ces écrans n'ont pas de référence dans la démo. La phrase d'accord dit « au plus un message par jour » : elle devient fausse si `notifications.per_day` dépasse 1.
 - **`frontend/e2e/mock.ts`** suit le serveur : `notifications.push_key` dans `GET /me`, 204 sur les deux routes d'abonnement, 204 ou 422 (`validation_failed`, `details.token`) sur `POST /notifications/unsubscribe`. Seuls les textes des messages d'erreur diffèrent, sans effet. Il ne simule ni le 422 d'un hôte refusé ni le 401.
 - **Non vérifié** : un vrai envoi. Aucune notification n'est partie vers un service de push : les tests simulent le service, et le pilote réel n'est exercé que jusqu'à la requête chiffrée et signée, remise à un client HTTP simulé (201, 404, 410, 500). Restent donc à essayer avec de vraies clés : l'acceptation du jeton VAPID et du sujet par FCM, Mozilla, Windows et Apple ; le parcours dans un navigateur (Playwright bloque les service workers) ; un vrai téléphone, Android ou iPhone (sur iPhone, le jeu doit d'abord être ajouté à l'écran d'accueil) ; les tâches sous Horizon ; le module dans un navigateur.
+
+
+### Groupe K (relecture indépendante)
+
+Cinq relecteurs indépendants ont relu le lot 8 le 1er décembre 2026. Ce groupe applique leurs corrections, et rien d'autre.
+
+Sécurité :
+
+- **Les actions de l'administration revérifient la politique** : « Lancer » et « Clore » d'un tournoi, « Activer » et « Remplacer le QR » d'un commerce, « Suspendre » et « Réactiver » d'un coupon, « Programmer » et « Envoyer maintenant » d'une campagne refusent par 403 en tête d'exécution. Le bouton caché n'est plus la seule protection.
+- **`GET /partner/reports/sponsors/{sponsor}`** reçoit l'identifiant brut (un à neuf chiffres) et cherche le sponsor après le contrôle de la clé. Sans clé, un sponsor connu et un sponsor inconnu rendent le même 401 : la route n'énumère plus les sponsors.
+- **Compteurs d'appels propres** : `qr-scan`, `coupon-redeem`, `push-subscriptions` (les deux routes) et `unsubscribe`. Sans préfixe, toutes les routes `throttle:N,1` d'un joueur partagent un compteur : vingt scans consommaient la limite du coupon. Les routes des lots précédents (`verify-phone/confirm`, `payments`, achat d'un parcours, webhook de paiement) partagent toujours le leur. L'inscription au tournoi n'a pas de limite propre, seulement celle du jeu.
+- **Adresse d'abonnement push** : hôte en minuscules à l'enregistrement et au retrait ; fragment (`#`), hôte commençant par un point ou contenant `..` refusés (422).
+- **Empreinte du numéro des coupons** : HMAC-SHA-256 lié à la clé de l'application, calculé dans une seule fonction. Aucune donnée réelle n'existait : pas de migration de données. Changer `APP_KEY` défait la règle « un usage par numéro » pour les utilisations déjà enregistrées.
+
+Tournois :
+
+- **Téléphone vérifié exigé** à l'inscription et au lancement de la partie : `403 forbidden`, `details.reason` `phone_unverified`, la forme des coupons (même exception, `CouponRefused`). Un inscrit d'avant la règle sans téléphone est refusé aussi au lancement. Un compte invité ne joue plus l'épreuve en éclaireur.
+- **Interrupteur coupé** : `tournaments:tick` ne fait rien ; un tournoi reste en l'état et reprend à la réouverture.
+- **Course entre la partie et la clôture** : `start()` lit le tournoi sous verrou partagé ; `close()` (et `open()`) prenaient déjà la même ligne sous verrou exclusif. Aucune partie ne naît dans un tournoi en train de se clore.
+- **Podium** : `top()` applique les filtres du classement (joueur actif, non supprimé, hors équipe).
+- **Pays** posé à la création depuis `duel.country`, comme les campagnes.
+- **Module Joueurs** : « Duels » ne compte plus les parties de tournoi, comme le tableau de bord.
+- **Tâches planifiées** : `tournaments:tick` et `notifications:dispatch` gardent leur verrou cinq minutes au lieu de vingt-quatre heures.
+
+Bilans des sponsors :
+
+- **Un bilan figé garde sa saison** (`sponsor_reports.season_id`), et le champ « Saison » de la fiche est désactivé dès qu'un bilan figé existe.
+- **Le sponsor principal de la saison est figé** même si sa fiche n'y est pas rattachée ; ses mesures de duels sont alors celles de la saison close. Un sponsor n'a toujours qu'un bilan : principal d'une saison et rattaché à une autre, il n'est pas refigé à la clôture de la seconde.
+- **Saison programmée** : `Season::current()` rend la saison active, sinon la prochaine programmée ; `SponsorExposure::serve` lit maintenant `Season::active()`, comme le classement des villes. `GET /me` annonce toujours la saison programmée, sans son sponsor.
+- **Affichage non noté** : si l'écriture échoue, la clé de cache est rendue, l'erreur va au journal de l'application et `GET /me` répond : l'accueil du joueur passe avant une mesure d'audience.
+
+Notifications :
+
+- **File `campaigns`** pour les tâches de campagne, ajoutée au superviseur de Horizon à côté de `default`. Avec `balance: auto`, chaque file garde ses processus : une campagne ne retarde pas le code de vérification du téléphone. Un travailleur lancé hors Horizon (`queue:work`) doit nommer les deux files.
+- **Mise en file dans la transaction** de `send()` : si elle échoue, la campagne n'est pas marquée « Envoyée » et repart à la minute suivante. `after_commit` est à `false` : une tâche peut être prise avant la validation ; `deliver()` ne lit pas le statut `sent`, et ses compteurs attendent le verrou de la campagne. Une tâche partie avant un échec retrouve sa place au second passage : personne n'est joint deux fois.
+- **`notifications:dispatch`** ne meurt plus sur une panne : elle la note (« En attente : … »), l'envoie au journal de l'application et passe à la campagne suivante.
+- **Délai entre les essais** : 60 puis 300 secondes. Délai du client HTTP du push : 5 secondes, pour que dix appareils tiennent sous les 60 secondes de Horizon.
+- **Désabonnement toujours joignable** : `POST /notifications/unsubscribe` répond en maintenance et rejoint `Endpoints::ALWAYS_OPEN`.
+
+Import et coupons :
+
+- **Doublon avec une espace insécable** : l'énoncé s'enregistre normalisé, et la comparaison normalise aussi en base (U+00A0, U+202F, espaces multiples) pour les questions saisies à la main. L'espace insécable devant « ? » d'un énoncé importé devient donc une espace ordinaire.
+- **« A completer »** sans accent n'est plus une source, à l'import en lot, à l'import par fichier et à la soumission.
+- **`used` du scan** tient compte de l'empreinte du numéro vérifié du joueur : un coupon déjà servi à son numéro sur un autre compte n'est plus proposé.
+
+PWA (corrigée à part, avant ce groupe) :
+
+- L'interrupteur push renvoie l'abonnement au serveur à l'ouverture.
+- La preuve d'un coupon relue plus tard s'affiche « Déjà utilisé le … », sans la consigne de la montrer.
+- Les boutons du tournoi disparaissent après l'heure de fin.
+- L'inscription au tournoi renvoie vers la vérification du numéro.
+
+Dépendances : Filament est monté de 5.11.4 à 5.12.3 (18 avis de sécurité fermés). Restent 7 avis sur `symfony/html-sanitizer`, `symfony/filesystem` et `symfony/yaml`, jugés non atteignables.
+
+Laissé en l'état :
+
+- Le bloc d'accueil ne montre pas le rang final si un autre tournoi est déjà programmé.
+- Les raisons de rejet de l'import sont enregistrées en français.
+- Un tournoi encore ouvert à la clôture de la saison est figé incomplet dans le bilan.
+- Les duels des comptes de l'équipe comptent dans deux mesures du bilan.
+- `POST /coupons/{code}/redeem` distingue un code inconnu (ordre écrit au plan).
+- L'audience du bilan compte les comptes invités.
+- Un joueur peut prendre l'adresse d'abonnement d'un autre s'il la connaît.
+- Le logo du sponsor n'est pas servi en recette : ni `storage:link`, ni volume, ni règle Traefik pour `/storage`.
+- Le pilote de SMS « journal » lève une exception en production : une campagne SMS y échouerait après avoir pris place et budget.
+
+Non vérifié : la course entre `start()` et `close()` avec de vrais processus concurrents (le verrou est posé, aucun test ne le met en concurrence) ; la répartition des processus de Horizon entre `default` et `campaigns` (Horizon ne tourne pas sous Windows) ; le délai de cinq secondes du client HTTP du push (réglage lu, pas mesuré) ; le champ « Saison » grisé dans un navigateur.

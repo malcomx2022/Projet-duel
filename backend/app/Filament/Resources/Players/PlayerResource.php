@@ -56,9 +56,10 @@ class PlayerResource extends Resource
     public static function getEloquentQuery(): Builder
     {
         // Duels joués : ceux que le joueur a lancés, et les duels directs où il était l'adversaire.
-        // Rejouer la partie enregistrée d'un joueur ne lui compte pas un duel ; le défi du jour n'en est pas un.
+        // Rejouer la partie enregistrée d'un joueur ne lui compte pas un duel ; ni le défi du jour ni la partie
+        // d'un tournoi n'en sont un (comme le tableau de bord).
         return parent::getEloquentQuery()->select('players.*')->selectSub(
-            "select count(*) from duels where duels.state = 'finished' and duels.mode != 'daily' and duels.deleted_at is null
+            "select count(*) from duels where duels.state = 'finished' and duels.mode not in ('daily', 'tournament') and duels.deleted_at is null
                 and (duels.player_a_id = players.id or (duels.mode = 'live' and duels.player_b_id = players.id))",
             'duels_count',
         );

@@ -130,6 +130,8 @@ class NotificationCampaignResource extends Resource
                 'count' => app(Notifications::class)->audience($record)->count(),
             ]))
             ->action(function (NotificationCampaign $record) use ($name, $do): void {
+                abort_unless(auth('admin')->user()->can($name, $record), 403);
+
                 try {
                     $over = $do(app(Notifications::class), $record)?->skipped_count ?? 0;
                 } catch (DomainException $refusal) {

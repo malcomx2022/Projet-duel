@@ -202,6 +202,10 @@ export async function mockGame(page: Page, options: Partial<GameOptions> = {}): 
       if (!state.tournaments) return closed()
       const found = state.tournaments.find((item) => item.id === Number(entry[1]))
       if (!found) return route.fulfill({ status: 404, json: { error: { code: 'not_found', message: 'Introuvable.', details: null } } })
+      // Décision de la relecture du lot 8 : l'inscription exige un numéro vérifié.
+      if (!state.phoneVerified) {
+        return route.fulfill({ status: 403, json: { error: { code: 'forbidden', message: 'Refusé.', details: { reason: 'phone_unverified' } } } })
+      }
       if (found.state === 'finished') return conflict()
       const already = found.me.registered
       if (!already) {

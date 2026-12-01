@@ -173,7 +173,7 @@ it('ne soumet pas une question sans source', function (?string $source) {
         ->assertNotified('Ajoutez une source avant de soumettre ou de publier cette question.');
 
     expect($question->refresh()->status)->toBe('draft');
-})->with(['source vide' => [null], 'source à compléter' => ['À compléter']]);
+})->with(['source vide' => [null], 'source à compléter' => ['À compléter'], 'source à compléter, sans accent' => ['A completer']]);
 
 it('soumet un brouillon sourcé, et le journal garde le changement de statut', function () {
     $this->actingAs($member = qaMember(), 'admin');

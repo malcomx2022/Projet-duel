@@ -106,6 +106,8 @@ class TournamentResource extends Resource
             ->requiresConfirmation()
             ->modalDescription(__("admin.tournaments.confirm.{$name}"))
             ->action(function (Tournament $record) use ($name, $do): void {
+                abort_unless(auth('admin')->user()->can($name, $record), 403); // le bouton caché ne suffit pas
+
                 try {
                     $do(app(Tournaments::class), $record);
                 } catch (DomainException $refusal) {

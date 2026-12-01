@@ -15,6 +15,7 @@ use Filament\Actions\Testing\TestAction;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Testing\TestResponse;
 use Livewire\Livewire;
+use Symfony\Component\HttpKernel\Exception\HttpException;
 
 // Lot 8, groupe C : module « Commerçants et QR » et POST /qr/{code}/scan (docs/plans/lot-8.md).
 // Les aides gamer() et expectContract() sont dans DuelMatchTest et ContractTest.
@@ -278,3 +279,17 @@ it('ajoute les commerçants actifs aux revenus du tableau de bord', function () 
     $this->actingAs(mcMember(), 'admin');
     Livewire::test(RevenueStats::class)->assertSee(['Commerçants actifs', '55 000 FCFA']);
 });
+
+// Relecture indépendante (groupe K) : le bouton caché ne suffit pas, l'action revérifie la politique.
+it('refuse « Activer » et « Remplacer le QR » à qui n\'a pas le droit, même appelés sans passer par le bouton', function (string $action) {
+    $this->actingAs(mcMember(), 'admin');
+    $merchant = mcMerchant(status: 'pending');
+    $token = $merchant->qr_token;
+    $table = Livewire::test(ManageMerchants::class)->instance()->getTable();
+
+    $this->actingAs(mcMember(AdminRole::Support), 'admin');
+
+    expect(fn () => $table->getAction($action)->record($merchant)->call())
+        ->toThrow(fn (HttpException $refusal) => expect($refusal->getStatusCode())->toBe(403))
+        ->and($merchant->refresh())->status->toBe('pending')->qr_token->toBe($token);
+})->with(['activate', 'rotate']);

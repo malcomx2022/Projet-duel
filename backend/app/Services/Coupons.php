@@ -45,7 +45,12 @@ class Coupons
      */
     public function forScan(Merchant $merchant, Player $player, string $locale): array
     {
-        $used = CouponRedemption::where('player_id', $player->id)->pluck('coupon_id')->all();
+        // Un coupon déjà servi à son numéro sur un autre compte est « utilisé » aussi : sinon le jeu proposerait
+        // « Utiliser », et la demande répondrait 409.
+        $used = CouponRedemption::where('player_id', $player->id)
+            ->when($player->phone !== null && $player->phone_verified_at !== null,
+                fn ($query) => $query->orWhere('phone_hash', $this->phoneHash($player->phone)))
+            ->pluck('coupon_id')->all();
 
         return Coupon::with('translations')
             ->where('merchant_id', $merchant->id)->where('status', 'active')
@@ -98,7 +103,7 @@ class Coupons
                 return [$done, false];
             }
 
-            $phone = hash('sha256', $player->phone);
+            $phone = $this->phoneHash($player->phone);
             $reason = match (true) {
                 $coupon->status !== 'active' => 'suspended',
                 $coupon->isExpired() => 'expired',
@@ -121,5 +126,11 @@ class Coupons
 
             return [$redemption, true];
         });
+    }
+
+    /** Empreinte du numéro, liée à la clé de l'application : un SHA-256 nu se retrouve en essayant tous les numéros. */
+    private function phoneHash(string $phone): string
+    {
+        return hash_hmac('sha256', $phone, (string) config('app.key'));
     }
 }
