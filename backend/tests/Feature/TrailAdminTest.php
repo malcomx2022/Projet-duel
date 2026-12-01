@@ -345,3 +345,80 @@ it('ne reporte pas sur un nouveau créateur la part due à l\'ancien', function 
 
     $this->get('/admin/trails')->assertSee('Nouveau créateur')->assertDontSee('600 FCFA');
 });
+
+// --- Restes du lot 6 : fiche du créateur, QR codes à imprimer ---
+
+it('laisse relire la fiche du créateur, coordonnées de reversement comprises', function (AdminRole $role) {
+    $creator = Creator::factory()->create(['name' => 'Guide exemple', 'payout_contact' => 'MoMo 97000000']);
+    $trail = Trail::factory()->create(['creator_id' => $creator->id]);
+
+    trPage($role)->mountAction(TestAction::make('creator')->table($trail))
+        ->assertActionDataSet(['name' => 'Guide exemple', 'type' => 'guide', 'payout_contact' => 'MoMo 97000000']);
+})->with([AdminRole::Sales, AdminRole::Admin]);
+
+it('ne montre ni la fiche du créateur ni les QR codes à un rôle sans accès aux parcours', function (AdminRole $role) {
+    Trail::factory()->create(['creator_id' => Creator::factory()->create(['payout_contact' => 'MoMo 97000000'])->id]);
+
+    trPage($role)->assertForbidden()->assertDontSee('97000000');
+})->with([AdminRole::Validator, AdminRole::Support]);
+
+it('n\'offre pas « Créateur » sur un parcours sans créateur', function () {
+    trPage()->assertActionHidden(TestAction::make('creator')->table(Trail::factory()->create()));
+});
+
+it('corrige les coordonnées de reversement, le trace sans leur valeur, et ne les rend dans aucune réponse', function () {
+    $this->seed();
+    trailsOn();
+    $creator = Creator::factory()->create(['name' => 'Guide exemple', 'payout_contact' => 'MoMo 97000000']);
+    $trail = soldTrail(['creator_id' => $creator->id]);
+    $member = trMember();
+    $this->actingAs($member, 'admin');
+
+    Livewire::test(ManageTrails::class)
+        ->callAction(TestAction::make('creator')->table($trail), ['payout_contact' => 'Flooz 96111111'])
+        ->assertHasNoActionErrors()
+        ->assertNotified('Créateur enregistré');
+
+    $log = AuditLog::where('action', 'creator.updated')->sole();
+    expect($creator->refresh()->payout_contact)->toBe('Flooz 96111111')
+        ->and($log->actor_id)->toBe((string) $member->id)
+        ->and($log->before)->toBe(['payout_contact' => '***'])
+        ->and($log->after)->toBe(['name' => 'Guide exemple', 'payout_contact' => '***'])
+        ->and(AuditLog::all()->toJson())->not->toContain('97000000')->not->toContain('96111111');
+
+    // Ni la liste, ni le détail, ni l'achat ne les rendent, ni la page de l'administration hors de la fenêtre.
+    $player = trailPlayer();
+    $answers = readTrails($player)->assertOk()->getContent()
+        .buyTrail($player, $trail)->assertSuccessful()->getContent()
+        .readTrails($player, "/{$trail->id}")->getContent()
+        .$this->actingAs($member, 'admin')->get('/admin/trails')->assertOk()->getContent();
+    expect($answers)->not->toContain('96111111')->not->toContain('payout');
+});
+
+it('montre le QR à imprimer de chaque étape à code, avec l\'adresse que lit la PWA, sans rien écrire au journal', function () {
+    config(['duel.frontend_url' => 'https://jeu.example/']);
+    $trail = trReady();
+    [$first, $second] = $trail->steps()->get()->all();
+    $second->update(['qr_code' => null]); // étape sans code : pas d'image
+    $page = trPage();
+    $logs = AuditLog::count();
+
+    $shown = (string) $page->instance()->getTable()->getAction('qr')->record($trail)->getModalContent();
+
+    expect(app(TrailAdmin::class)->stepUrl($first))->toBe("https://jeu.example/#/parcours/{$trail->id}?code={$first->qr_code}")
+        ->and(app(TrailAdmin::class)->stepUrl($second))->toBeNull()
+        ->and($shown)->toContain('data:image/svg+xml;base64,', '1. Départ', $first->qr_code, "https://jeu.example/#/parcours/{$trail->id}?code={$first->qr_code}")
+        ->not->toContain('Arrivée')
+        ->and(substr_count($shown, '<img'))->toBe(1)
+        ->and(AuditLog::count())->toBe($logs);
+
+    $first->update(['qr_code' => null]);
+    expect((string) $page->instance()->getTable()->getAction('qr')->record($trail)->getModalContent())
+        ->toContain('Aucune étape de ce parcours')->not->toContain('<img');
+});
+
+it('n\'offre « QR codes » que sur un parcours sur place', function () {
+    trPage()
+        ->assertActionVisible(TestAction::make('qr')->table(Trail::factory()->create()))
+        ->assertActionHidden(TestAction::make('qr')->table(Trail::factory()->create(['type' => 'remote'])));
+});

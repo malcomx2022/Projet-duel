@@ -206,7 +206,7 @@ Faite par un relecteur distinct, en lecture seule, sur tout le diff du lot. Aucu
 | 3 | Moyenne | « Dû au créateur » attribuait au créateur actuel la part figée pour l'ancien | Corrigé : seules comptent les ventes figées pour le créateur affiché |
 | 4 | Faible | Un paiement encaissé sans livraison affichait « le parcours est ouvert » | Corrigé : champ `delivered`, texte dédié |
 | 5 | Faible | Un identifiant de parcours non numérique répondait 500 | Corrigé : 404 |
-| 6 | Faible | Les coordonnées de reversement d'un créateur se saisissent à sa création et ne se relisent ni ne se corrigent ensuite | **Ouvert** : voir plus bas |
+| 6 | Faible | Les coordonnées de reversement d'un créateur se saisissent à sa création et ne se relisent ni ne se corrigent ensuite | Corrigé le 1er décembre 2026 : geste « Créateur » sur la ligne du parcours (commercial et administrateur), qui relit et corrige la fiche ; la correction est au journal avec « *** » pour les coordonnées |
 | 7 | Faible | Le lien d'un code QR ou le retour de paiement, ouvert sans compte, était perdu | Corrigé : gardé pour après l'inscription |
 | 8 | Faible | Un parcours d'une autre édition s'achetait par son numéro | Corrigé |
 
@@ -226,8 +226,8 @@ Ajouté en plus, sur des points que le relecteur n'avait pas pu trancher : l'off
 - Fournir les documents de Ouidah et nommer le valideur culturel (groupe G).
 - Ouvrir le compte FedaPay, poser les clés du bac à sable, refaire un achat de bout en bout.
 - Ouvrir les fonctionnalités `trails` et `purchases` dans les réglages : elles sont fermées par défaut, l'onglet affiche « Bientôt disponible ».
-- Constat 6 de la relecture : où lire et corriger les coordonnées de reversement d'un créateur. Aujourd'hui elles ne se voient nulle part après la création.
-- Le code QR à imprimer : l'administration affiche le code en texte ; l'image du QR, qui doit contenir `{PWA}/#/parcours/{id}?code={code}`, est à produire.
+- Constat 6 de la relecture : fait le 1er décembre 2026. Les coordonnées de reversement se relisent et se corrigent par le geste « Créateur » de la ligne d'un parcours. Restent : elles sont en clair en base (cachées des réponses et du journal, pas chiffrées), leur lecture n'est pas tracée, et un créateur lié à aucun parcours ne s'atteint qu'après l'avoir choisi sur un parcours.
+- Le code QR à imprimer : fait le 1er décembre 2026. Le geste « QR codes » d'un parcours sur place montre, pour chaque étape à code, l'image qui porte `{PWA}/#/parcours/{id}?code={code}`, le code et l'adresse. Restent : pas de mise en page d'impression (l'image se copie ou s'imprime depuis la fenêtre), et l'image n'a pas été lue par un vrai téléphone.
 - Le remboursement d'un second paiement pour un parcours déjà possédé : signalé dans le module Paiements, fait à la main.
 - Fusionner les lots 5 et 6 dans `main` : après le lancement du 28 décembre, sauf demande contraire.
 - Hors du lot, inchangé : parcours guidés et de groupe à la vente, épisodes quotidiens, certificat, récit audio, notification du bénéficiaire, paiement en euros, reversement automatique.

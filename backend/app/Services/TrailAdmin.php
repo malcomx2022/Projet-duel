@@ -154,6 +154,17 @@ class TrailAdmin
         });
     }
 
+    /**
+     * L'adresse que porte le QR imprimé d'une étape : elle ouvre la PWA sur le parcours, le code déjà saisi
+     * (frontend/src/router.ts, « /parcours/:id », et « ?code= » lu par l'écran des étapes). Nulle sans code.
+     * Elle contient le secret de l'étape : elle ne va ni dans une réponse d'API ni au journal.
+     */
+    public function stepUrl(TrailStep $step): ?string
+    {
+        return blank($step->qr_code) ? null
+            : rtrim(config('duel.frontend_url'), '/')."/#/parcours/{$step->trail_id}?code=".rawurlencode($step->qr_code);
+    }
+
     /** Code d'un code QR : imprévisible, tiré par le serveur. */
     private static function newCode(): string
     {

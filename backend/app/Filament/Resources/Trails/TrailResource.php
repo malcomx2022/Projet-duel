@@ -8,6 +8,7 @@ use App\Models\Trail;
 use App\Models\TrailPurchase;
 use App\Models\TrailStep;
 use App\Services\TrailAdmin;
+use chillerlan\QRCode\QRCode;
 use DomainException;
 use Filament\Actions\Action;
 use Filament\Actions\EditAction;
@@ -28,12 +29,14 @@ use Filament\Tables\Filters\SelectFilter;
 use Filament\Tables\Table;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\HtmlString;
 
 /**
  * Module « Parcours » de demo/admin/index.html. Les droits sont dans TrailPolicy.
  * Écarts avec la démo (docs/plans/lot-6.md, constats 10 à 12) : le créateur se choisit ou se crée dans une liste
  * au lieu d'un texte libre ; un geste « Étapes » saisit les étapes, que la démo ne montre pas ; une colonne
- * « Dû au créateur » donne la part due sur les ventes.
+ * « Dû au créateur » donne la part due sur les ventes ; « QR codes » donne les images à imprimer des étapes sur
+ * place ; « Créateur » relit et corrige la fiche du créateur, coordonnées de reversement comprises.
  */
 class TrailResource extends Resource
 {
@@ -162,11 +165,7 @@ class TrailResource extends Resource
                     ->placeholder(__('admin.none'))
                     // Une part sans créateur ne serait due à personne.
                     ->required(fn (Get $get): bool => (int) $get('creator_share_percent') > 0)
-                    ->createOptionForm([
-                        TextInput::make('name')->label(__('admin.trails.creator_name'))->required()->maxLength(150),
-                        Select::make('type')->label(__('admin.trails.creator_type'))->options(self::options(Creator::TYPES, 'creator_types'))->required(),
-                        Textarea::make('payout_contact')->label(__('admin.trails.payout_contact'))->helperText(__('admin.trails.payout_help'))->maxLength(500),
-                    ]),
+                    ->createOptionForm(self::creatorForm()),
                 TextInput::make('creator_share_percent')
                     ->label(__('admin.trails.share_field'))
                     ->integer()
@@ -186,6 +185,35 @@ class TrailResource extends Resource
                         Textarea::make('en.summary')->label(__('admin.trails.summary'))->maxLength(500),
                     ]),
             ]);
+    }
+
+    /** Fiche d'un créateur : à sa création depuis la fiche d'un parcours, puis dans le geste « Créateur ». */
+    private static function creatorForm(): array
+    {
+        return [
+            TextInput::make('name')->label(__('admin.trails.creator_name'))->required()->maxLength(150),
+            Select::make('type')->label(__('admin.trails.creator_type'))->options(self::options(Creator::TYPES, 'creator_types'))->required(),
+            Textarea::make('payout_contact')->label(__('admin.trails.payout_contact'))->helperText(__('admin.trails.payout_help'))->maxLength(500),
+        ];
+    }
+
+    /** Fenêtre « QR codes » : pour chaque étape à code, l'image à imprimer, le code et l'adresse qu'elle porte. */
+    private static function qrSheet(Trail $trail): HtmlString
+    {
+        $sheet = $trail->steps()->with('fr')->get()
+            ->filter(fn (TrailStep $step): bool => filled($step->qr_code))
+            ->map(fn (TrailStep $step): string => sprintf(
+                '<div style="text-align:center;margin-bottom:24px"><img src="%s" alt="%s" width="240" height="240" style="display:inline-block;background:#fff;padding:12px">'
+                .'<p style="font-weight:700;margin-top:12px">%s</p><p style="font-family:monospace">%s</p><p style="font-size:12px;word-break:break-all;margin-top:4px">%s</p></div>',
+                (new QRCode)->render($url = app(TrailAdmin::class)->stepUrl($step)),
+                e(__('admin.trails.qr')),
+                e("{$step->position}. {$step->fr?->title}"),
+                e($step->qr_code),
+                e($url),
+            ))
+            ->implode('');
+
+        return new HtmlString($sheet ?: '<p>'.e(__('admin.trails.qr_none')).'</p>');
     }
 
     /** Formulaire du geste « Étapes » : une ligne par étape, dans l'ordre du parcours. */
@@ -316,6 +344,29 @@ class TrailResource extends Resource
                         }
 
                         Notification::make()->title(__('admin.trails.steps_done'))->success()->send();
+                    }),
+                // Le code d'une étape est un secret du jeu : mêmes rôles que la fenêtre « Étapes », qui le montre déjà.
+                Action::make('qr')
+                    ->label(__('admin.trails.qr'))
+                    ->color('gray')
+                    ->modalHeading(fn (Trail $record): string => __('admin.trails.qr_heading', ['name' => $record->fr?->name]))
+                    ->visible(fn (Trail $record): bool => $record->onSite() && auth('admin')->user()->can('update', $record))
+                    ->modalContent(fn (Trail $record): HtmlString => self::qrSheet($record))
+                    ->modalSubmitAction(false)
+                    ->modalCancelActionLabel(__('admin.trails.close')),
+                // Seul endroit où les coordonnées de reversement se relisent : le modèle les cache partout ailleurs.
+                Action::make('creator')
+                    ->label(__('admin.trails.creator_column'))
+                    ->color('gray')
+                    ->modalHeading(fn (Trail $record): string => __('admin.trails.creator_of', ['name' => $record->creator?->name]))
+                    ->visible(fn (Trail $record): bool => $record->creator_id !== null && auth('admin')->user()->can('update', $record))
+                    ->fillForm(fn (Trail $record): array => $record->creator->only(['name', 'type', 'payout_contact']))
+                    ->schema(self::creatorForm())
+                    ->action(function (Trail $record, array $data): void {
+                        // Par le modèle, donc au journal (« creator.updated ») : les coordonnées y sont notées « *** ».
+                        $record->creator->update($data);
+
+                        Notification::make()->title(__('admin.trails.creator_done'))->success()->send();
                     }),
                 $mark('publish', fn (TrailAdmin $admin, Trail $trail) => $admin->publish($trail))->color('success'),
                 $mark('unpublish', fn (TrailAdmin $admin, Trail $trail) => $admin->unpublish($trail))->color('gray'),
