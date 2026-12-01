@@ -18,6 +18,9 @@ Schedule::command('payments:expire')->everyFiveMinutes()->withoutOverlapping();
 // Journal des appels des partenaires et envois des webhooks (lot 7) : purgés après 90 jours, après la sauvegarde.
 Schedule::command('model:prune')->dailyAt('03:30')->timezone(config('duel.timezone'))->withoutOverlapping();
 
+// Envois de webhook restés en attente (lot 7) : une tâche perdue (file vidée, processus tué) est remise en file.
+Schedule::command('webhooks:sweep')->everyFifteenMinutes()->withoutOverlapping(5);
+
 // Tournois (lot 8) : ouverture et clôture à l'heure dite. Chaque minute : un tournoi commence à l'heure annoncée.
 // Verrou de cinq minutes, pas des vingt-quatre heures par défaut : un processus tué ne bloque pas la tâche une journée.
 Schedule::command('tournaments:tick')->everyMinute()->withoutOverlapping(5);

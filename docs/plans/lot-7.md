@@ -238,7 +238,7 @@ Faite par deux relecteurs distincts, en lecture seule, sur tout le diff du lot :
 
 - **Aucun partenaire réel** : ni appel avec une vraie clé depuis l'extérieur, ni webhook reçu par un vrai serveur. Tous les envois sont simulés.
 - **Le client HTTP réel** : l'épinglage des adresses (`CURLOPT_RESOLVE`, avec plusieurs adresses ou une adresse IPv6), le refus des redirections, la lecture du seul code de réponse et le délai de 5 secondes ne sont jamais exercés contre une vraie connexion. Un mandataire sortant (`HTTPS_PROXY`) rendrait l'épinglage sans effet.
-- **La file d'attente réelle** : les reprises différées jusqu'à 19 heures n'ont pas tourné sous Redis et Horizon, absents du poste. Une tâche perdue laisse un envoi en attente que rien ne reprend.
+- **La file d'attente réelle** : les reprises différées jusqu'à 19 heures n'ont pas tourné sous Redis et Horizon, absents du poste. Une tâche perdue est reprise par le balayage `webhooks:sweep` (1er décembre 2026), lui aussi jamais exécuté par le planificateur réel.
 - **Le planificateur** : la purge à 90 jours du journal des appels et des envois n'a jamais tourné sur le poste.
 - **La concurrence réelle** : onzième webhook d'une clé, compteur d'échecs, quota d'une clé en rafale ; jugés à la lecture.
 - **Les écrans de l'administration** n'ont pas été regardés dans un navigateur : colonnes, libellés et gestes sont comparés à la démo par le code et les tests.
@@ -254,7 +254,7 @@ Faite par deux relecteurs distincts, en lecture seule, sur tout le diff du lot :
 - **Constat 14 de la relecture** : vérifier sur le serveur que le cache et les sessions sont protégés (`SESSION_ENCRYPT`, accès à Redis), puisque la clé y passe en clair quelques instants. Je n'ai lu aucun fichier `.env`.
 - **Sur le serveur, au déploiement** : lancer `php artisan api:sync-endpoints` après la migration (fait en recette, pas ailleurs), puis remplir le « Rôle » des points d'accès à la main.
 - **Avant le premier partenaire** : un essai de bout en bout avec un vrai récepteur, et la notice de vérification de la signature à lui remettre (elle n'est pas écrite).
-- **Un balayage des envois restés en attente**, si une tâche se perd un jour.
+- **Un balayage des envois restés en attente** : fait le 1er décembre 2026. `webhooks:sweep`, toutes les quinze minutes, remet en file un envoi en retard de plus de quinze minutes sur sa prochaine tentative (pas ceux d'un webhook désactivé ou d'une clé révoquée) ; la tâche ne prend une tentative qu'à son heure et une seule fois, donc une tâche en double n'envoie rien. Sur une file immédiate (`sync`), une reprise n'attend plus : elle passe par le balayage.
 - **Hors du lot, inchangé** : `GET /partner/reports/sponsors/{id}` (lot 8), le module « Intégrations », la collection Postman, les packs de marque blanche, un mode test des clés, un portail partenaire.
-- **Restes du lot 6, inchangés** : documents de Ouidah et valideur culturel, clés FedaPay, coordonnées de reversement d'un créateur, ouverture de `trails` et `purchases`.
+- **Restes du lot 6, inchangés** : documents de Ouidah et valideur culturel, clés FedaPay, ouverture de `trails` et `purchases`.
 - **Fusion dans `main`** des lots 5, 6 et 7 : après le lancement du 28 décembre, sauf demande contraire.

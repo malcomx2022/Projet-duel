@@ -23,6 +23,9 @@ class DeliverWebhook implements ShouldQueue
 
     public const MAX_CONSECUTIVE_FAILURES = 20;
 
+    /** Secondes pendant lesquelles une tâche garde la tentative qu'elle a prise : bien plus que les 5 secondes d'un envoi. */
+    public const CLAIM_SECONDS = 120;
+
     /** Les reprises sont les nôtres, comptées en base : la file ne rejoue rien d'elle-même. */
     public int $tries = 1;
 
@@ -30,13 +33,18 @@ class DeliverWebhook implements ShouldQueue
 
     public function handle(): void
     {
-        $delivery = WebhookDelivery::with('webhook')->find($this->deliveryId);
+        // Une seule tâche prend la tentative, et pas avant son heure : l'heure repoussée sert de verrou. Une tâche
+        // en double (envoi remis en file par le balayage, puis tâche d'origine retrouvée) ne prend rien et n'envoie
+        // rien ; de même si l'envoi est déjà livré, abandonné ou purgé. Si le processus meurt pendant l'envoi,
+        // le balayage (Webhooks::requeueStale) le reprend.
+        $taken = WebhookDelivery::whereKey($this->deliveryId)->where('next_attempt_at', '<=', now())
+            ->update(['next_attempt_at' => now()->addSeconds(self::CLAIM_SECONDS)]);
 
-        // Déjà livré ou abandonné (tâche rejouée), ou purgé entre-temps.
-        if ($delivery === null || $delivery->next_attempt_at === null) {
+        if ($taken === 0) {
             return;
         }
 
+        $delivery = WebhookDelivery::with('webhook')->findOrFail($this->deliveryId);
         $webhook = $delivery->webhook;
 
         // Désactivé depuis la mise en file : l'envoi s'arrête là, sans compter d'échec.

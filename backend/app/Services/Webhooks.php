@@ -6,6 +6,7 @@ use App\Jobs\DeliverWebhook;
 use App\Models\ApiKey;
 use App\Models\Webhook;
 use App\Models\WebhookDelivery;
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
 use Symfony\Component\HttpKernel\Exception\ConflictHttpException;
@@ -14,6 +15,14 @@ use Symfony\Component\HttpKernel\Exception\ConflictHttpException;
 class Webhooks
 {
     public const MAX_PER_KEY = 10;
+
+    /**
+     * Retard, en secondes, au-delà duquel un envoi en attente est tenu pour perdu. « next_attempt_at » porte déjà
+     * l'intervalle de reprise (0, 5 min, 30 min, 4 h ou 19 h) : une tâche normalement en file part à cette heure,
+     * à l'attente de la file près, et une reprise pas encore due n'est donc jamais « en retard ». Quinze minutes
+     * couvrent une file chargée et la prise d'une tentative en cours (DeliverWebhook::CLAIM_SECONDS, 2 min).
+     */
+    public const STALE_AFTER = 900;
 
     /**
      * Webhook déclaré par un partenaire : il naît désactivé, un administrateur le relit et l'active.
@@ -88,5 +97,36 @@ class Webhooks
                 DeliverWebhook::dispatch($delivery->id);
             }
         }));
+    }
+
+    /**
+     * Balayage : remet en file les envois en attente dont la tâche s'est perdue (file vidée, processus tué).
+     * Ne sont pas repris : un envoi livré ou abandonné, ni celui d'un webhook désactivé ou d'une clé révoquée.
+     * Si la tâche d'origine n'était que retardée, elle ne double rien : DeliverWebhook ne laisse qu'une tâche
+     * prendre une tentative.
+     *
+     * @return int Le nombre d'envois remis en file
+     */
+    public function requeueStale(): int
+    {
+        $limit = now()->subSeconds(self::STALE_AFTER);
+        $requeued = 0;
+
+        // ponytail: lecture sans index sur next_attempt_at (table purgée à 90 jours) ; index partiel si elle grossit.
+        $late = WebhookDelivery::where('next_attempt_at', '<', $limit)
+            ->whereHas('webhook', fn (Builder $webhook) => $webhook->where('enabled', true)
+                ->whereDoesntHave('apiKey', fn (Builder $key) => $key->whereNotNull('revoked_at')))
+            ->pluck('id');
+
+        foreach ($late as $id) {
+            // Sous condition : une tâche qui vient de prendre l'envoi garde la main. L'heure remise à maintenant
+            // évite de le remettre en file à chaque passage tant que la file est arrêtée : une fois par STALE_AFTER.
+            if (WebhookDelivery::whereKey($id)->where('next_attempt_at', '<', $limit)->update(['next_attempt_at' => now()]) === 1) {
+                DeliverWebhook::dispatch($id);
+                $requeued++;
+            }
+        }
+
+        return $requeued;
     }
 }

@@ -1,6 +1,7 @@
 <?php
 
 use App\Jobs\DeliverWebhook;
+use App\Models\ApiKey;
 use App\Models\AuditLog;
 use App\Models\Duel;
 use App\Models\Payment;
@@ -13,6 +14,7 @@ use App\Services\QuestionWorkflow;
 use App\Services\Rewards;
 use App\Services\Seasons;
 use App\Services\Webhooks;
+use Illuminate\Console\Scheduling\Schedule;
 use Illuminate\Http\Client\ConnectionException;
 use Illuminate\Http\Client\Request;
 use Illuminate\Support\Facades\DB;
@@ -144,6 +146,10 @@ it('reprend aux bons intervalles, garde le même identifiant d\'envoi, et abando
         expect($delivery)->attempt->toBe($index + 1)->status_code->toBe(500)->delivered_at->toBeNull()
             ->and($delivery->next_attempt_at->timestamp)->toBe(now()->addSeconds($seconds)->timestamp);
         Queue::assertPushed(DeliverWebhook::class, fn (DeliverWebhook $job) => $job->deliveryId === $delivery->id && $job->delay === $seconds);
+
+        whAttempt($delivery); // une tâche arrivée avant l'heure de la reprise n'envoie rien
+        expect($delivery->attempt)->toBe($index + 1);
+        $this->travelTo($delivery->next_attempt_at);
     }
 
     whAttempt($delivery);
@@ -264,8 +270,80 @@ it('termine le duel même quand le récepteur est en panne et que la file est im
     playAll($duel, $duel->playerA);
     playAll($duel, $duel->playerB, correct: false); // à égalité, une question décisive s'ajouterait
 
+    // La file immédiate ignore le délai : la reprise arrive avant son heure et n'envoie rien, une seule tentative est faite.
     expect($duel->refresh()->state)->toBe('finished')
-        ->and($webhook->refresh()->consecutive_failures)->toBeGreaterThan(0);
+        ->and($webhook->deliveries()->sole())->attempt->toBe(1)->status_code->toBeNull()->next_attempt_at->not->toBeNull();
+});
+
+// --- Balayage des envois restés en attente (webhooks:sweep) ---
+
+it('remet en file un envoi en retard, une fois, et laisse un envoi récent', function () {
+    $delivery = whPending(whHook());
+    $delivery->forceFill(['next_attempt_at' => now()->subSeconds(Webhooks::STALE_AFTER + 1)])->save();
+    // À la limite : une tâche encore normalement en file, que le balayage ne double pas.
+    $recent = (new WebhookDelivery)->forceFill(['webhook_id' => $delivery->webhook_id, 'event' => 'duel.completed', 'payload' => [], 'next_attempt_at' => now()->subSeconds(Webhooks::STALE_AFTER)]);
+    $recent->save();
+    // Une reprise prévue dans quatre heures n'est pas en retard.
+    $planned = (new WebhookDelivery)->forceFill(['webhook_id' => $delivery->webhook_id, 'event' => 'duel.completed', 'payload' => [], 'attempt' => 3, 'next_attempt_at' => now()->addSeconds(14400)]);
+    $planned->save();
+
+    $this->artisan('webhooks:sweep')->expectsOutput('1 envoi(s) de webhook remis en file.')->assertSuccessful();
+
+    Queue::assertPushed(DeliverWebhook::class, 2); // la mise en file d'origine, puis le balayage
+    Queue::assertPushed(DeliverWebhook::class, fn (DeliverWebhook $job) => $job->deliveryId === $delivery->id);
+    expect($delivery->refresh()->next_attempt_at->timestamp)->toBe(now()->timestamp)
+        ->and($recent->refresh()->next_attempt_at->timestamp)->toBe(now()->subSeconds(Webhooks::STALE_AFTER)->timestamp);
+
+    // Au passage suivant, l'envoi vient d'être remis en file : il n'est pas doublé.
+    $this->artisan('webhooks:sweep')->expectsOutput('0 envoi(s) de webhook remis en file.')->assertSuccessful();
+    Queue::assertPushed(DeliverWebhook::class, 2);
+});
+
+it('n\'envoie qu\'une fois quand la tâche d\'origine s\'exécute après celle du balayage', function () {
+    Http::fake([WH_URL => Http::response('', 500)]);
+    $delivery = whPending(whHook());
+    $delivery->forceFill(['next_attempt_at' => now()->subHour()])->save();
+    $this->artisan('webhooks:sweep')->assertSuccessful();
+
+    whAttempt($delivery); // la tâche du balayage : en échec, reprise dans cinq minutes
+    whAttempt($delivery); // la tâche d'origine, retrouvée : elle ne prend rien
+
+    Http::assertSentCount(1);
+    expect($delivery)->attempt->toBe(1)
+        ->and($delivery->next_attempt_at->timestamp)->toBe(now()->addSeconds(300)->timestamp);
+});
+
+it('ne reprend ni l\'envoi d\'un webhook désactivé ou d\'une clé révoquée, ni un envoi livré ou abandonné', function () {
+    $late = now()->subDay();
+    $disabled = whPending(whHook());
+    $disabled->forceFill(['next_attempt_at' => $late])->save();
+    $disabled->webhook->update(['enabled' => false]);
+
+    // Révoquer une clé désactive ses webhooks ; même resté activé, le webhook d'une clé révoquée ne reçoit rien.
+    $key = ApiKey::factory()->create();
+    $key->forceFill(['revoked_at' => now()])->save();
+    $revoked = whPending(whHook(attributes: ['api_key_id' => $key->id]));
+    $revoked->forceFill(['next_attempt_at' => $late])->save();
+
+    $closed = whPending(whHook());
+    $closed->forceFill(['attempt' => 5, 'next_attempt_at' => null])->save(); // abandonné ; livré : même état
+
+    Queue::fake(); // repart d'une file vide : seules compteraient les tâches du balayage
+    $this->artisan('webhooks:sweep')->expectsOutput('0 envoi(s) de webhook remis en file.')->assertSuccessful();
+
+    Queue::assertNothingPushed();
+    expect($disabled->refresh()->next_attempt_at->timestamp)->toBe($late->timestamp)
+        ->and($revoked->refresh()->next_attempt_at->timestamp)->toBe($late->timestamp)
+        ->and($closed->refresh()->next_attempt_at)->toBeNull();
+});
+
+it('planifie le balayage toutes les quinze minutes, sous un verrou de cinq minutes', function () {
+    $event = collect(app(Schedule::class)->events())->first(fn ($event) => str_contains($event->command, 'webhooks:sweep'));
+
+    expect($event)->not->toBeNull()
+        ->and($event->expression)->toBe('*/15 * * * *')
+        ->and($event->withoutOverlapping)->toBeTrue()
+        ->and($event->expiresAt)->toBe(5);
 });
 
 // --- Les huit événements, sans rien de personnel ---
