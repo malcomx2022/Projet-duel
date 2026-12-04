@@ -11,8 +11,11 @@ x-app: &app
   restart: unless-stopped
   networks: [interne]
   # Sauvegardes de la base : écrites par les tâches planifiées ou la file d'attente, lues par l'administration.
+  # Fichiers envoyés par l'administration (logos des sponsors) : partagés par tous les conteneurs et gardés
+  # d'une version à l'autre, servis sous /storage par l'application.
   volumes:
     - sauvegardes:/sauvegardes
+    - fichiers:/app/storage/app/public
   # L'image de base contrôle la santé du serveur web ; les services sans serveur web (files d'attente,
   # tâches planifiées, temps réel) n'en ont pas. « app » définit le sien plus bas.
   healthcheck: { disable: true }
@@ -72,9 +75,9 @@ services:
       start_period: 20s
     labels:
       - traefik.enable=true
-      # Tout ce que sert Laravel : l'API, l'administration, Livewire (chemin au suffixe haché) et les
-      # ressources de Filament. Le reste va à la PWA. Horizon n'est pas exposé.
-      - traefik.http.routers.app.rule=Host(`${DOMAIN}`) && PathRegexp(`^/(api|admin|livewire[^/]*|filament|css/filament|js/filament|fonts/filament|up)(/|$$)`)
+      # Tout ce que sert Laravel : l'API, l'administration, Livewire (chemin au suffixe haché), les
+      # ressources de Filament et les fichiers envoyés (/storage). Le reste va à la PWA. Horizon n'est pas exposé.
+      - traefik.http.routers.app.rule=Host(`${DOMAIN}`) && PathRegexp(`^/(api|admin|livewire[^/]*|filament|css/filament|js/filament|fonts/filament|storage|up)(/|$$)`)
       - traefik.http.routers.app.entrypoints=websecure
       - traefik.http.routers.app.tls.certresolver=le
       - traefik.http.routers.app.middlewares=securite,reessai
@@ -172,3 +175,4 @@ volumes:
   base:
   files:
   sauvegardes:
+  fichiers:

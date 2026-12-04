@@ -31,8 +31,11 @@ COPY --from=vendor /app/vendor/ /app/vendor/
 # Banque de démonstration, pour le seeder de recette (base_path('../contenu')).
 COPY contenu/questions/ /contenu/questions/
 # Dossiers que Laravel attend, vides dans le dépôt ou écartés par .dockerignore : une copie ne les crée pas.
-RUN mkdir -p resources/views bootstrap/cache storage/logs \
-    storage/framework/cache/data storage/framework/sessions storage/framework/views
+# Plus le lien public/storage (ce que ferait « php artisan storage:link ») : les fichiers envoyés par
+# l'administration, comme les logos des sponsors, sont servis sous /storage. Le dossier est un volume en recette.
+RUN mkdir -p resources/views bootstrap/cache storage/logs storage/app/public \
+    storage/framework/cache/data storage/framework/sessions storage/framework/views \
+    && ln -sfn ../storage/app/public public/storage
 
 # Chargement des classes, découverte des paquets et ressources de Filament (scripts de composer.json).
 # Cache en mémoire : cette étape ne doit joindre ni base ni Redis.

@@ -88,7 +88,7 @@ Les commandes se lancent sur le VPS. Après chacune, ce qu'elle doit afficher.
    sudo cp depot/infra/recette.env.example recette.env && sudo chmod 600 recette.env
    ```
 
-2. Remplir `recette.env` : `DOMAIN`, `ACME_EMAIL`, `APP_URL`, `DUEL_FRONTEND_URL`, les deux images, puis les quatre valeurs à générer (`APP_KEY`, `DB_PASSWORD`, `REVERB_APP_KEY`, `REVERB_APP_SECRET`). Les commandes qui les génèrent sont dans le fichier. Ces valeurs ne se copient nulle part ailleurs.
+2. Remplir `recette.env` : `DOMAIN`, `ACME_EMAIL`, `APP_URL`, `DUEL_FRONTEND_URL`, les deux images, puis les quatre valeurs à générer (`APP_KEY`, `DB_PASSWORD`, `REVERB_APP_KEY`, `REVERB_APP_SECRET`). Les commandes qui les génèrent sont dans le fichier. Ces valeurs ne se copient nulle part ailleurs. Pour la notification du navigateur, la paire `VAPID_*` se génère aussi, une seule fois (commande dans le fichier) ; sans elle, le jeu ne la propose pas.
 
 3. Si les images sont privées, se connecter au registre avec un jeton GitHub limité à la lecture des paquets :
 
@@ -215,6 +215,8 @@ Chaque nuit à 3 h (heure de Cotonou), le service `scheduler` lance `php artisan
 2. Si un stockage extérieur est configuré, la sauvegarde y est copiée.
 3. Les sauvegardes de plus de 30 jours sont supprimées, sur le serveur et sur la copie.
 4. Le résultat va au journal de l'administration (« Sauvegarde de la base faite » ou « en échec »).
+
+La sauvegarde ne porte que sur la base. Les logos des sponsors sont dans le volume `fichiers` (`duel-benin-recette_fichiers`) : ils se renvoient depuis l'administration s'il est perdu.
 
 Le module « État du système » de l'administration affiche la dernière sauvegarde. Elle y est « Dégradée » si elle a plus de 26 heures ou si sa copie extérieure manque, « En panne » s'il n'y en a aucune. Son bouton « Lancer une sauvegarde » fait la même chose à la demande ; en ligne de commande : `dc exec app php artisan backup:run`.
 
