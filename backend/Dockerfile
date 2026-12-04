@@ -11,6 +11,16 @@ COPY backend/composer.json backend/composer.lock ./
 # Le cache des téléchargements survit d'une construction à l'autre : sur un réseau instable, une nouvelle
 # tentative ne retélécharge que ce qui manque.
 RUN --mount=type=cache,target=/tmp/cache composer install --no-dev --no-scripts --no-autoloader --no-interaction --prefer-dist --ignore-platform-reqs
+# Le SDK AWS ne garde que S3 (copie des sauvegardes hors du serveur) : son script officiel efface les ~440 autres
+# services. Ici, avant la copie de vendor/ : effacés plus loin, ils resteraient dans une couche de l'image.
+# Ce composer.json modifié ne sert qu'à cette étape ; celui du dépôt ne change pas.
+# Puis tests, documentation et exemples livrés à la racine des paquets : rien ne s'en sert à l'exécution.
+RUN composer config extra.aws/aws-sdk-php --json '["S3"]' \
+    && composer config --unset scripts.post-autoload-dump \
+    && composer config scripts.pre-autoload-dump 'Aws\Script\Composer\Composer::removeUnusedServices' \
+    && composer dump-autoload --no-dev --no-interaction --ignore-platform-reqs \
+    && find vendor -mindepth 3 -maxdepth 3 -type d \( -iname tests -o -name docs -o -name doc -o -name examples -o -name .github \) \
+    -exec rm -rf {} +
 
 FROM dunglas/frankenphp:1-php8.4-alpine AS base
 # pcntl et posix : Horizon. redis : l'extension, plus rapide que predis.
@@ -39,9 +49,9 @@ RUN mkdir -p resources/views bootstrap/cache storage/logs storage/app/public \
 
 # Chargement des classes, découverte des paquets et ressources de Filament (scripts de composer.json).
 # Cache en mémoire : cette étape ne doit joindre ni base ni Redis.
-COPY --from=composer:2 /usr/bin/composer /usr/local/bin/composer
-RUN CACHE_STORE=array composer dump-autoload --optimize --no-dev --no-interaction \
-    && rm /usr/local/bin/composer
+# Composer est monté le temps de la commande : copié puis effacé, il resterait dans une couche de l'image.
+RUN --mount=type=bind,from=composer:2,source=/usr/bin/composer,target=/usr/local/bin/composer \
+    CACHE_STORE=array composer dump-autoload --optimize --no-dev --no-interaction
 
 COPY infra/docker/entrypoint.sh /usr/local/bin/duel-entrypoint
 RUN chmod +x /usr/local/bin/duel-entrypoint
