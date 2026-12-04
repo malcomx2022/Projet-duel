@@ -6,6 +6,7 @@ use App\Payments\GatewayUnavailable;
 use App\Payments\InvalidWebhookSignature;
 use App\Payments\PaymentGateway;
 use App\Payments\TransactionNotFound;
+use App\Services\Trails;
 use FedaPay\HttpClient\ClientInterface;
 use FedaPay\Requestor;
 
@@ -131,9 +132,22 @@ it('refuse tout webhook quand le secret n\'est pas configuré', function () {
     expect(fn () => fedapay('')->webhookReference($payload, fedapaySignature($payload, '')))->toThrow(InvalidWebhookSignature::class);
 });
 
-it('n\'accepte que le bac à sable, et exige la clé', function () {
-    expect(fn () => new FedaPayGateway('sk_live_x', 'wh', 'live'))->toThrow(LogicException::class)
-        ->and(fn () => new FedaPayGateway('', 'wh', 'sandbox'))->toThrow(LogicException::class);
+it('n\'accepte que le bac à sable, et exige la clé, au moment d\'appeler FedaPay', function () {
+    $live = new FedaPayGateway('sk_live_x', 'wh', 'live');
+    $keyless = new FedaPayGateway('', 'wh', 'sandbox');
+
+    expect(fn () => $live->create(new Payment))->toThrow(LogicException::class)
+        ->and(fn () => $live->fetch('4821'))->toThrow(LogicException::class)
+        ->and(fn () => $keyless->create(new Payment))->toThrow(LogicException::class)
+        ->and(fn () => $keyless->fetch('4821'))->toThrow(LogicException::class);
+});
+
+it('laisse finir un duel quand FedaPay n\'a pas de clé', function () {
+    // Répétition du 4 décembre : la fin d'un duel construit Trails, donc Payments et la passerelle ;
+    // une passerelle qui refusait dès sa construction faisait répondre 500 à GET /duels/{id}.
+    config(['payments.driver' => 'fedapay', 'payments.fedapay.secret_key' => '', 'payments.fedapay.webhook_secret' => '']);
+
+    expect(app(Trails::class))->toBeInstanceOf(Trails::class);
 });
 
 it('se branche par PAYMENT_DRIVER=fedapay', function () {

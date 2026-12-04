@@ -33,17 +33,28 @@ class FedaPayGateway implements PaymentGateway
         'expired' => Payment::FAILED,
     ];
 
-    public function __construct(string $secretKey, private readonly string $webhookSecret, string $environment)
+    /**
+     * Ne refuse rien à la construction : la passerelle se construit aussi là où elle ne sert pas (Trails, à la
+     * fin de chaque duel). Sans clé, c'est l'appel à FedaPay qui échoue, pas le duel (répétition du 4 décembre).
+     */
+    public function __construct(
+        private readonly string $secretKey,
+        private readonly string $webhookSecret,
+        private readonly string $environment,
+    ) {}
+
+    /** Avant chaque appel à l'API de FedaPay. */
+    private function configure(): void
     {
-        if ($environment !== 'sandbox') {
+        if ($this->environment !== 'sandbox') {
             throw new LogicException('FedaPay : seul le bac à sable est permis pour l\'instant (FEDAPAY_ENVIRONMENT=sandbox).');
         }
-        if ($secretKey === '') {
+        if ($this->secretKey === '') {
             throw new LogicException('FedaPay : FEDAPAY_SECRET_KEY manque dans l\'environnement du serveur.');
         }
 
-        FedaPay::setApiKey($secretKey);
-        FedaPay::setEnvironment($environment);
+        FedaPay::setApiKey($this->secretKey);
+        FedaPay::setEnvironment($this->environment);
         // Par défaut la bibliothèque attend 80 s : un joueur n'attend pas si longtemps.
         CurlClient::instance()->setTimeout(15)->setConnectTimeout(5);
     }
@@ -60,6 +71,8 @@ class FedaPayGateway implements PaymentGateway
 
     public function create(Payment $payment): GatewayTransaction
     {
+        $this->configure();
+
         try {
             // Aucune donnée personnelle du joueur n'est envoyée : FedaPay demande lui-même le numéro ou la carte.
             $transaction = Transaction::create([
@@ -85,6 +98,8 @@ class FedaPayGateway implements PaymentGateway
 
     public function fetch(string $reference): GatewayTransaction
     {
+        $this->configure();
+
         try {
             $transaction = Transaction::retrieve($reference);
         } catch (FedaPayError $e) {
