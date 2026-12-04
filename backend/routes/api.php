@@ -17,6 +17,7 @@ use App\Http\Controllers\Api\V1\PlayerController;
 use App\Http\Controllers\Api\V1\PushSubscriptionController;
 use App\Http\Controllers\Api\V1\QrController;
 use App\Http\Controllers\Api\V1\QuestionReportController;
+use App\Http\Controllers\Api\V1\SmsWebhookController;
 use App\Http\Controllers\Api\V1\TournamentController;
 use App\Http\Controllers\Api\V1\TrailController;
 use App\Http\Middleware\EnsurePlayerActive;
@@ -28,6 +29,8 @@ Route::prefix('v1')->middleware('endpoint')->group(function () {
     Route::post('/players', [PlayerController::class, 'store'])->middleware('throttle:player-creation');
     // Confirmation de l'agrégateur de paiement : pas de jeton, la signature du webhook fait foi.
     Route::post('/webhooks/payments/{provider}', PaymentWebhookController::class)->middleware('throttle:300,1');
+    // Échec d'un SMS chez textbee : pas de jeton, la signature du webhook fait foi.
+    Route::post('/webhooks/sms/textbee', SmsWebhookController::class)->middleware('throttle:300,1');
 
     // Désabonnement des campagnes (lot 8) : pas de jeton de joueur, le jeton signé du lien reçu par SMS fait foi.
     Route::post('/notifications/unsubscribe', [NotificationController::class, 'unsubscribe'])->middleware('throttle:30,1,unsubscribe');

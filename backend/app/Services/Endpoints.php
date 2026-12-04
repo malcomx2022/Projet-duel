@@ -106,7 +106,7 @@ class Endpoints
         return match (true) {
             in_array('auth:sanctum', $middleware, true) => 'player',
             preg_grep('/^partner:/', $middleware) !== [] => 'api_key',
-            str_contains($route->uri(), 'webhooks/payments') => 'signature',
+            str_starts_with($route->uri(), 'api/v1/webhooks/') => 'signature',
             default => 'none',
         };
     }

@@ -1360,6 +1360,39 @@ paths:
           content:
             application/json:
               schema: { $ref: '#/components/schemas/Error' }
+  /webhooks/sms/textbee:
+    post:
+      summary: Événement de la passerelle SMS textbee
+      description: >
+        Appelé par textbee, pas par la PWA. Pas de jeton : l'en-tête X-Textbee-Signature (t=<secondes>,v1=<HMAC-SHA256
+        hex de « t.corps »>) fait foi, à cinq minutes près. MESSAGE_FAILED alerte l'équipe, une fois par
+        idempotencyKey ; les autres événements répondent 200 sans effet.
+      operationId: receiveSmsWebhook
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { type: object, description: Événement au format de textbee. }
+      responses:
+        '200':
+          description: Événement reçu.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [data]
+                properties:
+                  data:
+                    type: object
+                    required: [received]
+                    properties:
+                      received: { type: boolean }
+        '400':
+          description: Signature absente, fausse ou trop ancienne, ou secret non configuré. Rien n'est fait.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Error' }
+        '429': { $ref: '#/components/responses/Error' }
 components:
   securitySchemes:
     bearer:

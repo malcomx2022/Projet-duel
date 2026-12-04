@@ -13,6 +13,8 @@ return [
         'api_key' => env('TEXTBEE_API_KEY', ''),
         // Vide : textbee prend l'appareil par défaut du compte.
         'device_id' => env('TEXTBEE_DEVICE_ID', ''),
+        // Secret de signature du webhook MESSAGE_FAILED, 20 caractères au moins : openssl rand -hex 32.
+        'webhook_secret' => env('TEXTBEE_WEBHOOK_SECRET', ''),
     ],
 
     'twilio' => [
