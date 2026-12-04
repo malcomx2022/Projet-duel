@@ -1,5 +1,6 @@
 <?php
 
+use App\Logging\TeamAlertHandler;
 use Monolog\Handler\NullHandler;
 use Monolog\Handler\StreamHandler;
 use Monolog\Handler\SyslogUdpHandler;
@@ -80,6 +81,20 @@ return [
             'emoji' => env('LOG_SLACK_EMOJI', ':boom:'),
             'level' => env('LOG_LEVEL', 'critical'),
             'replace_placeholders' => true,
+        ],
+
+        // Alerte à l'équipe : Log::alert et au-dessus, sur Telegram et Discord. À mettre dans LOG_STACK
+        // (par exemple LOG_CHANNEL=stack et LOG_STACK=stderr,team). Une cible sans identifiants est ignorée.
+        'team' => [
+            'driver' => 'monolog',
+            'level' => 'alert',
+            'handler' => TeamAlertHandler::class,
+            'handler_with' => [
+                'telegramToken' => (string) env('TEAM_ALERT_TELEGRAM_TOKEN', ''),
+                'telegramChatId' => (string) env('TEAM_ALERT_TELEGRAM_CHAT_ID', ''),
+                'discordWebhookUrl' => (string) env('TEAM_ALERT_DISCORD_WEBHOOK_URL', ''),
+                'label' => env('APP_NAME', 'Duel Bénin').' · '.env('APP_ENV', 'production'),
+            ],
         ],
 
         'papertrail' => [
