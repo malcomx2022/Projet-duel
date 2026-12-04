@@ -1239,59 +1239,6 @@ paths:
         '403': { $ref: '#/components/responses/Error' }
         '429': { $ref: '#/components/responses/Error' }
         '503': { $ref: '#/components/responses/Error' }
-  /partner/questions:
-    get:
-      summary: 'Partenaires : questions d''un thème (marque blanche)'
-      description: >
-        Questions publiées d'un thème, avec leur bonne réponse. Portée questions:read. Fermé par défaut
-        (503 endpoint_disabled) : ne s'ouvre que pour un contrat de marque blanche. Cinquante par page.
-      operationId: partnerQuestions
-      security:
-        - partnerKey: []
-      parameters:
-        - name: theme
-          in: query
-          required: true
-          schema:
-            type: string
-            enum: [heritage, history, public_rites, languages, gastronomy, music_arts, geography]
-        - $ref: '#/components/parameters/Cursor'
-        - $ref: '#/components/parameters/AcceptLanguage'
-      responses:
-        '200':
-          description: Une page de questions.
-          content:
-            application/json:
-              schema:
-                type: object
-                required: [data, meta]
-                properties:
-                  data:
-                    type: array
-                    items:
-                      type: object
-                      required: [id, theme, difficulty, prompt, answers, correct_index, explanation, source]
-                      properties:
-                        id: { type: integer }
-                        theme: { type: string }
-                        difficulty: { type: integer, minimum: 1, maximum: 3 }
-                        prompt: { type: string }
-                        answers:
-                          type: array
-                          items: { type: string }
-                        correct_index: { type: integer, minimum: 0, maximum: 3 }
-                        explanation: { type: [string, 'null'] }
-                        source: { type: [string, 'null'] }
-                  meta:
-                    type: object
-                    required: [next_cursor]
-                    properties:
-                      next_cursor: { type: [string, 'null'] }
-        '401': { $ref: '#/components/responses/Error' }
-        '403': { $ref: '#/components/responses/Error' }
-        '422': { $ref: '#/components/responses/Error' }
-        '429': { $ref: '#/components/responses/Error' }
-        '503': { $ref: '#/components/responses/Error' }
   /partner/reports/sponsors/{sponsor}:
     get:
       summary: 'Partenaires : bilan d''audience d''un sponsor'

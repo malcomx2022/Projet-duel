@@ -39,7 +39,7 @@ it('crée une ligne par route de l\'API, avec son mode d\'authentification', fun
         ->and($rows['POST /api/v1/trails/{trail}/purchases']->auth)->toBe('player')
         ->and($rows['GET /api/v1/partner/trails']->auth)->toBe('api_key')
         ->and($rows['POST /api/v1/webhooks/payments/{provider}']->auth)->toBe('signature')
-        ->and($rows->where('enabled', false)->keys()->all())->toBe(['POST /api/v1/qr/{code}/scan', 'POST /api/v1/coupons/{code}/redeem', 'GET /api/v1/partner/questions'])
+        ->and($rows->where('enabled', false)->keys()->all())->toBe(['POST /api/v1/qr/{code}/scan', 'POST /api/v1/coupons/{code}/redeem'])
         ->and($rows->whereNotNull('limit_per_minute')->count())->toBe(0)
         ->and(AuditLog::where('action', 'api_endpoint_setting.created')->count())->toBe($rows->count());
 });
@@ -69,6 +69,21 @@ it('détecte une route nouvelle et signale une route disparue, sans rien supprim
 
     expect(ApiEndpointSetting::where('path', '/api/v1/essai-nouveau')->sole()->enabled)->toBeTrue()
         ->and(ApiEndpointSetting::where('path', '/api/v1/ancienne-route')->exists())->toBeTrue();
+});
+
+it('supprime avec --prune la ligne d\'une route disparue, et elle seule, en le traçant', function () {
+    $this->artisan('api:sync-endpoints');
+    endpointSetting('GET', '/api/v1/partner/questions', ['auth' => 'api_key', 'enabled' => false]);
+    $count = ApiEndpointSetting::count();
+
+    $this->artisan('api:sync-endpoints --prune')
+        ->expectsOutputToContain('Route disparue, réglage supprimé : GET /api/v1/partner/questions')
+        ->expectsOutputToContain('0 ajouté(s), 1 disparu(s).')
+        ->assertSuccessful();
+
+    expect(ApiEndpointSetting::count())->toBe($count - 1)
+        ->and(ApiEndpointSetting::where('path', '/api/v1/partner/questions')->exists())->toBeFalse()
+        ->and(AuditLog::where('action', 'api_endpoint_setting.deleted')->count())->toBe(1);
 });
 
 // --- Désactivation ---

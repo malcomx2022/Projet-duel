@@ -246,7 +246,7 @@ WhatsApp (robot de défi et campagnes), une application ou un compte pour le com
 - **La fenêtre « QR code »** montre l'image (SVG), le code et l'adresse complète, jeton compris : c'est ce que porte l'affiche. Pas de bouton d'impression ni de téléchargement : l'image s'enregistre depuis le navigateur.
 - **La colonne « Coupons »** de la démo arrive au groupe D ; `POST /qr/{code}/scan` rend d'ici là une liste de coupons vide.
 - **`chillerlan/php-qrcode`** est déclarée dans `composer.json` (version déjà installée par Filament : seule l'empreinte de `composer.lock` change).
-- **Fermeture par défaut** : `POST /api/v1/qr/{code}/scan` rejoint `Endpoints::CLOSED_BY_DEFAULT`. L'avertissement « bonne réponse » du lot 7 ne s'affiche plus que pour les questions des partenaires.
+- **Fermeture par défaut** : `POST /api/v1/qr/{code}/scan` rejoint `Endpoints::CLOSED_BY_DEFAULT`. L'avertissement « bonne réponse » du lot 7 a disparu le 1er décembre 2026, avec `GET /partner/questions` : rouvrir un point d'accès fermé se confirme sans avertissement propre.
 - **Limite d'appels** : 20 scans par minute et par joueur, en plus de la limite générale du jeu, sur un compteur propre à la route depuis le groupe K.
 - **« Commerçants actifs »** des revenus additionne les formules des commerces actifs, sans borne de saison, comme la démo.
 - **Place dans le menu** : après Paiements, et non entre Sponsors et Coupons, pour ne pas renuméroter les modules existants.

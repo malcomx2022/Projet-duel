@@ -143,7 +143,7 @@ it('révoque une clé, qui ne se modifie plus ensuite', function () {
 
 it('affiche les colonnes des points d\'accès de la démo, sans création ni suppression', function () {
     paEndpoint('POST', '/api/v1/duels', ['description' => 'Demander un duel', 'limit_per_minute' => 30]);
-    paEndpoint('GET', '/api/v1/partner/questions', ['auth' => 'api_key', 'enabled' => false]);
+    paEndpoint('GET', '/api/v1/partner/trails', ['auth' => 'api_key', 'enabled' => false]);
     paEndpoint('POST', '/api/v1/webhooks/payments/{provider}', ['auth' => 'signature']);
     paEndpoint('GET', '/api/v1/health', ['auth' => 'none']);
 
@@ -193,7 +193,7 @@ it('avertit avant de couper la confirmation de paiement, et ne propose pas de co
 
     expect($warning($payment))->toContain('ne peut plus confirmer les paiements')
         ->and($warning($cards))->toContain('répondra 503')->not->toContain('paiements')
-        ->and($warning(paEndpoint('GET', '/api/v1/partner/questions', ['auth' => 'api_key', 'enabled' => false])))->toContain('bonne réponse');
+        ->and($warning(paEndpoint('GET', '/api/v1/partner/trails', ['auth' => 'api_key', 'enabled' => false])))->not->toContain('503')->not->toContain('paiements'); // rouvrir : la confirmation ordinaire, sans avertissement propre
     Livewire::test(ManageApiEndpoints::class)->assertActionHidden(TestAction::make('toggle')->table($health));
 
     expect($payment->refresh()->enabled)->toBeTrue(); // ouvrir la confirmation ne coupe rien
@@ -322,7 +322,7 @@ it('modifie et supprime un webhook, au journal', function () {
 it('affiche le journal des appels de la démo, en lecture seule', function () {
     $key = ApiKey::factory()->create(['prefix' => 'db_live_a41f']);
     ApiRequestLog::create(['api_key_id' => $key->id, 'method' => 'GET', 'path' => '/api/v1/partner/trails', 'status_code' => 200, 'duration_ms' => 41, 'ip' => '203.0.113.9']);
-    ApiRequestLog::create(['api_key_id' => $key->id, 'method' => 'GET', 'path' => '/api/v1/partner/questions', 'status_code' => 403, 'duration_ms' => 7]);
+    ApiRequestLog::create(['api_key_id' => $key->id, 'method' => 'GET', 'path' => '/api/v1/partner/leaderboards/cities', 'status_code' => 403, 'duration_ms' => 7]);
 
     $this->actingAs(paMember(), 'admin')
         ->get('/admin/api-request-logs')

@@ -81,9 +81,6 @@ Route::prefix('v1')->middleware('endpoint')->group(function () {
         Route::get('/leaderboards/cities', [PartnerController::class, 'cities'])->middleware('partner:leaderboards:read');
         // Les parcours coupés dans le jeu ne se montrent pas non plus aux partenaires.
         Route::get('/trails', [PartnerController::class, 'trails'])->middleware(['partner:trails:read', 'feature:trails']);
-        // Livre des questions avec leur bonne réponse : fermé tant que personne ne l'ouvre (constat 6 du plan).
-        // L'interrupteur est dans « Points d'accès » (App\Services\Endpoints::CLOSED_BY_DEFAULT).
-        Route::get('/questions', [PartnerController::class, 'questions'])->middleware('partner:questions:read');
         // Bilan figé d'un sponsor : seule la clé liée à ce sponsor le lit (api_keys.sponsor_id).
         Route::get('/reports/sponsors/{sponsor}', [PartnerController::class, 'sponsorReport'])
             ->where('sponsor', '[0-9]{1,9}')->middleware('partner:reports:read');

@@ -24,10 +24,10 @@ class Endpoints
     public const ALWAYS_OPEN = ['GET /api/v1/health', 'POST /api/v1/notifications/unsubscribe'];
 
     /**
-     * Fermés tant qu'un administrateur ne les ouvre pas, même sans ligne en base : les questions des partenaires
-     * (constat 6 du plan du lot 7), le scan du QR d'un commerçant et l'utilisation d'un coupon (constat 16 du lot 8).
+     * Fermés tant qu'un administrateur ne les ouvre pas, même sans ligne en base : le scan du QR d'un commerçant
+     * et l'utilisation d'un coupon (constat 16 du lot 8).
      */
-    public const CLOSED_BY_DEFAULT = ['GET /api/v1/partner/questions', 'POST /api/v1/qr/{code}/scan', 'POST /api/v1/coupons/{code}/redeem'];
+    public const CLOSED_BY_DEFAULT = ['POST /api/v1/qr/{code}/scan', 'POST /api/v1/coupons/{code}/redeem'];
 
     /** @return array{enabled: bool, limit: ?int} */
     public function for(string $method, string $path): array
@@ -54,12 +54,12 @@ class Endpoints
     }
 
     /**
-     * Ajoute une ligne par route nouvelle de l'API. Ne touche à aucun réglage déjà fait, et ne supprime rien :
-     * une route disparue est seulement signalée.
+     * Ajoute une ligne par route nouvelle de l'API. Ne touche à aucun réglage déjà fait. Une route disparue est
+     * seulement signalée, sauf avec $prune : sa ligne est alors supprimée, une par une, pour le journal.
      *
      * @return array{added: list<string>, missing: list<string>}
      */
-    public function sync(): array
+    public function sync(bool $prune = false): array
     {
         $routes = $this->routes();
         $known = ApiEndpointSetting::all()->keyBy(fn (ApiEndpointSetting $setting) => "{$setting->method} {$setting->path}");
@@ -80,7 +80,13 @@ class Endpoints
             $added[] = $key;
         }
 
-        return ['added' => $added, 'missing' => $known->keys()->diff($routes->keys())->values()->all()];
+        $missing = $known->diffKeys($routes);
+
+        if ($prune) {
+            $missing->each->delete();
+        }
+
+        return ['added' => $added, 'missing' => $missing->keys()->all()];
     }
 
     /** @return Collection<string, RoutingRoute> « GET /api/v1/cards » => la route */

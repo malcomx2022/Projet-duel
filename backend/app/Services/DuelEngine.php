@@ -417,10 +417,9 @@ class DuelEngine
 
         $this->analytics->duelFinished($duel);
 
-        // Webhooks des partenaires (lot 7) : des villes et des scores, jamais un joueur.
+        // Webhooks des partenaires (lot 7) : des scores, jamais un joueur ni sa ville.
         app(Webhooks::class)->dispatch('duel.completed', [
             'id' => $duel->id, 'mode' => $duel->mode,
-            'city_a' => $playerA->city, 'city_b' => $playerB?->city,
             'score_a' => $duel->score_a, 'score_b' => $duel->score_b,
             'outcome' => match ($resultA) {
                 1.0 => 'a', 0.0 => 'b', 0.5 => 'draw', default => null,

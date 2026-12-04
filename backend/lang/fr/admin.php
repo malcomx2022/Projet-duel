@@ -849,7 +849,6 @@ return [
         'scope_labels' => [
             'leaderboards_read' => 'Classements des villes',
             'reports_read' => 'Bilans des sponsors',
-            'questions_read' => 'Questions en marque blanche',
             'trails_read' => 'Catalogue des parcours',
             'webhooks_manage' => 'Déclaration de webhooks',
         ],
@@ -890,7 +889,6 @@ return [
         'enabled' => "Point d'accès activé",
         'disabled' => "Point d'accès désactivé",
         'disable_confirm' => "Ce point d'accès répondra 503 à tous ses appelants.",
-        'enable_closed_confirm' => "Ce point d'accès livre des questions avec leur bonne réponse à toute clé qui en a la portée. À n'ouvrir que pour un partenaire sous contrat.",
         'disable_payment_confirm' => "Sans ce point d'accès, l'agrégateur ne peut plus confirmer les paiements : les achats restent en attente jusqu'à leur relecture. À ne couper qu'en cas d'attaque.",
     ],
     'webhooks' => [

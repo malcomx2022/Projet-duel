@@ -223,9 +223,9 @@ Ajouté en plus, sur des points que le relecteur n'avait pas pu trancher : l'off
 
 ### Ce qui reste à décider ou à faire
 
-- Fournir les documents de Ouidah et nommer le valideur culturel (groupe G).
-- Ouvrir le compte FedaPay, poser les clés du bac à sable, refaire un achat de bout en bout.
-- Ouvrir les fonctionnalités `trails` et `purchases` dans les réglages : elles sont fermées par défaut, l'onglet affiche « Bientôt disponible ».
+- Parcours de Ouidah : repoussé à février 2027 (décision du 1er décembre 2026), après le choix du valideur culturel. Documents attendus dans `contenu/sources/ouidah/`.
+- FedaPay : le porteur pose lui-même les clés dans `recette.env` (1er décembre 2026). À son signal, refaire un achat de bout en bout, y compris le retour avec `#`.
+- `trails` et `purchases` restent fermées au lancement du 28 décembre et s'ouvrent en février 2027 (décision du 1er décembre 2026) : l'onglet affiche « Bientôt disponible ».
 - Constat 6 de la relecture : fait le 1er décembre 2026. Les coordonnées de reversement se relisent et se corrigent par le geste « Créateur » de la ligne d'un parcours. Restent : elles sont en clair en base (cachées des réponses et du journal, pas chiffrées), leur lecture n'est pas tracée, et un créateur lié à aucun parcours ne s'atteint qu'après l'avoir choisi sur un parcours.
 - Le code QR à imprimer : fait le 1er décembre 2026. Le geste « QR codes » d'un parcours sur place montre, pour chaque étape à code, l'image qui porte `{PWA}/#/parcours/{id}?code={code}`, le code et l'adresse. Restent : pas de mise en page d'impression (l'image se copie ou s'imprime depuis la fenêtre), et l'image n'a pas été lue par un vrai téléphone.
 - Le remboursement d'un second paiement pour un parcours déjà possédé : signalé dans le module Paiements, fait à la main.

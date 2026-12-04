@@ -42,8 +42,8 @@ it('crée une clé active, sans portée, à 60 appels par minute', function () {
         ->and(ApiKey::factory()->create(['scopes' => ['trails:read']])->allows('trails:read'))->toBeTrue();
 });
 
-it('connaît les cinq portées et les huit événements du contexte', function () {
-    expect(ApiKey::SCOPES)->toBe(['leaderboards:read', 'reports:read', 'questions:read', 'trails:read', 'webhooks:manage'])
+it('connaît les quatre portées et les huit événements du contexte', function () {
+    expect(ApiKey::SCOPES)->toBe(['leaderboards:read', 'reports:read', 'trails:read', 'webhooks:manage'])
         ->and(Webhook::EVENTS)->toHaveCount(8)->toContain('duel.completed', 'payment.refunded', 'question.published');
 });
 

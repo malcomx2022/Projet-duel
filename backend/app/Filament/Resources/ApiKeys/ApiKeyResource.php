@@ -22,7 +22,7 @@ use Illuminate\Database\Eloquent\Builder;
 
 /**
  * Module « Clés d'API » de demo/admin/index.html. Les droits sont dans ApiKeyPolicy (rôle admin seul).
- * Écarts avec la démo : la portée se coche parmi les cinq portées de la spécification, au lieu de
+ * Écarts avec la démo : la portée se coche parmi les quatre portées de l'API, au lieu de
  * « Lecture seule / Lecture et écriture » ; le client « Application du jeu » n'existe pas (le jeu passe
  * par le jeton du joueur) ; une clé ne se supprime pas, elle se révoque.
  */

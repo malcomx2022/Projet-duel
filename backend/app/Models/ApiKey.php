@@ -18,8 +18,8 @@ class ApiKey extends Model
     /** @use HasFactory<ApiKeyFactory> */
     use Auditable, HasFactory;
 
-    /** Les cinq portées de la spécification. */
-    public const SCOPES = ['leaderboards:read', 'reports:read', 'questions:read', 'trails:read', 'webhooks:manage'];
+    /** Les quatre portées de l'API des partenaires. */
+    public const SCOPES = ['leaderboards:read', 'reports:read', 'trails:read', 'webhooks:manage'];
 
     public const CLIENTS = ['partner', 'sponsor', 'internal'];
 

@@ -1,6 +1,5 @@
 <?php
 
-use App\Models\ApiEndpointSetting;
 use App\Models\ApiKey;
 use App\Models\AuditLog;
 use App\Models\Player;
@@ -10,7 +9,7 @@ use App\Models\Webhook;
 use App\Rules\PublicHttpsUrl;
 use Illuminate\Support\Facades\DB;
 
-// Lot 7, groupe C : les quatre points d'accès des partenaires.
+// Lot 7, groupe C : les points d'accès des partenaires.
 // Les aides partnerKey(), expectContract(), trailsOn() et soldTrail() sont dans les autres tests.
 
 beforeEach(fn () => $this->seed());
@@ -19,11 +18,6 @@ beforeEach(fn () => $this->seed());
 function asPartner(string ...$scopes): array
 {
     return ['Authorization' => 'Bearer '.partnerKey(['scopes' => $scopes])[1]];
-}
-
-function partnerQuestionsOn(): void
-{
-    ApiEndpointSetting::create(['method' => 'GET', 'path' => '/api/v1/partner/questions', 'auth' => 'api_key', 'enabled' => true]);
 }
 
 const PARTNER_WEBHOOK = ['url' => 'https://8.8.8.8/duelbenin/evenements', 'events' => ['trail.completed']];
@@ -44,11 +38,9 @@ it('rend le classement des villes à un partenaire, sans le champ « mine »', f
 });
 
 it('exige une clé et la bonne portée sur chaque route', function () {
-    partnerQuestionsOn();
-
-    foreach (['/leaderboards/cities', '/trails', '/questions?theme=history'] as $path) {
-        expectContract($this->getJson("/api/v1/partner{$path}")->assertStatus(401), 'get', '/partner'.strtok($path, '?'));
-        expectContract($this->getJson("/api/v1/partner{$path}", asPartner('webhooks:manage'))->assertStatus(403), 'get', '/partner'.strtok($path, '?'));
+    foreach (['/leaderboards/cities', '/trails'] as $path) {
+        expectContract($this->getJson("/api/v1/partner{$path}")->assertStatus(401), 'get', "/partner{$path}");
+        expectContract($this->getJson("/api/v1/partner{$path}", asPartner('webhooks:manage'))->assertStatus(403), 'get', "/partner{$path}");
     }
 
     expectContract($this->postJson('/api/v1/partner/webhooks', PARTNER_WEBHOOK)->assertStatus(401), 'post', '/partner/webhooks');
@@ -90,51 +82,21 @@ it('ferme les parcours des partenaires quand les parcours sont coupés', functio
 
 // --- Questions ---
 
-it('garde les questions fermées par défaut, même avec la portée', function () {
+it('ne livre aucune question aux partenaires : la route est retirée, et la bonne réponse ne sort nulle part', function () {
+    trailsOn();
+    soldTrail();
     Question::factory()->published()->translated('fr')->create(['theme' => 'history']);
+    $headers = asPartner(...ApiKey::SCOPES);
 
-    $response = $this->getJson('/api/v1/partner/questions?theme=history', asPartner('questions:read'))
-        ->assertStatus(503)->assertJsonPath('error.code', 'endpoint_disabled');
-    expectContract($response, 'get', '/partner/questions');
+    $this->getJson('/api/v1/partner/questions?theme=history', $headers)->assertStatus(404);
 
-    expect($response->getContent())->not->toContain('correct_index');
-
-    // Fermé avant même la lecture de la clé : rien à apprendre sans y être invité.
-    $this->getJson('/api/v1/partner/questions?theme=history')->assertStatus(503);
-});
-
-it('rend, une fois ouvert, les questions publiées du thème demandé', function () {
-    partnerQuestionsOn();
-    $headers = asPartner('questions:read');
-    $question = Question::factory()->published()->translated('fr')->create(['theme' => 'history', 'correct_index' => 2]);
-    Question::factory()->translated('fr')->create(['theme' => 'history']); // brouillon
-    Question::factory()->published()->translated('fr')->create(['theme' => 'geography']);
-
-    $response = $this->getJson('/api/v1/partner/questions?theme=history', $headers)->assertOk()->assertJsonCount(1, 'data');
-    expectContract($response, 'get', '/partner/questions');
-
-    expect($response->json('data.0'))->toMatchArray([
-        'id' => $question->id, 'theme' => 'history', 'correct_index' => 2,
-        'prompt' => $question->fr->prompt, 'answers' => $question->fr->answers, 'source' => 'Source de test',
-    ])->and($response->json('meta.next_cursor'))->toBeNull();
-
-    foreach (['', '?theme=sorcellerie', '?theme=history&cursor=abc'] as $query) {
-        expectContract($this->getJson("/api/v1/partner/questions{$query}", $headers)->assertStatus(422), 'get', '/partner/questions');
+    foreach (['/leaderboards/cities', '/trails'] as $path) {
+        expect($this->getJson("/api/v1/partner{$path}", $headers)->assertOk()->getContent())->not->toContain('correct_index');
     }
-});
 
-it('pagine les questions par curseur, cinquante par page', function () {
-    partnerQuestionsOn();
-    $headers = asPartner('questions:read');
-    Question::factory()->published()->translated('fr')->count(51)->create(['theme' => 'languages']);
-
-    $first = $this->getJson('/api/v1/partner/questions?theme=languages', $headers)->assertOk()->assertJsonCount(50, 'data');
-    $cursor = $first->json('meta.next_cursor');
-    $second = $this->getJson("/api/v1/partner/questions?theme=languages&cursor={$cursor}", $headers)->assertOk()->assertJsonCount(1, 'data');
-
-    expect($cursor)->toBeString()
-        ->and($second->json('meta.next_cursor'))->toBeNull()
-        ->and($first->json('data.*.id'))->not->toContain($second->json('data.0.id'));
+    expect(ApiKey::SCOPES)->not->toContain('questions:read')
+        ->and(json_encode(array_filter(contract()['paths'], fn (string $path) => str_starts_with($path, '/partner'), ARRAY_FILTER_USE_KEY)))
+        ->not->toContain('correct_index')->not->toContain('questions');
 });
 
 // --- Webhooks ---

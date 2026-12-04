@@ -20,10 +20,10 @@ Chaque ligne porte une recommandation ; le reste du plan la suppose acceptée.
 | --- | --- | --- |
 | 1 | **Rien n'existe** : ni `api_keys`, ni `api_endpoint_settings`, ni `webhooks`, ni `webhook_deliveries`, ni `api_request_logs`. | Une migration les crée (voir « Modèle de données »). |
 | 2 | **La démo montre une clé « Application du jeu »** et des appels du jeu dans le journal. Or le jeu s'authentifie par le jeton du joueur, pas par une clé. | Les clés ne servent qu'aux partenaires (`/partner/*`). Le journal des appels ne garde que les appels faits avec une clé : journaliser le jeu ferait une ligne par requête de chaque joueur (une cinquantaine par minute et par duel). Écart avec la démo. |
-| 3 | **Les portées** : la démo dit « Lecture seule » ou « Lecture et écriture », la spécification liste cinq portées. | Les cinq portées de la spécification, à cocher une par une : `leaderboards:read`, `reports:read`, `questions:read`, `trails:read`, `webhooks:manage`. Écart avec la démo. |
+| 3 | **Les portées** : la démo dit « Lecture seule » ou « Lecture et écriture », la spécification liste cinq portées. | Les cinq portées de la spécification, à cocher une par une : `leaderboards:read`, `reports:read`, `questions:read`, `trails:read`, `webhooks:manage`. Écart avec la démo. Depuis le 1er décembre 2026 : quatre portées, `questions:read` est retirée (constat 6). |
 | 4 | **Les préfixes `db_live_` et `db_test_`** de la démo supposent un mode test qui n'existe pas. | Un seul préfixe, `db_live_`. Pas de clé de test. |
 | 5 | **`GET /partner/reports/sponsors/{id}`** rend le bilan d'un sponsor, mais les rapports sponsors (`sponsor_reports`) sont du lot 8. | Le point d'accès attend le lot 8. La portée `reports:read` existe déjà, pour ne pas refaire les clés. Aucun chiffre n'est servi avant d'être mesuré. |
-| 6 | **`GET /partner/questions`** (« marque blanche : questions d'un pack ») livre à un tiers des questions **avec leur bonne réponse**. Les packs n'existent pas, et une fuite de la banque ruine le jeu. | Le point d'accès est construit, mais **désactivé par défaut** dans « Points d'accès », et il ne rend que les questions publiées d'un thème demandé. Il ne s'ouvre que pour un contrat de marque blanche signé. À vous de dire s'il vaut mieux ne pas le construire du tout. |
+| 6 | **`GET /partner/questions`** (« marque blanche : questions d'un pack ») livre à un tiers des questions **avec leur bonne réponse**. Les packs n'existent pas, et une fuite de la banque ruine le jeu. | Le point d'accès est construit, mais **désactivé par défaut** dans « Points d'accès », et il ne rend que les questions publiées d'un thème demandé. Il ne s'ouvre que pour un contrat de marque blanche signé. À vous de dire s'il vaut mieux ne pas le construire du tout. **Tranché le 1er décembre 2026 : retiré** (route, contrat, tests, portée `questions:read`, ligne des points d'accès). À refaire avec les packs quand un contrat de marque blanche existera. |
 | 7 | **`POST /partner/webhooks`** laisse un partenaire s'abonner lui-même à n'importe quel événement, y compris `payment.succeeded` (montants encaissés). | Un webhook déclaré par un partenaire naît **désactivé** : un administrateur le relit et l'active. Ceux que l'équipe crée dans l'administration naissent activés, comme dans la démo. |
 | 8 | **L'adresse de réception est fournie par un tiers** : le serveur peut être amené à appeler une adresse interne. | `https` obligatoire ; l'hôte doit se résoudre vers une adresse publique (ni locale, ni privée) à la déclaration et à chaque envoi ; pas de redirection suivie ; délai de 5 secondes ; seul le code reçu est gardé, jamais le corps de la réponse. |
 | 9 | **Aucune donnée personnelle ne doit sortir** par un webhook (pseudo, numéro, identifiant de joueur). | Les charges utiles sont définies une fois, dans ce plan : identifiants d'objets, montants, villes, dates. Pas de joueur. |
@@ -57,7 +57,7 @@ Portée `trails:read`. Les parcours publiés de l'édition : identifiant, nom, t
 
 ### `GET /partner/questions`
 
-Portée `questions:read`. Désactivé par défaut (constat 6). Paramètre `theme` obligatoire, pagination par curseur. Questions publiées du thème : énoncé, quatre réponses, indice de la bonne, explication, source.
+Retiré le 1er décembre 2026, avec la portée `questions:read` (constat 6). Aucune route des partenaires ne rend une bonne réponse.
 
 ### `POST /partner/webhooks`
 
@@ -81,7 +81,7 @@ Corps : `{ "id": "…", "event": "…", "created_at": "…", "data": { … } }`.
 
 | Événement | Déclencheur | `data` |
 | --- | --- | --- |
-| `duel.completed` | Fin d'un duel | identifiant, mode, villes et scores des deux côtés, issue |
+| `duel.completed` | Fin d'un duel | identifiant, mode, scores des deux côtés, issue (villes retirées le 1er décembre 2026) |
 | `season.closed` | Clôture d'une saison | identifiant, nom, dates |
 | `payment.succeeded` | Paiement réussi | identifiant, objet, montant, devise |
 | `payment.refunded` | Remboursement | identifiant, objet, montant, devise |
@@ -106,7 +106,7 @@ Les événements partent après la transaction, par la file d'attente : un envoi
 
 - `App\Services\ApiKeys` : création (la clé complète n'est rendue qu'une fois), révocation, régénération. La clé : `db_live_`, quatre caractères de préfixe visible, puis quarante caractères tirés au hasard.
 - Intergiciel `partner:{portée}` : retrouve la clé par son préfixe, compare l'empreinte à temps constant, contrôle la portée et le quota, note l'appel après la réponse. `last_used_at` n'est écrit qu'une fois par minute.
-- Intergiciel `endpoint` sur toutes les routes de l'API : lit l'état et la limite du point d'accès dans le cache. Commande `api:sync-endpoints` : ajoute les routes nouvelles, signale celles qui ont disparu, ne touche pas aux réglages faits.
+- Intergiciel `endpoint` sur toutes les routes de l'API : lit l'état et la limite du point d'accès dans le cache. Commande `api:sync-endpoints` : ajoute les routes nouvelles, signale celles qui ont disparu, ne touche pas aux réglages faits. Avec `--prune` (1er décembre 2026), elle supprime la ligne d'une route disparue.
 - `App\Services\Webhooks` : `dispatch($event, $data)` crée un envoi par webhook abonné et activé ; la tâche `DeliverWebhook` signe, envoie, replanifie ou clôt. Les huit points d'émission sont dans les services existants (`DuelEngine`, `Seasons`, `Payments`, `Trails`, `Rewards`, `QuestionWorkflow`).
 - Chaque geste d'administration écrit dans `audit_logs` ; ni la clé, ni son empreinte, ni le secret d'un webhook n'y figurent en clair.
 
@@ -163,7 +163,7 @@ Les événements partent après la transaction, par la file d'attente : un envoi
 ### Groupe E (webhooks sortants)
 
 - **Les reprises sont les nôtres**, comptées dans `webhook_deliveries` : la tâche `DeliverWebhook` se remet elle-même en file avec son délai, la file ne rejoue rien. Une tâche perdue (file vidée, serveur arrêté au mauvais moment) laisse un envoi en attente que personne ne reprend ; un balayage se rajoutera si cela arrive.
-- **`data` par événement** : `duel.completed` (`id`, `mode`, `city_a`, `city_b`, `score_a`, `score_b`, `outcome` : `a`, `b`, `draw` ou nul sans adversaire) ; `season.closed` (`id`, `name`, `starts_on`, `ends_on`) ; `payment.succeeded` et `payment.refunded` (`id`, `product`, `amount`, `currency`) ; `trail.purchased` (`trail_id`, `type`, `gift`) ; `trail.completed` (`trail_id`, `type`) ; `reward.assigned` (`id`, `name`, `sponsor`) ; `question.published` (`id`, `theme`, `difficulty`).
+- **`data` par événement** : `duel.completed` (`id`, `mode`, `score_a`, `score_b`, `outcome` : `a`, `b`, `draw` ou nul sans adversaire ; `city_a` et `city_b` retirés le 1er décembre 2026) ; `season.closed` (`id`, `name`, `starts_on`, `ends_on`) ; `payment.succeeded` et `payment.refunded` (`id`, `product`, `amount`, `currency`) ; `trail.purchased` (`trail_id`, `type`, `gift`) ; `trail.completed` (`trail_id`, `type`) ; `reward.assigned` (`id`, `name`, `sponsor`) ; `question.published` (`id`, `theme`, `difficulty`).
 - **`id` du corps** est l'identifiant de l'événement, le même pour tous les webhooks abonnés ; `X-DuelBenin-Delivery` est celui de l'envoi à un webhook.
 - **`duel.completed` part pour tout duel terminé**, défi du jour et défi par lien compris.
 - **`payment.succeeded` part dès l'encaissement**, même si rien n'a pu être livré (paiement à rembourser).
@@ -225,13 +225,13 @@ Faite par deux relecteurs distincts, en lecture seule, sur tout le diff du lot :
 | 6 | Moyenne | Le secret d'un webhook ne se remplaçait pas, contrairement au constat 10 | Corrigé : « Régénérer le secret », montré une fois, tracé |
 | 7 | Faible | Un réglage périmé pouvait rester en cache sans fin si une lecture croisait un changement | Corrigé : durée de vie de cinq minutes |
 | 8 | Faible | Le compteur « webhook(s) désactivé(s) » comptait ceux coupés exprès | Corrigé : seuls comptent ceux à relire ou coupés après échecs |
-| 9 | Faible | Ouvrir `GET /partner/questions` passait par la confirmation ordinaire | Corrigé : avertissement propre |
+| 9 | Faible | Ouvrir `GET /partner/questions` passait par la confirmation ordinaire | Corrigé : avertissement propre. Sans objet depuis le retrait du point d'accès, le 1er décembre 2026 |
 | 10 | Faible | L'écran ne disait pas quelle clé avait déclaré un webhook à relire | Corrigé : nom de la clé affiché |
 | 11 | Faible | Le « ping » de « Tester » entrait dans le pourcentage de réussite | Corrigé : exclu |
 | 12 | Faible | La résolution DNS d'une adresse de webhook n'a pas de délai propre | **Ouvert** : à borner si cela se voit |
 | 13 | Faible | Un partenaire peut déclarer l'adresse publique du serveur lui-même | **Ouvert** : sans effet connu (aucun jeton ni secret de joueur dans l'envoi), et le webhook naît désactivé |
-| 14 | Faible | La clé complète et le secret d'un webhook transitent par le magasin des notifications de Filament jusqu'à leur affichage | **Ouvert** : même mécanisme que le mot de passe provisoire d'un membre ; voir plus bas |
-| 15 | Faible | `duel.completed` porte deux villes, deux scores et l'heure : dans une petite ville, une partie peut se reconnaître | **Ouvert** : à vous de dire s'il faut un seuil ou retirer les villes |
+| 14 | Faible | La clé complète et le secret d'un webhook transitent par le magasin des notifications de Filament jusqu'à leur affichage | Tranché le 1er décembre 2026 : `SESSION_ENCRYPT=true` en recette et en production ; voir plus bas |
+| 15 | Faible | `duel.completed` porte deux villes, deux scores et l'heure : dans une petite ville, une partie peut se reconnaître | Corrigé le 1er décembre 2026 : villes retirées |
 | 16 | Faible | Un jeton inventé sur une route authentifiée à limite réglée crée des compteurs en cache pendant une minute | **Ouvert** : l'authentification rejette l'appel ; à revoir si le cache gonfle |
 
 ### Ce qui n'a pas été vérifié
@@ -249,12 +249,12 @@ Faite par deux relecteurs distincts, en lecture seule, sur tout le diff du lot :
 
 ### Ce qui reste à décider ou à faire
 
-- **Constat 6** : garder ou retirer `GET /partner/questions`. Il est construit et fermé ; l'ouvrir affiche un avertissement.
-- **Constat 15 de la relecture** : les villes dans `duel.completed`.
-- **Constat 14 de la relecture** : vérifier sur le serveur que le cache et les sessions sont protégés (`SESSION_ENCRYPT`, accès à Redis), puisque la clé y passe en clair quelques instants. Je n'ai lu aucun fichier `.env`.
+- **Constat 6** : tranché le 1er décembre 2026. `GET /partner/questions` est retiré, avec sa portée et son avertissement ; à refaire avec les packs quand un contrat de marque blanche existera. Sur le serveur, une fois : `php artisan api:sync-endpoints --prune`, qui supprime sa ligne des points d'accès.
+- **Constat 15 de la relecture** : tranché le 1er décembre 2026. `duel.completed` ne porte plus de ville : `id`, `mode`, `score_a`, `score_b`, `outcome`.
+- **Constat 14 de la relecture** : tranché le 1er décembre 2026. `SESSION_ENCRYPT=true` en recette (`infra/recette.env.example`) et en production. Reste à faire sur le serveur : poser la ligne dans le vrai `recette.env`, redéployer, et vérifier que Redis n'est pas joignable du dehors. Je n'ai lu aucun fichier `.env`.
 - **Sur le serveur, au déploiement** : lancer `php artisan api:sync-endpoints` après la migration (fait en recette, pas ailleurs), puis remplir le « Rôle » des points d'accès à la main.
-- **Avant le premier partenaire** : un essai de bout en bout avec un vrai récepteur, et la notice de vérification de la signature à lui remettre (elle n'est pas écrite).
+- **Avant le premier partenaire** : un essai de bout en bout avec un vrai récepteur, et la notice de vérification de la signature à lui remettre (elle n'est pas écrite ; reportée au premier partenaire, décision du 1er décembre 2026).
 - **Un balayage des envois restés en attente** : fait le 1er décembre 2026. `webhooks:sweep`, toutes les quinze minutes, remet en file un envoi en retard de plus de quinze minutes sur sa prochaine tentative (pas ceux d'un webhook désactivé ou d'une clé révoquée) ; la tâche ne prend une tentative qu'à son heure et une seule fois, donc une tâche en double n'envoie rien. Sur une file immédiate (`sync`), une reprise n'attend plus : elle passe par le balayage.
 - **Hors du lot, inchangé** : `GET /partner/reports/sponsors/{id}` (lot 8), le module « Intégrations », la collection Postman, les packs de marque blanche, un mode test des clés, un portail partenaire.
-- **Restes du lot 6, inchangés** : documents de Ouidah et valideur culturel, clés FedaPay, ouverture de `trails` et `purchases`.
+- **Restes du lot 6** : tranchés le 1er décembre 2026, voir `docs/plans/lot-6.md` (Ouidah en février, `trails` et `purchases` fermés jusque-là).
 - **Fusion dans `main`** des lots 5, 6 et 7 : après le lancement du 28 décembre, sauf demande contraire.

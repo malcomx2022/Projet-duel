@@ -348,7 +348,7 @@ it('planifie le balayage toutes les quinze minutes, sous un verrou de cinq minut
 
 // --- Les huit événements, sans rien de personnel ---
 
-it('émet duel.completed avec des villes et des scores, jamais un joueur', function () {
+it('émet duel.completed avec des scores, sans aucune ville ni aucun joueur', function () {
     Queue::fake();
     whHook();
     $duel = whLiveDuel();
@@ -358,14 +358,15 @@ it('émet duel.completed avec des villes et des scores, jamais un joueur', funct
     $duel->refresh();
 
     expect(whData('duel.completed'))->toBe([
-        'id' => $duel->id, 'mode' => 'live', 'city_a' => 'Ouidah', 'city_b' => 'Paris',
+        'id' => $duel->id, 'mode' => 'live',
         'score_a' => $duel->score_a, 'score_b' => 0, 'outcome' => 'a',
     ]);
 
     $payload = json_encode(WebhookDelivery::sole()->payload);
     foreach ([$duel->playerA, $duel->playerB] as $player) {
-        expect($payload)->not->toContain($player->id)->not->toContain($player->nickname);
+        expect($payload)->not->toContain($player->id)->not->toContain($player->nickname)->not->toContain($player->city);
     }
+    expect($payload)->not->toContain('city');
 });
 
 it('émet season.closed', function () {
