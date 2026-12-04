@@ -36,8 +36,11 @@ use App\Payments\PaymentGateway;
 use App\Push\PushSender;
 use App\Push\WebPushSender;
 use App\Services\Settings;
+use App\Sms\InfobipSmsSender;
 use App\Sms\LogSmsSender;
 use App\Sms\SmsSender;
+use App\Sms\TextbeeSmsSender;
+use App\Sms\TwilioSmsSender;
 use Illuminate\Cache\RateLimiting\Limit;
 use Illuminate\Database\Eloquent\Relations\Relation;
 use Illuminate\Http\Request;
@@ -53,9 +56,12 @@ class AppServiceProvider extends ServiceProvider
         // Une seule instance par requête ou par tâche : elle garde sa lecture des réglages (voir Settings::all).
         $this->app->scoped(Settings::class);
 
-        // Envoi des SMS : le journal tant que le fournisseur n'est pas choisi (config/sms.php).
+        // Envoi des SMS : le fournisseur se choisit par SMS_DRIVER (config/sms.php).
         $this->app->bind(SmsSender::class, fn () => match (config('sms.driver')) {
             'log' => new LogSmsSender,
+            'textbee' => new TextbeeSmsSender((string) config('sms.textbee.base_url'), (string) config('sms.textbee.api_key'), (string) config('sms.textbee.device_id')),
+            'twilio' => new TwilioSmsSender((string) config('sms.twilio.account_sid'), (string) config('sms.twilio.auth_token'), (string) config('sms.twilio.from')),
+            'infobip' => new InfobipSmsSender((string) config('sms.infobip.base_url'), (string) config('sms.infobip.api_key'), (string) config('sms.infobip.from')),
             default => throw new LogicException('Pilote SMS inconnu : '.config('sms.driver')),
         });
 
