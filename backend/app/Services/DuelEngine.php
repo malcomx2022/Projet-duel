@@ -154,7 +154,7 @@ class DuelEngine
 
             $side = $duel->sideOf($player->id);
             $duel->increment("score_{$side}", $points);
-            Question::whereKey($question->id)->incrementEach(['plays_count' => 1, 'correct_count' => (int) $correct]);
+            $this->countPlay($question->id, $correct);
 
             if ($duel->mode === 'live') {
                 $this->announce(new OpponentProgressed($duel->id, $side, $position, $duel->{"score_{$side}"}));
@@ -296,7 +296,21 @@ class DuelEngine
         $row->update(['answered_at' => $deadline, 'elapsed_ms' => $this->limitMs(), 'is_correct' => false, 'points' => 0]);
 
         // La question a été montrée : elle compte dans le taux de réussite.
-        Question::whereKey($this->questionAt($duel, $row->position)->id)->increment('plays_count');
+        $this->countPlay($this->questionAt($duel, $row->position)->id, false);
+    }
+
+    /**
+     * Statistique de la question, après le COMMIT du duel et dans sa propre transaction. Test de charge du lot 4 :
+     * dans la transaction du duel, la ligne de la question restait verrouillée jusqu'à l'écriture du COMMIT sur
+     * disque, et tous les joueurs sur la même question faisaient la queue (jusqu'à 1,2 s). Une panne de PostgreSQL
+     * peut perdre les derniers comptes : c'est une statistique.
+     */
+    private function countPlay(int $questionId, bool $correct): void
+    {
+        DB::afterCommit(fn () => DB::transaction(function () use ($questionId, $correct) {
+            DB::statement('set local synchronous_commit = off');
+            Question::whereKey($questionId)->incrementEach(['plays_count' => 1, 'correct_count' => (int) $correct]);
+        }));
     }
 
     /** À appeler quand chaque joueur présent a clos toutes ses questions (voir settle). */

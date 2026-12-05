@@ -93,5 +93,6 @@ it('enregistre une réponse en peu de requêtes', function () {
     ]);
 
     $response->assertOk()->assertJsonPath('data.is_correct', true);
-    expect(count($queries))->toBeLessThanOrEqual(12, implode("\n", $queries));
+    // 13 : le compteur de la question passe dans sa propre transaction, sans attendre le disque (DuelEngine::countPlay).
+    expect(count($queries))->toBeLessThanOrEqual(13, implode("\n", $queries));
 });

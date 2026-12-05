@@ -41,10 +41,8 @@ class Matchmaker
     public function start(Player $player, ?string $challenge = null): Duel
     {
         return DB::transaction(function () use ($player, $challenge) {
-            // ponytail: un seul verrou pour tout le jeu, tenu le temps de quelques requêtes. Sans lui, deux joueurs
-            // arrivés à la même milliseconde ne se verraient pas. À découper par tranche de niveau si le test de
-            // charge (lot 4) montre que les créations de duel font la queue.
-            DB::select('select pg_advisory_xact_lock(?)', [self::LOCK]);
+            // Les contrôles du joueur passent sous un verrou à lui : deux demandes du même joueur se suivent.
+            DB::select('select pg_advisory_xact_lock(?, hashtext(?))', [self::LOCK, $player->id]);
 
             $this->guardInProgress($player);
             $this->guardHourlyLimit($player);
@@ -52,6 +50,16 @@ class Matchmaker
             if ($challenge !== null) {
                 return $this->challenge($player, $challenge);
             }
+
+            // Test de charge du lot 4 : les créations de duel faisaient la queue derrière ce verrou, tenu jusqu'à
+            // l'écriture du COMMIT sur disque (plus de 20 s d'attente à 200 joueurs). Ne pas attendre cette
+            // écriture rend le verrou aussitôt. Une panne de PostgreSQL peut perdre la dernière fraction de
+            // seconde de créations : le joueur relance sa recherche.
+            DB::statement('set local synchronous_commit = off');
+
+            // ponytail: un seul verrou pour l'appariement, sinon deux joueurs arrivés à la même milliseconde ne se
+            // verraient pas. Une tranche de niveau n'aiderait pas au lancement : tous les joueurs partent au même niveau.
+            DB::select('select pg_advisory_xact_lock(?)', [self::LOCK]);
 
             return $this->joinWaiting($player) ?? Duel::create([
                 'mode' => 'live', 'state' => 'searching', 'player_a_id' => $player->id, 'seed' => random_int(1, PHP_INT_MAX),
@@ -223,9 +231,8 @@ class Matchmaker
         $duel->season_id = $season?->id;
         $duel->save();
 
-        foreach (array_values($questionIds) as $index => $questionId) {
-            $duel->questions()->attach($questionId, ['position' => $index + 1]);
-        }
+        // Une seule insertion pour toutes les questions : moins de temps sous le verrou d'appariement.
+        $duel->questions()->attach(collect(array_values($questionIds))->mapWithKeys(fn ($id, $index) => [$id => ['position' => $index + 1]])->all());
     }
 
     /**

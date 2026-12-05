@@ -663,7 +663,14 @@ Le relecteur a aussi confirmé, ligne à ligne contre la version d'avant, que la
 
 Défaut du groupe I traité : l'erreur 504 pendant une bascule. Cause : quand l'ancien conteneur est retiré, Traefik continue de lui écrire le temps d'apprendre son départ ; une tentative sur deux le vise, et avec trois tentatives une requête sur huit de cette fenêtre échouait. Corrigé dans Traefik : six tentatives, abandon en une demi-seconde, départ appris en une demi-seconde au lieu de deux. Essayé : six bascules, 1 421 requêtes, aucune erreur ; dix ont dépassé 0,9 s, la plus lente 3 s. Traefik journalise maintenant les réponses en erreur.
 
-Non traité : les quelques requêtes à plus de 20 s vues dans chaque test de charge. Je les avais mises sur le compte du démarrage à froid ; elles apparaissent aussi sur un serveur chaud, donc la cause n'est pas établie. À regarder sur le VPS.
+Traité le 5 décembre : les requêtes à plus de 20 s vues dans chaque test de charge. Ce n'était ni le démarrage à froid, ni les points de contrôle de PostgreSQL (leur `sync` reste sous 1 s). Le journal des requêtes lentes de PostgreSQL a montré deux files d'attente :
+
+- **Le verrou de l'appariement** (`Matchmaker::start`) : unique pour tout le jeu, il était tenu jusqu'à l'écriture du `COMMIT` sur disque (0,6 à 1,5 s sous Docker Desktop). Les créations de duel passaient une par une, et la file montait par vagues jusqu'à plus de 20 s. Corrigé : les contrôles du joueur passent sous un verrou à lui ; la transaction d'appariement ne fait plus attendre son `COMMIT` sur le disque (`synchronous_commit = off` pour elle seule) ; les questions du duel s'insèrent en une fois.
+- **Le compteur de la question** (`plays_count`) : sa ligne restait verrouillée jusqu'au `COMMIT` de la réponse, et tous les joueurs sur la même question faisaient la queue (jusqu'à 1,2 s). Corrigé : il est mis à jour après le `COMMIT` du duel, dans sa propre transaction.
+
+Une panne de PostgreSQL peut perdre la dernière fraction de seconde de créations de duel (le joueur relance) et de comptes de questions (une statistique) ; jamais une réponse ni un score.
+
+Mesure sur le poste, 200 joueurs, base restaurée, même scénario : médiane de 1,26 s à 93 ms ; 95e centile de 2,94 s à 0,97 s ; maximum de 7,3 s à 1,99 s ; 470 à 636 duels finis ; requêtes SQL de plus de 300 ms d'environ 200 à 25, toutes sous 0,5 s. Le reste des lenteurs vient du disque de Docker Desktop : à remesurer sur le VPS.
 
 Contrôles : `php artisan test`, 832 tests passent ; Pint passe ; 27 parcours Playwright passent (groupe I).
 

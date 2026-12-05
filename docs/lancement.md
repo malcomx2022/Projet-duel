@@ -36,7 +36,7 @@ Le point 3 est le plus en retard : il demande des semaines de rédaction et de v
 | Retour arrière, automatique et manuel | Fait sur le poste | Non | Automatique : essayé au groupe F avec une version cassée. Manuel : répété ce jour en 58 s, duels joués ensuite sans erreur |
 | Règle des migrations | Fait | — | Écrite dans `infra/README.md` |
 | Charge : 500 duels simultanés | Non démontré | À décider | Sur le poste : 100 duels tiennent sous 500 ms, 150 non. À mesurer sur le VPS. À défaut, un plafond de duels par heure se règle depuis l'administration |
-| Requêtes isolées très lentes sous charge | Non traité | Non | Dans chaque test de charge, quelques requêtes dépassent 20 s. La cause n'est pas établie (je soupçonne des connexions refusées puis retentées, pas le démarrage à froid) : à regarder sur le VPS, avec le journal de Traefik |
+| Requêtes isolées très lentes sous charge | Fait | Non | Cause : le verrou de l'appariement et le compteur des questions, tenus jusqu'à l'écriture du `COMMIT`. Corrigé le 5 décembre : à 200 joueurs, maximum de 7,3 s à 2 s, médiane de 1,26 s à 93 ms (voir `docs/plans/lot-4.md`). À remesurer sur le VPS |
 | Sauvegarde quotidienne | Fait | — | Vérifié : planifiée à 3 h, heure de Cotonou ; 30 jours de conservation ; répétée ce jour |
 | Copie des sauvegardes hors du serveur | À faire | Oui | Le code est prêt (stockage compatible S3). Aucun stockage n'est choisi ; testé sur un disque simulé seulement |
 | Restauration | Faite sur le poste | Non | 71 Mo restaurés en 4,8 s au groupe G. À refaire sur le VPS |
