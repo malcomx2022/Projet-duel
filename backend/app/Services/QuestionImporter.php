@@ -8,6 +8,7 @@ use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Validator;
 use Illuminate\Validation\Rule;
 use Illuminate\Validation\ValidationException;
+use OpenSpout\Reader\XLSX\Reader as XlsxReader;
 
 /**
  * Importe un fichier de contenu/questions/ (format : contenu/questions/README.md).
@@ -27,7 +28,9 @@ class QuestionImporter
      */
     public function import(string $path, AdminUser $author, bool $requireSource = true): array
     {
-        $entries = json_decode((string) file_get_contents($path), true);
+        $entries = str_ends_with(strtolower($path), '.xlsx')
+            ? $this->readSheet($path)
+            : json_decode((string) file_get_contents($path), true);
 
         if (! is_array($entries) || ! array_is_list($entries)) {
             throw ValidationException::withMessages(['file' => ['Le fichier doit contenir une liste JSON de questions.']]);
@@ -78,6 +81,69 @@ class QuestionImporter
 
             return $result;
         });
+    }
+
+    /**
+     * Le canevas Excel (contenu/questions/canevas-questions.xlsx) : feuille « Questions », une question par ligne,
+     * en-têtes en première ligne. Chaque ligne devient l'entrée du format JSON ; les contrôles restent ceux de check().
+     * Les colonnes inconnues (rédacteur, remarques…) et les lignes vides sont ignorées.
+     *
+     * @return list<array<string, mixed>>
+     */
+    private function readSheet(string $path): array
+    {
+        $reader = new XlsxReader;
+        $reader->open($path);
+        $rows = [];
+
+        foreach ($reader->getSheetIterator() as $sheet) {
+            if ($sheet->getName() !== 'Questions') {
+                continue;
+            }
+
+            foreach ($sheet->getRowIterator() as $row) {
+                // Nombres d'Excel (2.0) ramenés à l'entier, textes sans espaces autour, cases vides à null.
+                $rows[] = array_map(fn ($cell) => match (true) {
+                    is_float($cell) && floor($cell) === $cell => (int) $cell,
+                    is_string($cell) => trim($cell) === '' ? null : trim($cell),
+                    default => $cell,
+                }, $row->toArray());
+            }
+        }
+        $reader->close();
+
+        $headers = array_map(fn ($header) => strtolower((string) $header), array_shift($rows) ?? []);
+        $entries = [];
+
+        foreach ($rows as $cells) {
+            $line = array_combine($headers, array_pad(array_slice($cells, 0, count($headers)), count($headers), null));
+
+            if (array_filter($line, fn ($value) => $value !== null) === []) {
+                continue;
+            }
+
+            $entry = ['ref' => $line['ref'] ?? null];
+            foreach (['theme', 'difficulte', 'evenement', 'bonne_reponse', 'source'] as $key) {
+                $entry[$key] = $line[$key] ?? null;
+            }
+
+            foreach (['fr', 'en'] as $locale) {
+                $fields = [
+                    'enonce' => $line["{$locale}_enonce"] ?? null,
+                    'reponses' => array_map(fn ($n) => isset($line["{$locale}_reponse_{$n}"]) ? (string) $line["{$locale}_reponse_{$n}"] : null, [1, 2, 3, 4]),
+                    'explication' => $line["{$locale}_explication"] ?? null,
+                ];
+
+                // L'anglais est facultatif : sans aucune case remplie, la question n'a pas de traduction.
+                if ($locale === 'fr' || $fields['enonce'] !== null || array_filter($fields['reponses']) !== []) {
+                    $entry[$locale] = $fields;
+                }
+            }
+
+            $entries[] = $entry;
+        }
+
+        return $entries;
     }
 
     /**

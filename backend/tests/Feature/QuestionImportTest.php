@@ -4,6 +4,9 @@ use App\Models\AdminUser;
 use App\Models\AuditLog;
 use App\Models\Question;
 use Database\Seeders\DemoQuestionsSeeder;
+use OpenSpout\Common\Entity\Row;
+use OpenSpout\Reader\XLSX\Reader;
+use OpenSpout\Writer\XLSX\Writer;
 
 // Lot 2, tâches A4 et A5 : entrée des questions en base, sans jamais publier.
 
@@ -157,4 +160,79 @@ it('publie en local les questions de la démo, classées par thème et par diffi
         ->and($questions->where('difficulty', 1)->count())->toBeGreaterThanOrEqual(2)
         ->and($questions->where('difficulty', 2)->count())->toBeGreaterThanOrEqual(3)
         ->and($questions->where('difficulty', 3)->count())->toBeGreaterThanOrEqual(2);
+});
+
+// --- Canevas Excel (contenu/questions/canevas-questions.xlsx) ---
+
+/** Une copie du canevas, ses en-têtes lus dans le vrai fichier, avec les lignes données (en-tête => valeur). */
+function canevasFile(array $rows): string
+{
+    $reader = new Reader;
+    $reader->open(base_path('../contenu/questions/canevas-questions.xlsx'));
+    foreach ($reader->getSheetIterator() as $sheet) {
+        if ($sheet->getName() === 'Questions') {
+            foreach ($sheet->getRowIterator() as $row) {
+                $headers = $row->toArray();
+                break;
+            }
+        }
+    }
+    $reader->close();
+
+    $path = tempnam(sys_get_temp_dir(), 'canevas').'.xlsx';
+    $writer = new Writer;
+    $writer->openToFile($path);
+    $writer->getCurrentSheet()->setName('Questions');
+    $writer->addRow(Row::fromValues($headers));
+    foreach ($rows as $values) {
+        $writer->addRow(Row::fromValues(array_map(fn ($header) => $values[$header] ?? null, $headers)));
+    }
+    $writer->close();
+
+    return $path;
+}
+
+function canevasRow(array $overrides = []): array
+{
+    return $overrides + [
+        'ref' => 'canevas-001', 'theme' => 'Patrimoine', 'difficulte' => 2, 'evenement' => null, 'bonne_reponse' => 3,
+        'source' => 'Office de tourisme de Ouidah, 2026', 'fr_enonce' => 'Énoncé ?',
+        'fr_reponse_1' => 'A', 'fr_reponse_2' => 'B', 'fr_reponse_3' => 'C', 'fr_reponse_4' => 'D', 'fr_explication' => 'Explication.',
+        'redacteur' => 'Suivi interne, ignoré',
+    ];
+}
+
+it('importe le canevas Excel : une ligne par question, l\'anglais facultatif, les colonnes de suivi ignorées', function () {
+    importAuthor();
+    $english = ['en_enonce' => 'Prompt?', 'en_reponse_1' => 'A', 'en_reponse_2' => 'B', 'en_reponse_3' => 'C', 'en_reponse_4' => 'D', 'en_explication' => 'Explanation.'];
+
+    $this->artisan('questions:import', ['file' => canevasFile([canevasRow(), [], canevasRow(['ref' => 'canevas-002', 'evenement' => 'vodun_days', 'fr_reponse_4' => 4] + $english)]), '--author' => 'auteur@example.test'])
+        ->assertSuccessful();
+
+    $questions = Question::with('translations')->orderBy('ref')->get();
+    expect($questions->pluck('ref')->all())->toBe(['canevas-001', 'canevas-002'])
+        ->and($questions[0]->only(['theme', 'event', 'difficulty', 'correct_index', 'status']))->toBe(['theme' => 'heritage', 'event' => null, 'difficulty' => 2, 'correct_index' => 2, 'status' => 'pending'])
+        ->and($questions[0]->translations->pluck('locale')->all())->toBe(['fr'])
+        ->and($questions[1]->event)->toBe('vodun_days')
+        ->and($questions[1]->translations->pluck('locale')->sort()->values()->all())->toBe(['en', 'fr'])
+        ->and($questions[1]->translations->firstWhere('locale', 'fr')->answers)->toBe(['A', 'B', 'C', '4']);
+});
+
+it('refuse tout le canevas si une ligne est fautive, et nomme sa ref', function () {
+    importAuthor();
+
+    $this->artisan('questions:import', ['file' => canevasFile([canevasRow(), canevasRow(['ref' => 'canevas-002', 'source' => 'À compléter'])]), '--author' => 'auteur@example.test'])
+        ->expectsOutputToContain('canevas-002')
+        ->assertFailed();
+
+    expect(Question::count())->toBe(0);
+});
+
+it('livre un canevas vide : rien à importer', function () {
+    importAuthor();
+
+    $this->artisan('questions:import', ['file' => base_path('../contenu/questions/canevas-questions.xlsx'), '--author' => 'auteur@example.test'])
+        ->assertSuccessful();
+
+    expect(Question::count())->toBe(0);
 });

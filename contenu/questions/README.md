@@ -6,6 +6,18 @@ Une question n'entre dans le jeu qu'avec une source et l'accord du valideur cult
 
 - `saison-vodun.json` : 12 questions bilingues reprises de la démo, au statut `a_valider`. Elles viennent des connaissances d'une IA : chaque réponse et chaque source reste à vérifier avant publication.
 
+## Canevas Excel (le plus simple)
+
+`canevas-questions.xlsx` : une question par ligne dans la feuille « Questions ». Listes déroulantes pour le thème, la difficulté, l'événement et la bonne réponse ; aide au survol de chaque en-tête ; cases en rouge quand une valeur obligatoire manque, qu'une ref est en double, que deux réponses sont identiques ou que l'explication dépasse 200 caractères. Les colonnes `redacteur` et `remarques` servent au suivi et ne sont pas importées.
+
+Copier le canevas (par exemple `ouidah-lot-1.xlsx`), le remplir, puis :
+
+```
+php artisan questions:import ../contenu/questions/ouidah-lot-1.xlsx --author=adresse@exemple.bj
+```
+
+Mêmes règles que le format JSON ci-dessous : tout ou rien, statut « À valider », source obligatoire, ref déjà importée ignorée.
+
 ## Format JSON
 
 ```json

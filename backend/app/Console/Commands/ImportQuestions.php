@@ -10,7 +10,7 @@ use Illuminate\Validation\ValidationException;
 class ImportQuestions extends Command
 {
     protected $signature = 'questions:import
-        {file : Fichier JSON de contenu/questions/}
+        {file : Fichier JSON ou canevas Excel (.xlsx) de contenu/questions/}
         {--author= : Adresse du membre de l\'équipe inscrit comme auteur}';
 
     protected $description = 'Importe des questions au statut « À valider ». Ne publie jamais : la publication passe par le valideur culturel.';
