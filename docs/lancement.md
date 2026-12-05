@@ -30,7 +30,7 @@ Le point 3 est le plus en retard : il demande des semaines de rédaction et de v
 | Lot 4 dans `main` | À faire | Oui | Vérifié : 10 branches du lot 4 non fusionnées. Le flux de déploiement ne part que de `main` |
 | VPS, nom de domaine, DNS, certificat | À faire | Oui | Rien n'existe. Le certificat Let's Encrypt n'a jamais été obtenu |
 | Environnement de recette | Écrit, pas en service | Oui | Procédure dans `infra/README.md`, suivie sur le poste seulement |
-| Environnement de production | À faire | Oui | Seule la recette est décrite. Il manque son fichier d'environnement, son environnement GitHub avec approbation manuelle, et le choix : même VPS que la recette ou un second |
+| Environnement de production | Décrit | Oui | Décision du 5 décembre : même VPS que la recette, deux piles derrière un Traefik commun. Compose, script et flux prêts, essayés côte à côte sur le poste ; déploiement de la production à la main seulement. Reste à créer sur le VPS : `production.env`, le DNS du domaine, l'environnement GitHub `production` (voir `infra/README.md`, « Production ») |
 | Intégration continue et flux de déploiement | Écrits, jamais exécutés | Oui | Faute de dépôt GitHub. Seule la syntaxe des quatre flux est contrôlée |
 | Déploiement sans coupure | Fait sur le poste | Non | Répété ce jour : bascule en 49 s. Une requête sur 287 avait reçu une erreur 504 ; corrigé au groupe K, puis six bascules et 1 421 requêtes sans erreur |
 | Retour arrière, automatique et manuel | Fait sur le poste | Non | Automatique : essayé au groupe F avec une version cassée. Manuel : répété ce jour en 58 s, duels joués ensuite sans erreur |

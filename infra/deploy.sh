@@ -16,7 +16,9 @@ HEALTH_TIMEOUT=${HEALTH_TIMEOUT:-180}
 STATE_DIR=$(dirname "$ENV_FILE")
 CURRENT="$STATE_DIR/images.env"
 PREVIOUS="$STATE_DIR/images.precedent.env"
-COMPOSE_FILE="$(dirname "$0")/docker-compose.recette.yml"
+# Recette et production ont chacune leur dossier (fichier d'environnement, images.env) : leurs états ne se mêlent pas.
+COMPOSE_FILE="$(dirname "$0")/docker-compose.jeu.yml"
+TRAEFIK_FILE="$(dirname "$0")/docker-compose.traefik.yml"
 
 # Seules ces deux lignes du fichier d'environnement sont lues : le nom des images, sans leur étiquette.
 image_base() { grep "^$1=" "$ENV_FILE" | cut -d= -f2- | sed 's/:[^:/]*$//'; }
@@ -80,7 +82,9 @@ start_new() {
 echo "Déploiement de $APP_IMAGE et $PWA_IMAGE"
 [ -n "${SKIP_PULL:-}" ] || dc pull -q app pwa
 
-dc up -d --wait traefik postgres redis
+# Traefik est commun aux deux piles : démarré s'il ne tourne pas, inchangé sinon.
+docker compose --env-file "$ENV_FILE" -f "$TRAEFIK_FILE" up -d --wait
+dc up -d --wait postgres redis
 # L'ancienne version tourne encore pendant et après la migration : voir « Migrations » dans infra/README.md.
 dc run --rm --no-deps migrate
 

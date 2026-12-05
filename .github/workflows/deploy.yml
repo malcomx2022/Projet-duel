@@ -1,21 +1,29 @@
 name: deploy
 
-# Sur main : tests, images, déploiement en recette, contrôle de santé, retour arrière si le contrôle échoue.
-# À la main (« Run workflow ») : redéployer une étiquette déjà publiée, ou revenir à la version précédente.
-# Secrets et variable de l'environnement GitHub « recette » : voir infra/README.md.
+# Recette et production sur le même VPS, chacune dans son dossier (/srv/duel-benin/<environnement>).
+# Sur main : tests, images, déploiement en RECETTE, contrôle de santé, retour arrière si le contrôle échoue.
+# À la main (« Run workflow ») : choisir l'environnement. La PRODUCTION ne se déploie que de cette façon,
+# avec l'étiquette déjà essayée en recette, ou --rollback pour revenir à la version précédente.
+# Secrets et variables : voir infra/README.md (« Flux deploy »).
 on:
   push:
     branches: [main]
   workflow_dispatch:
     inputs:
+      environment:
+        description: "Environnement"
+        type: choice
+        options: [recette, production]
+        default: recette
       target:
         description: "Étiquette d'image à déployer (identifiant complet du commit), ou --rollback"
         required: true
         default: --rollback
 
-# Un déploiement à la fois ; le suivant attend au lieu de couper celui qui tourne.
+# Un déploiement à la fois sur le VPS, toutes piles confondues : elles partagent Traefik.
+# Le suivant attend au lieu de couper celui qui tourne.
 concurrency:
-  group: deploy-recette
+  group: deploy-vps
   cancel-in-progress: false
 
 jobs:
@@ -40,21 +48,23 @@ jobs:
     if: ${{ !cancelled() && (needs.images.result == 'success' || github.event_name == 'workflow_dispatch') }}
     runs-on: ubuntu-latest
     timeout-minutes: 15
-    environment: recette
+    environment: ${{ inputs.environment || 'recette' }}
     permissions:
       contents: read
 
     env:
+      STACK: ${{ inputs.environment || 'recette' }}
       TARGET: ${{ inputs.target || github.sha }}
       REMOTE: ${{ secrets.DEPLOY_USER }}@${{ secrets.DEPLOY_HOST }}
-      DIR: /srv/duel-benin
 
     steps:
       - uses: actions/checkout@v4
 
       - name: Cible
         run: |
+          [[ "$STACK" =~ ^(recette|production)$ ]] || { echo "Environnement refusé : $STACK"; exit 1; }
           [[ "$TARGET" =~ ^(--rollback|[A-Za-z0-9._-]+)$ ]] || { echo "Cible refusée : $TARGET"; exit 1; }
+          echo "DIR=/srv/duel-benin/$STACK" >> "$GITHUB_ENV"
 
       # L'empreinte du serveur est fournie, pas apprise à la première connexion.
       - name: Clé SSH
@@ -66,21 +76,24 @@ jobs:
           printf '%s\n' "$SSH_KEY" > ~/.ssh/id_ed25519 && chmod 600 ~/.ssh/id_ed25519
           printf '%s\n' "$KNOWN_HOSTS" > ~/.ssh/known_hosts
 
-      # Le serveur reçoit le script et le compose de ce commit : il n'a pas besoin d'accéder au dépôt.
+      # La pile reçoit le script et les compose de ce commit : le serveur n'a pas besoin d'accéder au dépôt.
+      # Pas pour un retour arrière : il garde les fichiers en place (voir « Limites connues » dans infra/README.md).
       - name: Fichiers de déploiement
-        if: github.event_name == 'push'
-        run: scp infra/deploy.sh infra/docker-compose.recette.yml "$REMOTE:$DIR/depot/infra/"
+        if: env.TARGET != '--rollback'
+        run: |
+          ssh "$REMOTE" "mkdir -p $DIR/infra"
+          scp infra/deploy.sh infra/docker-compose.jeu.yml infra/docker-compose.traefik.yml "$REMOTE:$DIR/infra/"
 
       # Si la nouvelle version ne passe pas son contrôle de santé, le script la retire et sort en erreur :
       # l'ancienne n'a jamais cessé de servir.
       - name: Déploiement
-        run: ssh "$REMOTE" "bash $DIR/depot/infra/deploy.sh $DIR/recette.env '$TARGET'"
+        run: ssh "$REMOTE" "bash $DIR/infra/deploy.sh $DIR/$STACK.env '$TARGET'"
 
       - name: Contrôle de santé, vu d'Internet
         id: controle
-        run: curl -fsS --retry 5 --retry-delay 3 --retry-all-errors "${{ vars.RECETTE_URL }}/api/v1/health"
+        run: curl -fsS --retry 5 --retry-delay 3 --retry-all-errors "${{ vars.SITE_URL }}/api/v1/health"
 
       # Seulement si le déploiement a réussi et que le contrôle extérieur échoue : sinon il n'y a rien à défaire.
       - name: Retour arrière
         if: failure() && steps.controle.conclusion == 'failure' && env.TARGET != '--rollback'
-        run: ssh "$REMOTE" "bash $DIR/depot/infra/deploy.sh $DIR/recette.env --rollback"
+        run: ssh "$REMOTE" "bash $DIR/infra/deploy.sh $DIR/$STACK.env --rollback"

@@ -55,11 +55,24 @@ Horizon exige `pcntl` et `posix`, absentes sous Windows : il ne tourne qu'en con
 
 ## Recette
 
-L'environnement de recette tourne sur le VPS, derrière Traefik, à partir de deux images Docker : l'application (`backend/Dockerfile`) et la PWA (`frontend/Dockerfile`). Tout est dans `infra/docker-compose.recette.yml`.
+La recette et la production tournent sur le même VPS, côte à côte, à partir des deux mêmes images Docker : l'application (`backend/Dockerfile`) et la PWA (`frontend/Dockerfile`).
+
+- `infra/docker-compose.traefik.yml` : Traefik, commun aux deux, seul ouvert sur Internet. Il envoie chaque domaine à sa pile.
+- `infra/docker-compose.jeu.yml` : une pile du jeu. La même sert deux fois ; `STACK=recette` ou `STACK=production`, dans le fichier d'environnement, sépare le projet Docker, les volumes (base, Redis, sauvegardes, fichiers) et les routeurs de Traefik. Chaque pile a son réseau privé : la recette ne voit pas la base de la production.
+
+Sur le serveur, une pile par dossier :
+
+```
+/srv/duel-benin/
+  recette/      recette.env, images.env, images.precedent.env, infra/ (déposé par le flux deploy)
+  production/   production.env, images.env, images.precedent.env, infra/
+```
+
+Ce qui suit décrit la recette ; la production suit la même procédure (voir « Production » plus bas).
 
 | Service | Rôle |
 | --- | --- |
-| `traefik` | Seul service ouvert sur Internet (ports 80 et 443). Certificat Let's Encrypt, en-têtes de sécurité, renvoi de HTTP vers HTTPS |
+| `traefik` | Pile à part, commune aux deux environnements. Seul service ouvert sur Internet (ports 80 et 443). Certificats Let's Encrypt, renvoi de HTTP vers HTTPS |
 | `app` | API et administration (`/api`, `/admin`, Livewire, ressources de Filament). FrankenPHP en mode « worker » (Laravel Octane) : l'application reste chargée en mémoire |
 | `pwa` | Le jeu : tout le reste du domaine |
 | `reverb` | Temps réel (`/app`, `/apps`) |
@@ -83,12 +96,13 @@ Les commandes se lancent sur le VPS. Après chacune, ce qu'elle doit afficher.
 1. Récupérer le dépôt et préparer le fichier d'environnement, hors du dépôt :
 
    ```
-   sudo mkdir -p /srv/duel-benin && cd /srv/duel-benin
+   mkdir -p /srv/duel-benin/recette && cd /srv/duel-benin
    git clone <adresse du dépôt> depot
-   sudo cp depot/infra/recette.env.example recette.env && sudo chmod 600 recette.env
+   cp depot/infra/recette.env.example recette/recette.env && chmod 600 recette/recette.env
+   cp -r depot/infra recette/infra
    ```
 
-2. Remplir `recette.env` : `DOMAIN`, `ACME_EMAIL`, `APP_URL`, `DUEL_FRONTEND_URL`, les deux images, puis les quatre valeurs à générer (`APP_KEY`, `DB_PASSWORD`, `REVERB_APP_KEY`, `REVERB_APP_SECRET`). Les commandes qui les génèrent sont dans le fichier. Ces valeurs ne se copient nulle part ailleurs. Pour la notification du navigateur, la paire `VAPID_*` se génère aussi, une seule fois (commande dans le fichier) ; sans elle, le jeu ne la propose pas.
+2. Remplir `recette/recette.env` : `STACK=recette`, `DOMAIN`, `ACME_EMAIL`, `APP_URL`, `DUEL_FRONTEND_URL`, les deux images, puis les quatre valeurs à générer (`APP_KEY`, `DB_PASSWORD`, `REVERB_APP_KEY`, `REVERB_APP_SECRET`). Les commandes qui les génèrent sont dans le fichier. Ces valeurs ne se copient nulle part ailleurs. Pour la notification du navigateur, la paire `VAPID_*` se génère aussi, une seule fois (commande dans le fichier) ; sans elle, le jeu ne la propose pas.
 
 3. Si les images sont privées, se connecter au registre avec un jeton GitHub limité à la lecture des paquets :
 
@@ -99,8 +113,7 @@ Les commandes se lancent sur le VPS. Après chacune, ce qu'elle doit afficher.
 4. Démarrer, par le script de déploiement (`main` est l'étiquette de la dernière image publiée) :
 
    ```
-   cd /srv/duel-benin/depot
-   infra/deploy.sh /srv/duel-benin/recette.env main
+   bash /srv/duel-benin/recette/infra/deploy.sh /srv/duel-benin/recette/recette.env main
    ```
 
    Attendu : `app` et `pwa` `Healthy`, les autres services `Started`, et la dernière ligne `Déployé : …`.
@@ -115,7 +128,7 @@ Les commandes se lancent sur le VPS. Après chacune, ce qu'elle doit afficher.
 
 ### Données de recette
 
-Dans cet ordre, toujours depuis `/srv/duel-benin/depot`. `dc` abrège `docker compose --env-file /srv/duel-benin/recette.env --env-file /srv/duel-benin/images.env -f infra/docker-compose.recette.yml`. Le second fichier, écrit par le script de déploiement, porte la version en service : sans lui, `dc` reviendrait à l'étiquette du premier.
+Dans cet ordre. `dc` abrège `docker compose --env-file /srv/duel-benin/recette/recette.env --env-file /srv/duel-benin/recette/images.env -f /srv/duel-benin/recette/infra/docker-compose.jeu.yml` (pour la production, remplacer `recette` par `production` aux trois endroits). Le second fichier, écrit par le script de déploiement, porte la version en service : sans lui, `dc` reviendrait à l'étiquette du premier.
 
 ```
 dc exec app php artisan db:seed --force
@@ -148,30 +161,31 @@ dc down                    # arrêter, en gardant la base et les certificats
 Un seul script, `infra/deploy.sh`, lancé par le flux `deploy` ou à la main sur le VPS.
 
 ```
-infra/deploy.sh /srv/duel-benin/recette.env <étiquette>    # déployer une version
-infra/deploy.sh /srv/duel-benin/recette.env --rollback     # revenir à la version précédente
+D=/srv/duel-benin/recette        # ou /srv/duel-benin/production
+bash $D/infra/deploy.sh $D/recette.env <étiquette>    # déployer une version (production.env pour la production)
+bash $D/infra/deploy.sh $D/recette.env --rollback     # revenir à la version précédente
 ```
 
 L'étiquette est l'identifiant complet du commit : le flux `images` publie chaque image sous ce nom.
 
 ### Ce que fait un déploiement
 
-1. Télécharge les deux images.
+1. Démarre Traefik s'il ne tourne pas (sans effet sinon), puis télécharge les deux images.
 2. Migre la base avec la nouvelle version. Si la migration échoue, tout s'arrête ici : rien n'a changé pour les joueurs.
 3. Démarre un conteneur de la nouvelle version de l'API à côté de l'ancien, puis un de la PWA. Traefik n'envoie personne à un conteneur tant que son contrôle de santé (`/api/v1/health` pour l'API : base, cache, file d'attente) n'est pas passé.
 4. Les deux contrôles passés : les deux anciens conteneurs sont retirés. Un contrôle en échec après trois minutes au plus : les nouveaux conteneurs sont retirés, le script affiche les derniers journaux et sort en erreur. L'ancienne version n'a jamais cessé de servir, pour l'API comme pour la PWA : c'est le retour arrière automatique.
-5. Note la version en service dans `/srv/duel-benin/images.env`, et celle qu'elle remplace dans `images.precedent.env`.
+5. Note la version en service dans `images.env`, à côté du fichier d'environnement, et celle qu'elle remplace dans `images.precedent.env`. Chaque pile a les siens.
 6. Redémarre Reverb, Horizon et les tâches planifiées (aucun joueur n'y est branché ; les tâches en file attendent dans Redis), puis vérifie qu'ils tournent. Sinon le script sort en erreur : le jeu est déjà sur la nouvelle version, c'est à vous de lire `dc logs` et de corriger ou de lancer le retour arrière.
 
 ### Retour arrière manuel
 
 ```
-infra/deploy.sh /srv/duel-benin/recette.env --rollback
+bash /srv/duel-benin/recette/infra/deploy.sh /srv/duel-benin/recette/recette.env --rollback
 ```
 
 Redéploie la version notée dans `images.precedent.env`, par la même bascule sans coupure. Attendu : `Déployé : …` suivi de l'ancienne étiquette. Lancée deux fois, la commande revient à la version de départ. La base n'est pas ramenée en arrière : voir la règle des migrations.
 
-Depuis GitHub, sans se connecter au VPS : flux `deploy`, « Run workflow », cible `--rollback`.
+Depuis GitHub, sans se connecter au VPS : flux `deploy`, « Run workflow », l'environnement, cible `--rollback`.
 
 ### Migrations : la règle
 
@@ -185,25 +199,48 @@ Une demande de fusion qui contient une migration dit dans sa description pourquo
 
 ### Flux `deploy` : ce qu'il faut créer sur GitHub
 
-Dans les réglages du dépôt, un environnement nommé `recette` avec :
+Un seul VPS, donc les quatre secrets de connexion au niveau du dépôt (Settings > Secrets and variables > Actions > Repository secrets) :
 
-| Nom | Type | Valeur |
-| --- | --- | --- |
-| `DEPLOY_HOST` | secret | Adresse du VPS |
-| `DEPLOY_USER` | secret | Compte de déploiement du VPS (pas `root`) |
-| `DEPLOY_SSH_KEY` | secret | Clé privée créée pour ce seul usage : `ssh-keygen -t ed25519 -f deploiement -N ""` |
-| `DEPLOY_KNOWN_HOSTS` | secret | Sortie de `ssh-keyscan <adresse du VPS>`, vérifiée sur le serveur |
-| `RECETTE_URL` | variable | `https://<domaine de recette>` |
+| Nom | Valeur |
+| --- | --- |
+| `DEPLOY_HOST` | Adresse du VPS |
+| `DEPLOY_USER` | Compte de déploiement du VPS (pas `root`) |
+| `DEPLOY_SSH_KEY` | Clé privée créée pour ce seul usage : `ssh-keygen -t ed25519 -f deploiement -N ""` |
+| `DEPLOY_KNOWN_HOSTS` | Sortie de `ssh-keyscan <adresse du VPS>`, vérifiée sur le serveur |
+
+Puis deux environnements (Settings > Environments), `recette` et `production`, chacun avec une variable `SITE_URL` : `https://recette.<domaine>` et `https://<domaine>`. C'est l'adresse que le flux interroge après le déploiement.
+
+Une poussée sur `main` déploie la recette, et elle seule. La production se déploie à la main : flux `deploy`, « Run workflow », environnement `production`, cible l'identifiant complet du commit déjà essayé en recette. Si l'offre GitHub du compte le permet, ajouter à l'environnement `production` une approbation obligatoire (« Required reviewers ») : un second garde-fou.
 
 Sur le VPS, le compte de déploiement est membre du groupe `docker`, propriétaire de `/srv/duel-benin`, et la clé publique est dans son `~/.ssh/authorized_keys`. Un membre du groupe `docker` a de fait les droits de `root` sur la machine : cette clé se garde comme un mot de passe d'administration.
+
+### Production
+
+Même procédure que la recette, dans `/srv/duel-benin/production/`, avec `production.env` copié du même modèle. Les lignes qui changent :
+
+| Ligne | Production |
+| --- | --- |
+| `STACK` | `production` |
+| `DOMAIN`, `APP_URL`, `DUEL_FRONTEND_URL` | Le domaine du jeu, par exemple `duelbenin.bj` |
+| `ENV_FILE` | `/srv/duel-benin/production/production.env` |
+| `APP_ENV` | `production` |
+| `APP_KEY`, `DB_PASSWORD`, `REVERB_APP_KEY`, `REVERB_APP_SECRET`, `VAPID_*` | **Nouvelles valeurs**, jamais celles de la recette |
+| `REVERB_APP_ID` | `duel-benin-production` |
+| `SMS_DRIVER` | `textbee`, `twilio` ou `infobip` : `log` est refusé en production |
+| `BACKUP_OFFSITE_DISK`, `AWS_*` | Le compartiment de la production, distinct de celui de la recette |
+| `ACME_EMAIL` | Le même que la recette (Traefik est commun) |
+
+Données de départ : `db:seed` et `admin:create`, comme en recette, mais **pas** `DemoQuestionsSeeder` (il refuse la production) : les questions entrent par `questions:import` et la validation (`contenu/questions/README.md`).
 
 ### Limites connues
 
 - Pendant la demi-seconde où Traefik apprend que l'ancien conteneur est parti, une requête peut attendre jusqu'à trois secondes : Traefik la renvoie vers le nouveau, six fois s'il le faut. Essayé sur six bascules et 1 421 requêtes : aucune erreur, dix requêtes de plus de 0,9 s.
-- `dc logs traefik` ne montre que les réponses en erreur (codes 400 à 599) : c'est là qu'on lit ce qui s'est passé pendant une bascule ou une panne.
+- `docker logs duel-benin-traefik-traefik-1` ne montre que les réponses en erreur (codes 400 à 599) : c'est là qu'on lit ce qui s'est passé pendant une bascule ou une panne.
 - Pendant la bascule de la PWA, les deux versions servent ensemble quelques secondes ; un joueur peut recevoir la page de l'une et un fichier de l'autre. Recharger la page suffit.
 - Modifier la configuration de Traefik lui-même le redémarre : coupure de quelques secondes, à faire hors des heures de jeu.
-- Le retour arrière remet les images, pas le fichier `docker-compose.recette.yml` : après un changement du compose, vérifier qu'il convient à l'ancienne version.
+- Le retour arrière remet les images, pas les fichiers `infra/` de la pile : après un changement d'un compose, vérifier qu'il convient à l'ancienne version.
+- Traefik est commun : modifier `docker-compose.traefik.yml`, ou mettre un `ACME_EMAIL` ou des ports différents dans les deux fichiers d'environnement, le redémarre et coupe les deux environnements quelques secondes.
+- Les deux piles se partagent le processeur et le disque : un test de charge sur la recette ralentit la production. Le lancer hors des heures de jeu.
 
 ## Sauvegardes et restauration
 
@@ -222,7 +259,7 @@ Le module « État du système » de l'administration affiche la dernière sauve
 
 ### Copie hors du serveur
 
-Une sauvegarde qui reste sur le VPS disparaît avec lui. La copie part vers n'importe quel stockage compatible S3 : dans `recette.env`, `BACKUP_OFFSITE_DISK=s3` et les cinq valeurs `AWS_*` données par le fournisseur. Tant que ce n'est pas fait, « État du système » le rappelle.
+Une sauvegarde qui reste sur le VPS disparaît avec lui. La copie part vers n'importe quel stockage compatible S3 : dans le fichier d'environnement de la pile, `BACKUP_OFFSITE_DISK=s3` et les cinq valeurs `AWS_*` données par le fournisseur. Tant que ce n'est pas fait, « État du système » le rappelle. **Un compartiment par environnement** : les deux piles nomment leurs sauvegardes de la même façon et purgent celles de plus de 30 jours ; dans un même compartiment, on ne saurait plus laquelle est laquelle.
 
 ### Restaurer
 

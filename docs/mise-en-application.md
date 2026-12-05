@@ -12,7 +12,9 @@ Calendrier : lancement le 28 décembre 2026. Le VPS commande tout le reste : il 
 
 ### 1.1 Caractéristiques
 
-Ce que fait tourner le serveur, d'après `infra/docker-compose.recette.yml` :
+Décision du 5 décembre : **un seul VPS** pour la recette et la production, côte à côte. Un Traefik commun ; deux piles identiques, chacune avec sa base, son Redis et ses volumes (`infra/docker-compose.traefik.yml` et `infra/docker-compose.jeu.yml`, essayées ensemble sur le poste).
+
+Ce que fait tourner chaque pile :
 
 - Traefik ;
 - l'application (FrankenPHP en mode worker) ;
@@ -23,7 +25,7 @@ Ce que fait tourner le serveur, d'après `infra/docker-compose.recette.yml` :
 - PostgreSQL 16 ;
 - Redis 7.
 
-Pendant une bascule blue-green, deux conteneurs de l'application tournent ensemble quelques secondes.
+Pendant une bascule blue-green, deux conteneurs de l'application tournent ensemble quelques secondes. Les deux piles se partagent le processeur, la mémoire et le disque : la recette reste au repos la plupart du temps, mais un test de charge sur elle ralentit la production (à lancer hors des heures de jeu).
 
 Le test de charge du 5 décembre (200 joueurs, poste de 12 cœurs) a mesuré environ 2,7 cœurs pour l'application et 1,1 cœur pour PostgreSQL, à 63 requêtes par seconde.
 
@@ -48,9 +50,7 @@ Il a aussi montré que **le disque compte** : chaque `COMMIT` attend l'écriture
 
 Les chiffres « recommandé » sont une estimation, tirée d'une mesure faite sur le poste, sous Docker Desktop. Le test de charge sur le VPS (§ 1.5) la confirmera. Changer de taille de VPS chez le même hébergeur se fait en général en quelques minutes.
 
-**Décision à prendre** : un VPS pour la recette et un second pour la production, ou un seul pour les deux.
-- Je recommande **deux VPS** : un petit (minimum) pour la recette, un « recommandé » pour la production. Un essai raté en recette ne touche alors jamais les joueurs.
-- Un seul VPS est possible pour démarrer : il faut alors deux dossiers, deux fichiers d'environnement et deux domaines. Le compose actuel ne décrit que la recette ; le doubler est un petit travail de code, à me demander.
+Avec les deux piles sur la même machine, la colonne **« Recommandé » est le minimum** : 4 vCPU, 8 Go, 80 Go NVMe. Chaque pile occupe environ 1 Go de mémoire au repos (estimation), la production en prend davantage sous charge. Si le budget le permet, 8 vCPU et 16 Go donnent de la marge pour les tests de charge et les soirs de tournoi.
 
 ### 1.2 Domaine et DNS
 
@@ -67,7 +67,7 @@ apt update && apt upgrade -y
 adduser deploiement --disabled-password
 curl -fsSL https://get.docker.com | sh
 usermod -aG docker deploiement
-mkdir -p /srv/duel-benin && chown deploiement: /srv/duel-benin
+mkdir -p /srv/duel-benin/recette /srv/duel-benin/production && chown -R deploiement: /srv/duel-benin
 ufw allow 22 && ufw allow 80 && ufw allow 443 && ufw enable
 ```
 
@@ -86,21 +86,22 @@ ssh-keygen -t ed25519 -f deploiement -N ""
 ssh-keyscan <adresse du VPS>
 ```
 
-Dans GitHub : dépôt > Settings > Environments > New environment, nommé **`recette`**. Y créer :
+Dans GitHub, dépôt > Settings > Secrets and variables > Actions > **Repository secrets** (un seul VPS, donc au niveau du dépôt) :
 
-| Nom | Type | Valeur |
-| --- | --- | --- |
-| `DEPLOY_HOST` | secret | Adresse IP du VPS |
-| `DEPLOY_USER` | secret | `deploiement` |
-| `DEPLOY_SSH_KEY` | secret | Contenu du fichier `deploiement` (la clé **privée**) |
-| `DEPLOY_KNOWN_HOSTS` | secret | Sortie de `ssh-keyscan`, comparée à l'empreinte affichée sur le serveur par `ssh-keygen -lf /etc/ssh/ssh_host_ed25519_key.pub` |
-| `RECETTE_URL` | variable | `https://recette.<domaine>` |
+| Nom | Valeur |
+| --- | --- |
+| `DEPLOY_HOST` | Adresse IP du VPS |
+| `DEPLOY_USER` | `deploiement` |
+| `DEPLOY_SSH_KEY` | Contenu du fichier `deploiement` (la clé **privée**) |
+| `DEPLOY_KNOWN_HOSTS` | Sortie de `ssh-keyscan`, comparée à l'empreinte affichée sur le serveur par `ssh-keygen -lf /etc/ssh/ssh_host_ed25519_key.pub` |
+
+Puis Settings > Environments : créer **`recette`** et **`production`**, chacun avec une variable `SITE_URL` (`https://recette.<domaine>` et `https://<domaine>`).
 
 La clé privée ne va nulle part ailleurs : elle donne les droits de `root` sur le serveur. Une fois collée dans GitHub, l'effacer du poste.
 
 ### 1.5 Premier déploiement, certificat, bascule, restauration, charge
 
-Suivre `infra/README.md`, section « Recette », étapes 1 à 5 (clone, `recette.env`, `docker login ghcr.io`, `infra/deploy.sh`). Puis, dans l'ordre :
+Suivre `infra/README.md`, section « Recette », étapes 1 à 5 (dossier `/srv/duel-benin/recette/`, `recette.env`, `docker login ghcr.io`, `deploy.sh`). Puis, dans l'ordre :
 
 | Étape | Commande ou geste | Attendu |
 | --- | --- | --- |
@@ -117,20 +118,19 @@ Suivre `infra/README.md`, section « Recette », étapes 1 à 5 (clone, `recette
 
 Si le test de charge déçoit, je lis le journal des requêtes lentes de PostgreSQL, comme le 5 décembre. Ce peut aussi être le moment de passer à la taille au-dessus.
 
-**Production** : même procédure, avec :
-- un fichier `production.env` (`APP_ENV=production`, `SMS_DRIVER=textbee`, `FEDAPAY_ENVIRONMENT=live` seulement à l'ouverture des achats) ;
-- un environnement GitHub `production` avec **approbation manuelle**.
-
-Ce second flux de déploiement est à écrire. C'est du code : à me demander quand le VPS de production est choisi.
+**Production**, sur le même VPS : `infra/README.md`, section « Production ». En bref :
+- dossier `/srv/duel-benin/production/`, fichier `production.env` copié du même modèle, avec `STACK=production`, le domaine du jeu, `APP_ENV=production`, un vrai pilote SMS et des secrets **différents** de ceux de la recette (`FEDAPAY_ENVIRONMENT=live` seulement à l'ouverture des achats) ;
+- enregistrement DNS du domaine du jeu vers le même VPS ;
+- déploiement **à la main seulement** : flux `deploy`, « Run workflow », environnement `production`, avec l'identifiant du commit déjà essayé en recette. Une poussée sur `main` ne touche jamais la production.
 
 ---
 
 ## 2. Les clés des services
 
-Toutes les clés vont dans le fichier d'environnement **du serveur** (`/srv/duel-benin/recette.env`, lisible par `root` seul), jamais dans le dépôt ni dans un message.
+Toutes les clés vont dans le fichier d'environnement **du serveur** (`/srv/duel-benin/recette/recette.env` ou `/srv/duel-benin/production/production.env`, lisible par son propriétaire seul), jamais dans le dépôt ni dans un message.
 
 Après chaque ajout :
-1. redéployer (`infra/deploy.sh /srv/duel-benin/recette.env <étiquette en service>`) ;
+1. redéployer la pile (`bash /srv/duel-benin/recette/infra/deploy.sh /srv/duel-benin/recette/recette.env <étiquette en service>`) ;
 2. dans l'administration, module **Intégrations**, cliquer sur **« Tester la connexion »** du service. Le résultat va au journal d'audit.
 
 Ordre conseillé : SMS, stockage S3, PostHog, FedaPay, puis SMTP s'il devient utile.
@@ -156,7 +156,7 @@ Les pilotes Twilio et Infobip sont écrits et testés, mais jamais essayés avec
 
 ### 2.2 Stockage S3 des sauvegardes (bloquant au lancement)
 
-Une sauvegarde qui reste sur le VPS disparaît avec lui. Choisir un stockage compatible S3 chez un **autre** fournisseur que le VPS, par exemple Backblaze B2, Scaleway Object Storage, Cloudflare R2 ou Wasabi. Le volume est faible : une sauvegarde pèse quelques dizaines de Mo, et 30 sont gardées.
+Une sauvegarde qui reste sur le VPS disparaît avec lui. Choisir un stockage compatible S3 chez un **autre** fournisseur que le VPS, avec **un compartiment par environnement** (recette et production), par exemple Backblaze B2, Scaleway Object Storage, Cloudflare R2 ou Wasabi. Le volume est faible : une sauvegarde pèse quelques dizaines de Mo, et 30 sont gardées.
 
 1. Créer un compartiment (bucket) privé, par exemple `duel-benin-sauvegardes`.
 2. Créer une clé d'accès limitée à ce seul compartiment, en lecture et en écriture.
@@ -274,6 +274,7 @@ Décision à prendre : rester sur textbee (numéro affiché, limite de volume) o
 ## Ce qui n'a pas pu être vérifié ici
 
 - Les tailles de VPS sont une estimation tirée d'une mesure sous Docker Desktop. À confirmer par le test de charge sur le VPS.
+- Les deux piles côte à côte ont été essayées sur le poste (routage par domaine, bases séparées, temps réel de chaque pile), pas encore sur le VPS ni avec de vrais certificats.
 - Les offres, prix et délais des hébergeurs et des fournisseurs ne sont pas vérifiés.
 - Les pilotes Twilio et Infobip, la copie S3, PostHog et FedaPay n'ont jamais été essayés avec un vrai compte.
 - Les questions juridiques et les démarches d'expéditeur sont décrites selon la pratique courante, pas selon un texte de loi lu. L'avocat et le fournisseur font foi.
