@@ -6,6 +6,7 @@ Objectif du thème : 100 questions sur les 500 (30 faciles, 40 moyennes, 30 diff
 | Lot | Questions | Faciles / moyennes / difficiles | Statut |
 | --- | --- | --- | --- |
 | `histoire-lot-1.xlsx` | 25 (`histoire-001` à `histoire-025`) | 8 / 10 / 7 | À valider |
+| `histoire-lot-2.xlsx` (le Nord) | 25 (`histoire-026` à `histoire-050`) | 8 / 10 / 7 | À valider |
 
 ## Méthode
 
@@ -22,10 +23,20 @@ Objectif du thème : 100 questions sur les 500 (30 faciles, 40 moyennes, 30 diff
 - Encyclopædia Universalis, « Bénin : le renouveau démocratique »
 - Wikipédia : « Republic of Dahomey », « History of the Kingdom of Dahomey », « Béhanzin », « 1972 Dahomeyan coup d'état », « Royaume du Dahomey »
 
+## Sources du lot 2 (le Nord)
+
+- Gouvernement du Bénin (gouv.bj) : monument Guéra, Bembèrèkè, Nikki, Kandi, Kouandé, Djougou
+- Afrik.com, « La Gaani : fête identitaire des Baatombus au Bénin »
+- Wikipédia : « Bariba people », « Dendi Kingdom », « List of rulers of the Bariba state of Kwande », « Hubert Maga », « Mathieu Kérékou », « Thomas Boni Yayi », « Stèle de Kaba »
+- Les fiches `nikki.txt` et « Dossier documentaire Nikki » du dossier général contiennent des erreurs manifestes (Nikki présenté comme yoruba, commerce du cacao) : non utilisées.
+
 ## Points à relire par le valideur
 
 - `histoire-005` : le nom Agojie vient de l'article français ; l'article anglais parle des « Dahomey Amazons ».
 - `histoire-006` : le rôle de Cotonou dans l'explication est de connaissance courante.
 - `histoire-010` : la date de fondation du Danhomè varie selon les sources ; la question l'évite.
 - `histoire-018` : Tado vérifié sur la copie de l'article « Royaume du Dahomey » du dossier général ; la page en ligne reste à relire.
-- Le Nord n'est présent qu'avec Nikki : les lots suivants doivent l'équilibrer (Djougou, Kouandé, Kandi…).
+- `histoire-026` : la page cite l'aéroport de Cadjehoun sans nommer Cotonou.
+- `histoire-038` : « Bagana » vient de la liste Wikipédia des rois de Kouandé ; la page gouv.bj associe aussi ce nom aux chevaux de parade.
+- Bio Guéra revient dans cinq questions du lot 2 : le valideur peut en écarter une ou deux.
+- Le lot 2 couvre le Borgou, l'Alibori, l'Atacora et la Donga ; restent à couvrir le Zou, les Collines, le Mono, le Couffo et le Plateau.
