@@ -101,4 +101,5 @@ export const cardColors: Record<string, string> = {
   cauri: 'text-kaolin', pirogue: 'text-lagune', porte: 'text-mais', raphia: 'text-mais',
   requin: 'text-lagune', tata: 'text-rouge', tambour: 'text-rouge', masque: 'text-feuille',
   bouclier: 'text-kaolin', calebasse: 'text-feuille', arbre: 'text-feuille', ananas: 'text-mais',
+  arbre_retour: 'text-lagune', recade: 'text-mais',
 }
