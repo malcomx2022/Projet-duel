@@ -33,7 +33,8 @@ return [
 
     // Événements d'une question ou d'une saison, ceux de demo/admin/index.html. Sans événement : « Permanent ».
     // Libellés dans lang/fr/admin.php (events).
-    'events' => ['vodun_days', 'masks_festival', 'gaani', 'national_day', 'nonvitcha'],
+    // Les quatre derniers : saisons 2027 sans fête attitrée (docs/contexte-projet.md, « Saisons 2027 »).
+    'events' => ['vodun_days', 'masks_festival', 'gaani', 'national_day', 'nonvitcha', 'kingdoms', 'languages_proverbs', 'back_to_school', 'music_diaspora'],
 
     // Créations de comptes par adresse IP et par heure. Large exprès : les opérateurs mobiles
     // font sortir beaucoup de joueurs par la même adresse.
