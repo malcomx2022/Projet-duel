@@ -26,12 +26,12 @@ function ownedCodes(Player $player): array
 
 // --- F5 : GET /cards ---
 
-it('montre les douze cartes au joueur qui n\'en a aucune', function () {
+it('montre les quatorze cartes au joueur qui n\'en a aucune', function () {
     $book = cardBook(gamer());
 
-    expect($book)->toHaveCount(12)
+    expect($book)->toHaveCount(14)
         ->and($book[0])->toBe(['code' => 'cauri', 'icon' => 'cauri', 'name' => 'Cauri', 'exclusive' => false, 'owned' => false, 'earned_at' => null])
-        ->and(array_column(array_filter($book, fn ($card) => $card['exclusive']), 'code'))->toBe(['arbre', 'ananas'])
+        ->and(array_column(array_filter($book, fn ($card) => $card['exclusive']), 'code'))->toBe(['arbre', 'ananas', 'arbre_retour', 'recade'])
         ->and(array_filter(array_column($book, 'owned')))->toBe([]);
 });
 

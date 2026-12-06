@@ -142,9 +142,10 @@ it('charge les données de départ sans doublon', function () {
     $this->seed();
     $this->seed();
 
-    expect(DB::table('cards')->count())->toBe(12)
-        ->and(DB::table('cards')->where('exclusive', true)->pluck('code')->sort()->values()->all())->toBe(['ananas', 'arbre'])
-        ->and(DB::table('card_translations')->count())->toBe(24)
+    expect(DB::table('cards')->count())->toBe(14)
+        ->and(DB::table('cards')->where('exclusive', true)->pluck('code')->sort()->values()->all())->toBe(['ananas', 'arbre', 'arbre_retour', 'recade'])
+        ->and(DB::table('card_translations')->count())->toBe(28)
+        ->and(DB::table('cards')->where('code', 'arbre_retour')->value('icon'))->toBe('arbre')
         ->and(DB::table('settings')->count())->toBe(34);
 
     $setting = fn (string $key) => json_decode(DB::table('settings')->where('key', $key)->value('value'), true);
