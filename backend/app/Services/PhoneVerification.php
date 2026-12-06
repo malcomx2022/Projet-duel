@@ -75,6 +75,7 @@ class PhoneVerification
      *
      * @throws ValidationException Code faux, expiré, épuisé, ou aucune demande en cours
      * @throws AccessDeniedHttpException Le compte à retrouver est suspendu
+     * @throws ConflictHttpException Le numéro est celui d'un autre compte, et le joueur a déjà son numéro vérifié
      */
     public function confirm(Player $player, string $code): array
     {
@@ -106,6 +107,12 @@ class PhoneVerification
                 $player->forceFill(['phone' => $pending->phone, 'phone_verified_at' => now()])->save();
 
                 return ['player' => $player, 'token' => null, 'recovered' => false];
+            }
+
+            // Seul un compte invité (sans numéro vérifié) s'efface pour retrouver l'ancien (docs/plans/lot-4.md,
+            // constat 4) : un compte vérifié a son propre historique, il n'est jamais supprimé ici. Rien n'est écrit.
+            if ($player->phone_verified_at !== null) {
+                throw new ConflictHttpException;
             }
 
             // Le numéro est celui d'un autre compte : le joueur le retrouve. Un compte suspendu reste fermé.

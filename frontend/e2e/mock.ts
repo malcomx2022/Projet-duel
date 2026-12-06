@@ -11,6 +11,14 @@ export interface GameOptions {
   remainingMs: number
   /** La première réponse n'atteint pas le serveur : coupure de réseau. */
   failAnswerOnce: boolean
+  /** La première réponse est enregistrée par le serveur, mais sa réponse HTTP se perd. */
+  loseAnswerOnce: boolean
+  /** La première demande de question échoue (503), sans 409. */
+  failQuestionOnce: boolean
+  /** Le serveur annule le duel à la fin de la recherche. */
+  cancelled: boolean
+  /** Mes questions finies, l'adversaire joue encore : le duel reste en cours jusqu'à addDecisive(). */
+  opponentPlaying: boolean
   city: string
   phoneVerified: boolean
   /** Fonctionnalités actives rendues par /me (trails, purchases). */
@@ -80,12 +88,16 @@ const PAYMENT = '01jd0000000000000000000003'
 export const homeCities = ['Ouidah', 'Cotonou', 'Abomey', 'Abomey-Calavi', 'Parakou', 'Porto-Novo']
 export const diasporaCities = ['Lagos', 'Paris', 'Abidjan', 'Montréal']
 
-export async function mockGame(page: Page, options: Partial<GameOptions> = {}): Promise<{ calls: Call[]; to: (path: string) => Call[] }> {
+export async function mockGame(page: Page, options: Partial<GameOptions> = {}): Promise<{ calls: Call[]; to: (path: string) => Call[]; addDecisive: () => void }> {
   const state = { searchingPolls: 0, remainingMs: 8000, failAnswerOnce: false, city: 'Ouidah', phoneVerified: false, features: [] as string[], country: 'BJ', owned: false, stepsDone: 0, trailType: 'self_guided' as const,
+    loseAnswerOnce: false, failQuestionOnce: false, cancelled: false, opponentPlaying: false,
     paymentStatus: 'succeeded' as const, paymentPolls: 0, failPurchaseOnce: false, gift: false, offer: false, merchantClosed: false, failScanOnce: false, redeemRefusal: null as GameOptions['redeemRefusal'],
     tournaments: null as GameOptions['tournaments'], sponsor: null as GameOptions['sponsor'], optIn: false, pushKey: null as string | null,
-    ...options, answered: 0, score: 0, opponent: 0, usedCoupons: ['VODUN-CAFE'], inTournament: false }
+    ...options, answered: 0, score: 0, opponent: 0, usedCoupons: ['VODUN-CAFE'], inTournament: false,
+    /** Réponses closes du joueur (me.answers), et question décisive ajoutée par le serveur. */
+    log: [] as boolean[], decisive: false }
   const calls: Call[] = []
+  const total = () => TOTAL + (state.decisive ? 1 : 0)
 
   const me = () => ({
     player: { id: '01jd0000000000000000000000', nickname: 'Koffi_229', city: state.city, country: state.country, locale: 'fr', elo: 1200, streak_days: 3, phone_verified: state.phoneVerified },
@@ -96,14 +108,14 @@ export async function mockGame(page: Page, options: Partial<GameOptions> = {}): 
   })
 
   const duel = (searching = false) => {
-    const finished = state.answered >= TOTAL
+    const finished = state.answered >= total() && !state.opponentPlaying
     // Partie de tournoi : seul, sans niveau, carte, points de ville ni lien de défi.
     if (state.inTournament) {
       return {
         duel: {
           id: DUEL, mode: 'tournament', side: 'a', state: finished ? 'finished' : 'playing', outcome: null,
-          questions_count: TOTAL, seconds: 8, channel: `duel.${DUEL}`,
-          me: { score: state.score, elo: 1200, elo_delta: null, city: state.city, city_points: null, answers: [] },
+          questions_count: total(), seconds: 8, channel: `duel.${DUEL}`,
+          me: { score: state.score, elo: 1200, elo_delta: null, city: state.city, city_points: null, answers: [...state.log] },
           opponent: null, card: null, challenge_url: null, trail_offer: null,
         },
       }
@@ -111,10 +123,10 @@ export async function mockGame(page: Page, options: Partial<GameOptions> = {}): 
     return {
       duel: {
         id: DUEL, mode: 'live', side: 'a',
-        state: searching ? 'searching' : finished ? 'finished' : 'playing',
+        state: searching ? 'searching' : state.cancelled ? 'cancelled' : finished ? 'finished' : 'playing',
         outcome: finished ? (state.score > state.opponent ? 'win' : 'lose') : null,
-        questions_count: TOTAL, seconds: 8, channel: `duel.${DUEL}`,
-        me: { score: state.score, elo: finished ? 1216 : 1200, elo_delta: finished ? 16 : null, city: state.city, city_points: finished ? 100 : null, answers: [] },
+        questions_count: total(), seconds: 8, channel: `duel.${DUEL}`,
+        me: { score: state.score, elo: finished ? 1216 : 1200, elo_delta: finished ? 16 : null, city: state.city, city_points: finished ? 100 : null, answers: [...state.log] },
         opponent: searching ? null : { nickname: 'Adjoa_B', city: 'Porto-Novo', score: state.opponent },
         card: finished ? { code: 'requin', icon: 'requin', name: 'Requin de Béhanzin' } : null,
         challenge_url: finished ? `http://localhost:5173/#/defi/${DUEL}-a` : null,
@@ -219,7 +231,12 @@ export async function mockGame(page: Page, options: Partial<GameOptions> = {}): 
       if (!state.tournaments) return closed()
       const found = state.tournaments.find((item) => item.id === body.tournament)
       // Pas en cours, pas inscrit, ou déjà joué : refus, sans identifiant de duel à reprendre.
-      if (!found || found.state !== 'live' || !found.me.registered || found.me.played) return conflict()
+      if (!found || found.state !== 'live' || !found.me.registered || (found.me.played && found.me.score !== null)) return conflict()
+      // Partie commencée, pas finie (pas encore de score) : refus avec l'identifiant de la partie à reprendre, comme le serveur.
+      if (found.me.played) {
+        state.inTournament = true
+        return route.fulfill({ status: 409, json: { error: { code: 'conflict', message: 'Conflit.', details: { duel_id: DUEL } } } })
+      }
       found.me.played = true
       state.inTournament = true
 
@@ -229,10 +246,14 @@ export async function mockGame(page: Page, options: Partial<GameOptions> = {}): 
     if (path === `/duels/${DUEL}`) return ok(duel(state.searchingPolls-- > 0))
 
     if (path === `/duels/${DUEL}/question`) {
-      if (state.answered >= TOTAL) return conflict()
+      if (state.failQuestionOnce) {
+        state.failQuestionOnce = false
+        return route.fulfill({ status: 503, json: { error: { code: 'service_unavailable', message: 'Service momentanément indisponible.', details: null } } })
+      }
+      if (state.cancelled || state.answered >= total()) return conflict()
 
       return ok({
-        position: state.answered + 1, total: TOTAL, decisive: false, question_id: 100 + state.answered, theme: 'history',
+        position: state.answered + 1, total: total(), decisive: state.answered >= TOTAL, question_id: 100 + state.answered, theme: 'history',
         prompt: `Énoncé de la question ${state.answered + 1} ?`,
         answers: ['Réponse juste', 'Réponse B', 'Réponse C', 'Réponse D'],
         seconds: 8, remaining_ms: state.remainingMs,
@@ -248,13 +269,18 @@ export async function mockGame(page: Page, options: Partial<GameOptions> = {}): 
 
       const correct = body.answer_index === 0
       state.answered += 1
+      state.log.push(correct)
       state.score += correct ? 143 : 0
       state.opponent += 100
+      if (state.loseAnswerOnce) {
+        state.loseAnswerOnce = false
+        return route.abort('connectionfailed')
+      }
 
       return ok({
         position: body.position, is_correct: correct, timed_out: body.answer_index === null, correct_index: 0,
         explanation: 'Explication de la réponse.', points: correct ? 143 : 0, elapsed_ms: 1000,
-        score: state.score, opponent_score: state.opponent, finished: state.answered >= TOTAL,
+        score: state.score, opponent_score: state.opponent, finished: state.answered >= total(),
       })
     }
 
@@ -335,7 +361,15 @@ export async function mockGame(page: Page, options: Partial<GameOptions> = {}): 
     return route.fulfill({ status: 404, json: { error: { code: 'not_found', message: 'Introuvable.', details: null } } })
   })
 
-  return { calls, to: (path: string) => calls.filter((call) => call.path === path) }
+  return {
+    calls,
+    to: (path: string) => calls.filter((call) => call.path === path),
+    /** Égalité : le serveur ajoute la question décisive, le duel reste en cours. */
+    addDecisive: () => {
+      state.decisive = true
+      state.opponentPlaying = false
+    },
+  }
 }
 
 /** Joueur déjà inscrit : le jeton est posé avant le chargement de la page. */

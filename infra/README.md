@@ -241,6 +241,8 @@ Données de départ : `db:seed` et `admin:create`, comme en recette, mais **pas*
 - Le retour arrière remet les images, pas les fichiers `infra/` de la pile : après un changement d'un compose, vérifier qu'il convient à l'ancienne version.
 - Traefik est commun : modifier `docker-compose.traefik.yml`, ou mettre un `ACME_EMAIL` ou des ports différents dans les deux fichiers d'environnement, le redémarre et coupe les deux environnements quelques secondes.
 - Les deux piles se partagent le processeur et le disque : un test de charge sur la recette ralentit la production. Le lancer hors des heures de jeu.
+- Recette et production peuvent se déployer en même temps (un groupe de concurrence par environnement dans le flux `deploy`) ; seule l'étape Traefik, commune, passe l'une après l'autre sous le verrou `/srv/duel-benin/traefik.lock` (`flock`, paquet `util-linux`). Deux déploiements du même environnement s'attendent : un troisième lancé entre-temps annule celui qui attendait.
+- Le conteneur `scheduler` a 60 s pour s'arrêter au redéploiement ; une tâche tuée quand même garde son verrou au plus 10 min (tâches fréquentes) ou 60 min (sauvegarde, purge).
 
 ## Sauvegardes et restauration
 

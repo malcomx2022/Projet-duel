@@ -83,7 +83,12 @@ echo "Déploiement de $APP_IMAGE et $PWA_IMAGE"
 [ -n "${SKIP_PULL:-}" ] || dc pull -q app pwa
 
 # Traefik est commun aux deux piles : démarré s'il ne tourne pas, inchangé sinon.
-docker compose --env-file "$ENV_FILE" -f "$TRAEFIK_FILE" up -d --wait
+# Recette et production peuvent se déployer en même temps (un groupe par environnement dans le flux deploy) :
+# cette étape commune passe l'une après l'autre, sous un verrou posé dans le dossier parent des deux piles.
+(
+    flock -w 300 9 || { echo "ÉCHEC : Traefik est occupé par l'autre déploiement depuis 5 minutes." >&2; exit 1; }
+    docker compose --env-file "$ENV_FILE" -f "$TRAEFIK_FILE" up -d --wait
+) 9>"$(dirname "$STATE_DIR")/traefik.lock"
 dc up -d --wait postgres redis
 # L'ancienne version tourne encore pendant et après la migration : voir « Migrations » dans infra/README.md.
 dc run --rm --no-deps migrate

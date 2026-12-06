@@ -126,6 +126,11 @@ class ManageTranslations extends Page implements HasTable
                             'explanation' => $data['explanation'] ?? null,
                         ]))->forceFill(['reviewed_by' => auth('admin')->id()])->save();
 
+                        // Une question À valider est encore relue : celui qui l'a traduite ne la valide pas (règle 4).
+                        if ($record->status === 'pending') {
+                            $record->forceFill(['last_edited_by' => auth('admin')->id()])->save();
+                        }
+
                         Notification::make()->title(__('admin.translations.saved'))->success()->send();
                     }),
             ]);

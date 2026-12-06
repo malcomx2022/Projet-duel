@@ -136,8 +136,9 @@ it('n\'accepte que le bac à sable, et exige la clé, au moment d\'appeler FedaP
     $live = new FedaPayGateway('sk_live_x', 'wh', 'live');
     $keyless = new FedaPayGateway('', 'wh', 'sandbox');
 
-    expect(fn () => $live->create(new Payment))->toThrow(LogicException::class)
-        ->and(fn () => $live->fetch('4821'))->toThrow(LogicException::class)
+    // Mode « live » pas encore codé : une panne propre (502, payments:expire continue), pas une erreur 500.
+    expect(fn () => $live->create(new Payment))->toThrow(GatewayUnavailable::class)
+        ->and(fn () => $live->fetch('4821'))->toThrow(GatewayUnavailable::class)
         ->and(fn () => $keyless->create(new Payment))->toThrow(LogicException::class)
         ->and(fn () => $keyless->fetch('4821'))->toThrow(LogicException::class);
 });

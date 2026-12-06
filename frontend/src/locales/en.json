@@ -60,7 +60,8 @@
     "bad": "Wrong answer",
     "next": "Next question",
     "seeResult": "See the result",
-    "lost": "Connection lost. Your game goes on on the server."
+    "lost": "Connection lost. Your game goes on on the server.",
+    "cancelled": "This duel was cancelled. Start a new game."
   },
   "result": {
     "win": "Victory",

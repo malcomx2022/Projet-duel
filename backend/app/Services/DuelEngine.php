@@ -144,12 +144,16 @@ class DuelEngine
                 $this->settings->int('duel.min_ms'),
             );
 
+            // Arrivée après l'échéance et la tolérance : notée comme timeOut, au plafond, pour que le temps total
+            // (départage des tournois) ne dépende pas du retard.
+            $late = $elapsed > $limit + $this->settings->int('duel.grace_ms');
+
             $row->update([
                 'answer_index' => $chosen,
                 'is_correct' => $correct,
-                'elapsed_ms' => $elapsed,
+                'elapsed_ms' => $late ? $limit : $elapsed,
                 'points' => $points,
-                'answered_at' => now(),
+                'answered_at' => $late ? $row->served_at->copy()->addMilliseconds($limit) : now(),
             ]);
 
             $side = $duel->sideOf($player->id);
@@ -256,11 +260,20 @@ class DuelEngine
             $lastActivity = $last === null ? $duel->updated_at : ($last->answered_at ?? $deadline);
             $finished = $rows->count() === $total && ! $open;
 
+            // Ne lui reste que la question décisive : elle n'existe que depuis son ajout (addDecisive touche le
+            // duel). Comptée depuis sa dernière réponse, elle serait perdue avant même d'être servie.
+            $decisiveOnly = $duel->mode === 'live' && ! $open && $rows->count() === $total - 1
+                && $duel->updated_at->greaterThan($lastActivity)
+                && $duel->questions()->wherePivot('position', $total)->wherePivot('decisive', true)->exists();
+            if ($decisiveOnly) {
+                $lastActivity = $duel->updated_at;
+            }
+
             $resume = $this->settings->int('duel.resume_seconds');
             $idle = $now->greaterThan($lastActivity->copy()->addSeconds($resume));
             // Une partie a aussi une durée maximale : laisser filer chaque question en revenant juste avant
             // le délai de reprise tiendrait l'adversaire en attente un quart d'heure.
-            $overtime = $rows->isNotEmpty() && $now->greaterThan($rows->first()->served_at->copy()
+            $overtime = ! $decisiveOnly && $rows->isNotEmpty() && $now->greaterThan($rows->first()->served_at->copy()
                 ->addMilliseconds($total * ($limit + $this->settings->int('duel.grace_ms')))
                 ->addSeconds($resume));
 
@@ -344,6 +357,7 @@ class DuelEngine
         }
 
         $duel->questions()->attach($questionId, ['position' => $total + 1, 'decisive' => true]);
+        $duel->touch(); // heure d'ajout : l'inactivité du joueur qui attend la décisive se compte d'ici (voir settle)
         unset($this->totals[$duel->id]);
 
         return true;

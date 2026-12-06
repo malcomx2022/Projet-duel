@@ -35,12 +35,13 @@ class DailyChallenges
      */
     public function start(Player $player): Duel
     {
-        return DB::transaction(function () use ($player) {
+        $duel = DB::transaction(function () use ($player) {
             $challenge = $this->today();
             $existing = Duel::where('daily_challenge_id', $challenge->id)->where('player_a_id', $player->id)->first();
 
+            // Refus rendu, pas levé : levé ici, il annulerait la clôture que refresh vient de faire.
             if ($existing !== null) {
-                throw $this->engine->refresh($existing)->state === 'playing'
+                return $this->engine->refresh($existing)->state === 'playing'
                     ? new DuelInProgress($existing->id)
                     : new ConflictHttpException;
             }
@@ -48,7 +49,9 @@ class DailyChallenges
             try {
                 $duel = Duel::create([
                     'mode' => 'daily', 'state' => 'playing', 'player_a_id' => $player->id,
-                    'daily_challenge_id' => $challenge->id, 'seed' => $this->seed($challenge->played_on->toDateString()),
+                    // Graine propre à chaque joueur : l'ordre des réponses en dépend (DuelEngine::answerOrder). Les
+                    // questions, elles, sont celles du jour (question_ids).
+                    'daily_challenge_id' => $challenge->id, 'seed' => random_int(1, PHP_INT_MAX),
                     'season_id' => Season::active()?->id,
                 ]);
             } catch (UniqueConstraintViolationException) {
@@ -61,6 +64,8 @@ class DailyChallenges
 
             return $duel;
         });
+
+        return $duel instanceof ConflictHttpException ? throw $duel : $duel;
     }
 
     /**

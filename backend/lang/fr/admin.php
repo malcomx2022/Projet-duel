@@ -59,6 +59,7 @@ return [
         'to_retire' => 'À retirer',
         'never_played' => 'Pas encore jouée',
         'stale' => 'Cette question a changé de statut entre-temps : rechargez la page.',
+        'own_question' => 'Vous avez écrit ou modifié cette question : sa validation revient à une autre personne.',
         'status' => 'Statut',
         'statuses' => [
             'draft' => 'Brouillon',

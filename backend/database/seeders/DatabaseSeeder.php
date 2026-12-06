@@ -65,7 +65,8 @@ class DatabaseSeeder extends Seeder
         // Le cache des réglages n'expire jamais : sans cela, les clés ajoutées resteraient invisibles du jeu.
         app(Settings::class)->flush();
 
-        // Les 12 cartes de demo/jeu/index.html : code, exclusive (parcours), nom fr, nom en. L'icône porte le même nom que le code.
+        // Les 12 cartes de demo/jeu/index.html, puis celles des parcours : code, exclusive (parcours), nom fr, nom en,
+        // et l'icône quand elle diffère du code. Une carte exclusive ne se gagne qu'à la dernière étape d'un parcours.
         $cards = [
             ['cauri', false, 'Cauri', 'Cowrie'],
             ['pirogue', false, 'Pirogue de Ganvié', 'Ganvié canoe'],
@@ -79,10 +80,14 @@ class DatabaseSeeder extends Seeder
             ['calebasse', false, 'Calebasse', 'Calabash'],
             ['arbre', true, "Arbre de l'Oubli", 'Tree of Forgetting'],
             ['ananas', true, 'Ananas pain de sucre', 'Sugarloaf pineapple'],
+            // Parcours « Retour à Ouidah » (à distance, diaspora) : pendant de l'Arbre de l'Oubli, gardé par la Route des Esclaves.
+            ['arbre_retour', true, 'Arbre du Retour', 'Tree of Return', 'arbre'],
+            // Parcours « Racines » (8 à 14 ans) : le bâton qui portait les messages des rois d'Abomey.
+            ['recade', true, 'Récade royale', 'Royal recade'],
         ];
 
         DB::table('cards')->upsert(
-            array_map(fn ($c) => ['code' => $c[0], 'icon' => $c[0], 'exclusive' => $c[1], 'created_at' => $now, 'updated_at' => $now], $cards),
+            array_map(fn ($c) => ['code' => $c[0], 'icon' => $c[4] ?? $c[0], 'exclusive' => $c[1], 'created_at' => $now, 'updated_at' => $now], $cards),
             ['code'],
             ['icon', 'exclusive', 'updated_at'],
         );

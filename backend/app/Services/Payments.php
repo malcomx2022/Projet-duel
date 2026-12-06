@@ -13,6 +13,7 @@ use DomainException;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Log;
 use Symfony\Component\HttpKernel\Exception\ConflictHttpException;
+use Symfony\Component\HttpKernel\Exception\NotFoundHttpException;
 
 /** Les paiements : création idempotente, et mise à jour d'après ce que dit l'agrégateur. */
 class Payments
@@ -32,7 +33,7 @@ class Payments
      */
     public function start(Player $player, string $product, string $idempotencyKey): array
     {
-        $item = Catalog::find($product); // présent : la requête l'a validé
+        $item = Catalog::find($product);
 
         return DB::transaction(function () use ($player, $product, $idempotencyKey, $item) {
             // ponytail: le verrou est tenu pendant les deux appels à l'agrégateur (30 s au plus). Il ne fait attendre
@@ -47,6 +48,9 @@ class Payments
 
                 return [$existing, false];
             }
+
+            // Validé par la requête, mais un parcours peut être dépublié entre-temps : 404, pas une erreur 500.
+            $item ?? throw new NotFoundHttpException;
 
             // Le montant vient du catalogue, jamais de la requête.
             $payment = new Payment([
@@ -130,7 +134,8 @@ class Payments
                 if ($payment->status === Payment::REFUNDED) {
                     $trails->revoke($payment);
                 }
-                if (in_array($payment->status, [Payment::SUCCEEDED, Payment::REFUNDED], true)) {
+                // « Réussi, non livré » (à rembourser) n'est pas annoncé aux partenaires comme une vente.
+                if ($payment->status === Payment::REFUNDED || ($payment->status === Payment::SUCCEEDED && $payment->delivered_at !== null)) {
                     app(Webhooks::class)->dispatch($payment->status === Payment::SUCCEEDED ? 'payment.succeeded' : 'payment.refunded', [
                         'id' => $payment->id, 'product' => $payment->product, 'amount' => $payment->amount, 'currency' => $payment->currency,
                     ]);

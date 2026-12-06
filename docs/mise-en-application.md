@@ -119,7 +119,7 @@ Suivre `infra/README.md`, section « Recette », étapes 1 à 5 (dossier `/srv/d
 Si le test de charge déçoit, je lis le journal des requêtes lentes de PostgreSQL, comme le 5 décembre. Ce peut aussi être le moment de passer à la taille au-dessus.
 
 **Production**, sur le même VPS : `infra/README.md`, section « Production ». En bref :
-- dossier `/srv/duel-benin/production/`, fichier `production.env` copié du même modèle, avec `STACK=production`, le domaine du jeu, `APP_ENV=production`, un vrai pilote SMS et des secrets **différents** de ceux de la recette (`FEDAPAY_ENVIRONMENT=live` seulement à l'ouverture des achats) ;
+- dossier `/srv/duel-benin/production/`, fichier `production.env` copié du même modèle, avec `STACK=production`, le domaine du jeu, `APP_ENV=production`, un vrai pilote SMS et des secrets **différents** de ceux de la recette (`FEDAPAY_ENVIRONMENT=sandbox` : le mode `live` n'est pas encore pris en charge par le code, voir 2.4) ;
 - enregistrement DNS du domaine du jeu vers le même VPS ;
 - déploiement **à la main seulement** : flux `deploy`, « Run workflow », environnement `production`, avec l'identifiant du commit déjà essayé en recette. Une poussée sur `main` ne touche jamais la production.
 
@@ -208,7 +208,7 @@ Vérifier :
 - puis un achat de l'article d'essai (100 XOF), payé avec un numéro de test de FedaPay ;
 - le paiement passe à « Réussi » dans l'administration, par le webhook.
 
-Le passage en `live` se fera à l'ouverture des achats, avec les clés de production. Il faudra aussi le contrat signé avec FedaPay.
+Le mode `live` n'est **pas encore pris en charge par le code** : avec `FEDAPAY_ENVIRONMENT=live`, tout appel à FedaPay est refusé (le joueur reçoit « service de paiement indisponible »). En production, tant que la passerelle reste en bac à sable, rien ne se vend : l'article d'essai et les parcours sont fermés, même si les achats sont cochés dans les réglages. Le mode `live` est à coder et à tester avant d'ouvrir les achats, avec les clés de production et le contrat signé avec FedaPay.
 
 ### 2.5 SMTP (non nécessaire au lancement)
 

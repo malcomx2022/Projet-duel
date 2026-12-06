@@ -133,9 +133,19 @@ class CouponResource extends Resource
                     }),
             ])
             ->filters([
+                // Sur le statut affiché (Coupon::state) : « Expiré » se déduit de la date, à l'heure de Cotonou.
                 SelectFilter::make('status')
                     ->label(__('admin.coupons.status'))
-                    ->options(['active' => __('admin.coupons.statuses.active'), 'suspended' => __('admin.coupons.statuses.suspended')]),
+                    ->options(collect(['active', 'suspended', 'expired'])->mapWithKeys(fn (string $state) => [$state => __("admin.coupons.statuses.{$state}")])->all())
+                    ->query(function (Builder $query, array $data): Builder {
+                        $today = now(config('duel.timezone'))->toDateString();
+
+                        return match ($data['value'] ?? null) {
+                            'expired' => $query->whereDate('expires_on', '<', $today),
+                            'active', 'suspended' => $query->where('status', $data['value'])->whereDate('expires_on', '>=', $today),
+                            default => $query,
+                        };
+                    }),
             ])
             ->recordActions([
                 EditAction::make()

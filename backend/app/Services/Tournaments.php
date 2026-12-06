@@ -157,7 +157,7 @@ class Tournaments
         }
         $this->requireVerifiedPhone($player);
 
-        return DB::transaction(function () use ($player, $tournamentId) {
+        $duel = DB::transaction(function () use ($player, $tournamentId) {
             // Verrou partagé : close() prend la même ligne en exclusif, et attend donc cette partie avant de
             // chercher les parties en cours. Aucune partie ne naît dans un tournoi en train de se clore.
             $tournament = Tournament::where('country', config('duel.country'))->sharedLock()->find($tournamentId);
@@ -169,8 +169,9 @@ class Tournaments
                 throw new ConflictHttpException;
             }
 
+            // Refus rendu, pas levé : levé ici, il annulerait la clôture que refresh vient de faire.
             if ($entry->duel_id !== null) {
-                throw $this->engine->refresh(Duel::findOrFail($entry->duel_id))->state === 'playing'
+                return $this->engine->refresh(Duel::findOrFail($entry->duel_id))->state === 'playing'
                     ? new DuelInProgress($entry->duel_id)
                     : new ConflictHttpException;
             }
@@ -194,6 +195,8 @@ class Tournaments
 
             return $duel;
         });
+
+        return $duel instanceof ConflictHttpException ? throw $duel : $duel;
     }
 
     /**
@@ -207,14 +210,17 @@ class Tournaments
      */
     public function close(Tournament $tournament): int
     {
+        // Les parties abandonnées se constatent ici : rien d'autre ne le fait pour un joueur parti. Hors de la
+        // transaction de clôture, chacune dans la sienne : un refus plus bas (alerte levée par cette clôture
+        // même, partie encore en cours) n'annule ni la partie close, ni l'alerte, ni sa trace.
+        Duel::where('tournament_id', $tournament->id)->where('state', 'playing')->get()->each(fn (Duel $duel) => $this->engine->refresh($duel));
+
         return DB::transaction(function () use ($tournament) {
             if (Tournament::whereKey($tournament->id)->lockForUpdate()->value('status') !== 'live') {
                 throw new DomainException(__('admin.tournaments.not_live'));
             }
 
-            // Les parties abandonnées se constatent ici : rien d'autre ne le fait pour un joueur parti.
             $duels = Duel::where('tournament_id', $tournament->id);
-            (clone $duels)->where('state', 'playing')->get()->each(fn (Duel $duel) => $this->engine->refresh($duel));
 
             if ((clone $duels)->where('state', 'playing')->exists()) {
                 throw new DomainException(__('admin.tournaments.games_in_progress'));

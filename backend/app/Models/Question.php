@@ -42,6 +42,12 @@ class Question extends Model
         return filled($this->source) && ! preg_match('/^\s*[àa] compl[ée]ter/iu', $this->source);
     }
 
+    /** L'auteur ou le dernier membre à l'avoir modifiée : ni l'un ni l'autre ne la valide. */
+    public function writtenBy(AdminUser $user): bool
+    {
+        return in_array($user->id, [$this->author_id, $this->last_edited_by], true);
+    }
+
     /** Taux de réussite en pourcentage ; nul tant que la question n'a pas assez de parties pour qu'il dise quelque chose. */
     public function successRate(): ?int
     {

@@ -37,10 +37,10 @@ class QuestionPolicy
         return $user->role->allows('questions') && in_array($question->status, ['draft', 'retired'], true);
     }
 
-    // L'auteur ne valide pas sa propre question : la relecture est celle d'une autre personne.
+    // Ni l'auteur ni le dernier à l'avoir modifiée ne valident la question : la relecture est celle d'une autre personne.
     public function validate(AdminUser $user, Question $question): bool
     {
-        return $user->role->allows('questions') && $question->status === 'pending' && $question->author_id !== $user->id;
+        return $user->role->allows('questions') && $question->status === 'pending' && ! $question->writtenBy($user);
     }
 
     public function reject(AdminUser $user, Question $question): bool
@@ -60,9 +60,11 @@ class QuestionPolicy
     }
 
     // Retirer une question est une décision de contenu : il faut aussi le droit sur le module Questions.
+    // Seule une question en jeu ou suspendue par le seuil (À valider) se retire.
     public function retireReported(AdminUser $user, Question $question): bool
     {
-        return $user->role->allows('questions') && $this->dismissReports($user, $question);
+        return $user->role->allows('questions') && in_array($question->status, ['published', 'pending'], true)
+            && $this->dismissReports($user, $question);
     }
 
     public function delete(AdminUser $user, Question $question): bool

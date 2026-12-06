@@ -236,11 +236,8 @@ test('le serveur refuse quand même (403 phone_unverified) : le même message, p
 test('en cours, partie commencée : elle se reprend par l\'écran de duel', async ({ page }) => {
   await page.clock.install(during)
   await signedIn(page)
+  // Le serveur (ici e2e/mock.ts) refuse d'en lancer une seconde et donne l'identifiant de la partie commencée.
   const game = await mockGame(page, { tournaments: [tournament({ state: 'live', me: { registered: true, played: true } })] })
-  // Le serveur refuse d'en lancer une seconde et donne l'identifiant de la partie commencée.
-  await page.route('**/api/v1/duels', (route) =>
-    route.fulfill({ status: 409, json: { error: { code: 'conflict', message: 'Conflit.', details: { duel_id: '01jd0000000000000000000001' } } } }),
-  )
   await page.goto('/')
 
   await block(page).getByRole('link', { name: 'Reprendre ma partie' }).click()
