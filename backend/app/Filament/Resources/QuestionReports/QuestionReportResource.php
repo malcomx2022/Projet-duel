@@ -6,6 +6,7 @@ use App\Filament\Resources\QuestionReports\Pages\ManageQuestionReports;
 use App\Models\Question;
 use App\Models\QuestionReport;
 use App\Services\QuestionReports;
+use DomainException;
 use Filament\Actions\Action;
 use Filament\Notifications\Notification;
 use Filament\Resources\Resource;
@@ -92,7 +93,14 @@ class QuestionReportResource extends Resource
             ->label(__("admin.reports.{$name}"))
             ->visible(fn (Question $record): bool => auth('admin')->user()->can($ability, $record))
             ->action(function (Question $record) use ($name, $retire): void {
-                app(QuestionReports::class)->handle($record, auth('admin')->user(), $retire);
+                try {
+                    app(QuestionReports::class)->handle($record, auth('admin')->user(), $retire);
+                } catch (DomainException $refusal) {
+                    // La question a changé de statut depuis l'affichage : rien n'est traité (transaction annulée).
+                    Notification::make()->title($refusal->getMessage())->danger()->send();
+
+                    return;
+                }
 
                 Notification::make()->title(__("admin.reports.{$name}_done"))->success()->send();
             });

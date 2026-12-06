@@ -77,7 +77,12 @@ async function begin(body: DuelStart = {}): Promise<void> {
 function enter(state: DuelState): void {
   duel.value = state
   log.value = [...state.me.answers]
-  if (state.state === 'finished') phase.value = 'result'
+  if (state.state === 'cancelled') {
+    // Annulé par le serveur (aucun adversaire trouvé, par exemple) : retour à l'avant-duel.
+    clearTimeout(poller)
+    error.value = t('duel.cancelled')
+    phase.value = 'lobby'
+  } else if (state.state === 'finished') phase.value = 'result'
   else if (state.state === 'searching') search()
   else void loadQuestion()
 }
@@ -110,6 +115,8 @@ async function loadQuestion(): Promise<void> {
   error.value = ''
   try {
     const next = await getQuestion(duel.value!.id)
+    // Écran quitté pendant la requête : pas de minuterie qui répondrait en arrière-plan.
+    if (!alive) return
     question.value = next
     result.value = null
     picked.value = null
@@ -117,8 +124,21 @@ async function loadQuestion(): Promise<void> {
     phase.value = 'playing'
     startTimer(next.remaining_ms)
   } catch (e) {
+    if (!alive) return
     // 409 : plus de question pour moi. Le duel est fini, ou mon adversaire joue encore.
     if (e instanceof ApiError && e.status === 409) return waitForEnd()
+    error.value = errorMessage(e)
+    // Sans ce passage, l'écran resterait sur « Recherche… », « En attente… » ou le bouton désactivé, sans l'erreur.
+    phase.value = 'playing'
+  }
+}
+
+/** Repart de l'état du serveur : question en cours, pastilles (me.answers) et score. */
+async function resync(): Promise<void> {
+  error.value = ''
+  try {
+    enter(await getDuel(duel.value!.id))
+  } catch (e) {
     error.value = errorMessage(e)
   }
 }
@@ -127,12 +147,13 @@ async function waitForEnd(): Promise<void> {
   const check = async (): Promise<boolean> => {
     const state = await getDuel(duel.value!.id)
     duel.value = state
-    if (state.state === 'finished') {
-      phase.value = 'result'
+    // Fini, ou annulé par le serveur.
+    if (state.state !== 'playing') {
+      enter(state)
       return true
     }
-    // Une question de plus est apparue : la question décisive.
-    if (state.questions_count > (question.value?.total ?? state.questions_count)) {
+    // Une question de plus que mes réponses : la question décisive (aussi après une reprise, sans question en mémoire).
+    if (state.questions_count > state.me.answers.length) {
       await loadQuestion()
       return true
     }
@@ -149,6 +170,7 @@ async function waitForEnd(): Promise<void> {
 }
 
 function startTimer(ms: number): void {
+  if (!alive) return
   clearInterval(ticker)
   deadline = performance.now() + ms
   remaining.value = ms
@@ -173,7 +195,7 @@ async function submit(index: number | null): Promise<void> {
     if (duel.value.opponent && answer.opponent_score !== null) duel.value.opponent.score = answer.opponent_score
   } catch (e) {
     // 409 : le serveur a déjà clos cette question (réponse déjà reçue, ou temps dépassé). On se recale sur lui.
-    if (e instanceof ApiError && e.status === 409) return loadQuestion()
+    if (e instanceof ApiError && e.status === 409) return resync()
     error.value = t('duel.lost')
   }
 }
@@ -295,13 +317,13 @@ function answerClass(index: number): string {
 
     <div v-else-if="error" class="mt-4 bg-indigo rounded-2xl p-4" role="alert">
       <p class="text-sm">{{ error }}</p>
-      <button type="button" class="btn bg-mais text-nuit w-full py-3 mt-3" @click="loadQuestion">{{ t('common.retry') }}</button>
+      <button type="button" class="btn bg-mais text-nuit w-full py-3 mt-3" @click="resync">{{ t('common.retry') }}</button>
     </div>
   </template>
 
   <!-- Erreur avant la première question -->
   <div v-else-if="error" class="text-center pt-10" role="alert">
     <p>{{ error }}</p>
-    <button type="button" class="btn bg-mais text-nuit px-6 py-3 mt-4" @click="loadQuestion">{{ t('common.retry') }}</button>
+    <button type="button" class="btn bg-mais text-nuit px-6 py-3 mt-4" @click="resync">{{ t('common.retry') }}</button>
   </div>
 </template>

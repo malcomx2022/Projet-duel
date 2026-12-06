@@ -589,7 +589,8 @@ paths:
               schema: { $ref: '#/components/schemas/Error' }
         '409':
           description: >
-            Un duel est déjà en cours (son identifiant est dans error.details.duel_id), ou le défi a déjà
+            Un duel est déjà en cours, ou la partie de tournoi est commencée et pas finie (son identifiant
+            est dans error.details.duel_id), ou le défi a déjà
             été relevé, ou ses questions ne sont plus servables.
           content:
             application/json:

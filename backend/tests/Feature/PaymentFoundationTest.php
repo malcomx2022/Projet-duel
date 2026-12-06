@@ -71,10 +71,12 @@ it('lit le catalogue et ferme l\'article d\'essai en production', function () {
     expect(Catalog::find('test_item'))->toBeNull();
 });
 
-it('refuse l\'agrégateur simulé en production', function () {
+it('refuse l\'agrégateur simulé en production, à l\'appel et non à la construction', function () {
     app()->detectEnvironment(fn () => 'production');
+    $gateway = app(PaymentGateway::class); // se construit : la fin d'un duel en a besoin (ReviewFixesPaymentsTest)
 
-    expect(fn () => app(PaymentGateway::class))->toThrow(LogicException::class);
+    expect(fn () => $gateway->create(Payment::factory()->create()))->toThrow(LogicException::class)
+        ->and(fn () => $gateway->fetch('FAKE-1'))->toThrow(LogicException::class);
 });
 
 it('simule une transaction : ouverte, puis réglée', function () {

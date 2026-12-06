@@ -60,7 +60,8 @@
     "bad": "Mauvaise réponse",
     "next": "Question suivante",
     "seeResult": "Voir le résultat",
-    "lost": "Connexion perdue. Ta partie continue sur le serveur."
+    "lost": "Connexion perdue. Ta partie continue sur le serveur.",
+    "cancelled": "Ce duel a été annulé. Relance une partie."
   },
   "result": {
     "win": "Victoire",

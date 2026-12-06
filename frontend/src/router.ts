@@ -1,4 +1,4 @@
-import { createRouter, createWebHashHistory } from 'vue-router'
+import { createRouter, createWebHashHistory, type RouteLocationNormalized } from 'vue-router'
 import { getToken } from './api'
 import Accueil from './views/Accueil.vue'
 import Arrivee from './views/Arrivee.vue'
@@ -56,9 +56,16 @@ router.beforeEach((to) => {
   if (to.name === 'arrivee') return connected ? { name: 'accueil' } : true
   if (connected) return true
 
-  // Un ami arrive par un lien de défi sans compte : on garde le lien pour après son inscription.
-  // De même pour le code QR d'un lieu ou d'un commerçant, et pour le retour de la page de paiement.
-  if (['defi', 'parcours-etapes', 'paiement', 'commerce'].includes(String(to.name))) sessionStorage.setItem('pending', to.fullPath)
+  rememberPending(to)
 
   return { name: 'arrivee' }
 })
+
+/**
+ * Un ami arrive par un lien de défi sans compte : on garde le lien pour après son inscription.
+ * De même pour le code QR d'un lieu ou d'un commerçant, et pour le retour de la page de paiement.
+ * Appelé aussi quand l'API refuse le jeton (main.ts) : le lien ouvert ne se perd pas.
+ */
+export function rememberPending(route: RouteLocationNormalized): void {
+  if (['defi', 'parcours-etapes', 'paiement', 'commerce'].includes(String(route.name))) sessionStorage.setItem('pending', route.fullPath)
+}

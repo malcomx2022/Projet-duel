@@ -4,6 +4,7 @@ namespace App\Services;
 
 use App\Models\AdminUser;
 use App\Models\Question;
+use DateTimeInterface;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Validator;
 use Illuminate\Validation\Rule;
@@ -94,16 +95,19 @@ class QuestionImporter
     {
         $reader = new XlsxReader;
         $reader->open($path);
-        $rows = [];
+        $rows = null;
 
         foreach ($reader->getSheetIterator() as $sheet) {
             if ($sheet->getName() !== 'Questions') {
                 continue;
             }
 
+            $rows = [];
             foreach ($sheet->getRowIterator() as $row) {
                 // Nombres d'Excel (2.0) ramenés à l'entier, textes sans espaces autour, cases vides à null.
+                // Une date (« août 1960 » convertie par Excel) redevient du texte, au format français.
                 $rows[] = array_map(fn ($cell) => match (true) {
+                    $cell instanceof DateTimeInterface => $cell->format('d/m/Y'),
                     is_float($cell) && floor($cell) === $cell => (int) $cell,
                     is_string($cell) => trim($cell) === '' ? null : trim($cell),
                     default => $cell,
@@ -111,6 +115,11 @@ class QuestionImporter
             }
         }
         $reader->close();
+
+        // Feuille renommée : sans ce contrôle, l'import « réussirait » avec zéro question.
+        if ($rows === null) {
+            throw ValidationException::withMessages(['file' => ['Feuille « Questions » introuvable dans le canevas.']]);
+        }
 
         $headers = array_map(fn ($header) => strtolower((string) $header), array_shift($rows) ?? []);
         $entries = [];
@@ -122,16 +131,20 @@ class QuestionImporter
                 continue;
             }
 
-            $entry = ['ref' => $line['ref'] ?? null];
-            foreach (['theme', 'difficulte', 'evenement', 'bonne_reponse', 'source'] as $key) {
-                $entry[$key] = $line[$key] ?? null;
+            // Colonnes de texte : un nombre saisi (ref 1960, source 2026) reste du texte. Seules difficulte et
+            // bonne_reponse sont des nombres.
+            $text = fn (string $key) => isset($line[$key]) ? (string) $line[$key] : null;
+
+            $entry = ['ref' => $text('ref'), 'difficulte' => $line['difficulte'] ?? null, 'bonne_reponse' => $line['bonne_reponse'] ?? null];
+            foreach (['theme', 'evenement', 'source'] as $key) {
+                $entry[$key] = $text($key);
             }
 
             foreach (['fr', 'en'] as $locale) {
                 $fields = [
-                    'enonce' => $line["{$locale}_enonce"] ?? null,
-                    'reponses' => array_map(fn ($n) => isset($line["{$locale}_reponse_{$n}"]) ? (string) $line["{$locale}_reponse_{$n}"] : null, [1, 2, 3, 4]),
-                    'explication' => $line["{$locale}_explication"] ?? null,
+                    'enonce' => $text("{$locale}_enonce"),
+                    'reponses' => array_map(fn ($n) => $text("{$locale}_reponse_{$n}"), [1, 2, 3, 4]),
+                    'explication' => $text("{$locale}_explication"),
                 ];
 
                 // L'anglais est facultatif : sans aucune case remplie, la question n'a pas de traduction.
@@ -166,7 +179,8 @@ class QuestionImporter
         $question->save();
 
         foreach (['fr', 'en'] as $locale) {
-            if (isset($entry[$locale])) {
+            // « en »: {} ou [] passe la validation (nullable) : vide, c'est une question sans traduction.
+            if (! empty($entry[$locale])) {
                 $question->translations()->create([
                     'locale' => $locale,
                     'prompt' => $entry[$locale]['enonce'],

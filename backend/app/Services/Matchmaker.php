@@ -54,7 +54,9 @@ class Matchmaker
             // Test de charge du lot 4 : les créations de duel faisaient la queue derrière ce verrou, tenu jusqu'à
             // l'écriture du COMMIT sur disque (plus de 20 s d'attente à 200 joueurs). Ne pas attendre cette
             // écriture rend le verrou aussitôt. Une panne de PostgreSQL peut perdre la dernière fraction de
-            // seconde de créations : le joueur relance sa recherche.
+            // seconde de créations : le joueur relance sa recherche. Le réglage vaut pour toute la transaction,
+            // donc aussi pour la clôture du duel précédent faite plus haut par guardInProgress : perdue de même,
+            // elle est refaite par DuelEngine::settle au prochain appel sur ce duel.
             DB::statement('set local synchronous_commit = off');
 
             // ponytail: un seul verrou pour l'appariement, sinon deux joueurs arrivés à la même milliseconde ne se
@@ -107,9 +109,12 @@ class Matchmaker
         foreach ($current as $duel) {
             if ($duel->state === 'searching' && $this->searchExpired($duel)) {
                 // Le joueur a quitté pendant la recherche : on ne lui lance pas un duel dans le dos.
-                $duel->update(['state' => 'cancelled']);
+                // Seulement s'il cherche encore : un adversaire (ou resolve) a pu l'engager depuis la lecture.
+                if (Duel::whereKey($duel->id)->where('state', 'searching')->update(['state' => 'cancelled']) > 0) {
+                    continue;
+                }
 
-                continue;
+                throw new DuelInProgress($duel->id);
             }
 
             // Un duel « en cours » peut être fini sans que personne ne l'ait constaté (abandon, échéances).

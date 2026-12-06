@@ -39,9 +39,10 @@ Route::prefix('v1')->middleware('endpoint')->group(function () {
     Route::middleware(['auth:sanctum', EnsurePlayerActive::class, 'throttle:game'])->group(function () {
         Route::get('/me', [MeController::class, 'show']);
         Route::patch('/me', [MeController::class, 'update']);
-        // Vérification du téléphone : les plafonds d'envoi sont dans PhoneVerification ; la saisie du code a sa propre limite.
-        Route::post('/players/verify-phone', [PhoneVerificationController::class, 'store']);
-        Route::post('/players/verify-phone/confirm', [PhoneVerificationController::class, 'confirm'])->middleware('throttle:20,1');
+        // Vérification du téléphone : les plafonds d'envoi sont dans PhoneVerification ; chaque route a sa propre limite
+        // (sans elle, une rafale prendrait le verrou global des plafonds à chaque demande).
+        Route::post('/players/verify-phone', [PhoneVerificationController::class, 'store'])->middleware('throttle:15,1,verify-phone');
+        Route::post('/players/verify-phone/confirm', [PhoneVerificationController::class, 'confirm'])->middleware('throttle:20,1,verify-confirm');
         // Notification du navigateur (lot 8) : l'appareil s'abonne et se désabonne. L'adresse est dans le corps, pas dans l'URL.
         // Le troisième paramètre de « throttle » préfixe la clé du compteur : sans lui, toutes les routes
         // « throttle:N,1 » d'un même joueur partagent un seul compteur.
@@ -57,7 +58,7 @@ Route::prefix('v1')->middleware('endpoint')->group(function () {
         Route::get('/duels/{duel}/question', [DuelPlayController::class, 'question']);
         Route::post('/duels/{duel}/answers', [DuelPlayController::class, 'answer']);
         // Paiements (lot 5). La lecture reste ouverte quand les achats sont coupés : un paiement lancé doit pouvoir se suivre.
-        Route::post('/payments', [PaymentController::class, 'store'])->middleware(['feature:purchases', 'throttle:10,1']);
+        Route::post('/payments', [PaymentController::class, 'store'])->middleware(['feature:purchases', 'throttle:10,1,payments']);
         Route::get('/payments/{payment}', [PaymentController::class, 'show']);
         // Commerçants (lot 8) : le joueur scanne le QR d'un commerce. Fermé tant qu'un administrateur ne l'ouvre pas
         // dans « Points d'accès » (App\Services\Endpoints::CLOSED_BY_DEFAULT).
@@ -75,7 +76,7 @@ Route::prefix('v1')->middleware('endpoint')->group(function () {
             Route::post('/trail-purchases/{purchase}/steps/{n}/complete', [TrailController::class, 'completeStep'])
                 ->where('n', '[0-9]{1,4}')->middleware('throttle:trail-steps');
             Route::post('/trails/{trail}/purchases', [TrailController::class, 'purchase'])
-                ->whereNumber('trail')->middleware(['feature:purchases', 'throttle:10,1']);
+                ->whereNumber('trail')->middleware(['feature:purchases', 'throttle:10,1,trail-purchases']);
         });
     });
 

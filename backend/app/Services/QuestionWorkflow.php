@@ -34,7 +34,9 @@ class QuestionWorkflow
             if ($question) {
                 // Une question « À valider » que l'on modifie repart en Brouillon : ce qui se publie a été relu
                 // tel quel par une autre personne que celle qui l'a écrit en dernier (règle 4 du projet).
-                $question->update($attributes + ($question->status === 'pending' ? ['status' => 'draft'] : []));
+                // last_edited_by retient qui : la policy (validate) et publish() l'écartent de la validation.
+                $question->forceFill(['last_edited_by' => $author->id])
+                    ->update($attributes + ($question->status === 'pending' ? ['status' => 'draft'] : []));
             } else {
                 $question = Question::create($attributes + ['status' => 'draft', 'author_id' => $author->id]);
             }
@@ -71,7 +73,7 @@ class QuestionWorkflow
     public function publish(Question $question, AdminUser $validator): void
     {
         $this->requireSource($question);
-        $this->move($question, ['pending'], ['status' => 'published', 'validated_by' => $validator->id, 'validated_at' => now()]);
+        $this->move($question, ['pending'], ['status' => 'published', 'validated_by' => $validator->id, 'validated_at' => now()], $validator);
         app(Webhooks::class)->dispatch('question.published', ['id' => $question->id, 'theme' => $question->theme, 'difficulty' => $question->difficulty]);
     }
 
@@ -92,14 +94,21 @@ class QuestionWorkflow
      *
      * @param  list<string>  $from  Statuts d'où l'étape est permise
      * @param  array<string, mixed>  $changes
+     * @param  AdminUser|null  $validator  Pour une publication : ni l'auteur ni le dernier éditeur, relus sous le verrou
      *
-     * @throws DomainException La question n'est plus à l'un de ces statuts
+     * @throws DomainException La question n'est plus à l'un de ces statuts, ou le valideur l'a écrite
      */
-    private function move(Question $question, array $from, array $changes): void
+    private function move(Question $question, array $from, array $changes, ?AdminUser $validator = null): void
     {
-        DB::transaction(function () use ($question, $from, $changes) {
-            if (! in_array(Question::whereKey($question->id)->lockForUpdate()->value('status'), $from, true)) {
+        DB::transaction(function () use ($question, $from, $changes, $validator) {
+            $current = Question::whereKey($question->id)->lockForUpdate()->first(['status', 'author_id', 'last_edited_by']);
+
+            if (! in_array($current?->status, $from, true)) {
                 throw new DomainException(__('admin.questions.stale'));
+            }
+
+            if ($validator && $current->writtenBy($validator)) {
+                throw new DomainException(__('admin.questions.own_question'));
             }
 
             $question->forceFill($changes)->save();

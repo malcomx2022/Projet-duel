@@ -8,7 +8,8 @@ use LogicException;
 
 /**
  * Agrégateur simulé, en mémoire : les tests y décident du sort d'une transaction (settle) et de la panne (down).
- * Refusé en production : il « encaisserait » sans argent.
+ * Refusé en production : il « encaisserait » sans argent. Le refus est à l'appel, pas à la construction : la
+ * passerelle se construit aussi à la fin de chaque duel (Trails), qui ne doit pas tomber pour autant.
  */
 class FakeGateway implements PaymentGateway
 {
@@ -18,13 +19,6 @@ class FakeGateway implements PaymentGateway
     public static array $transactions = [];
 
     public static bool $down = false;
-
-    public function __construct()
-    {
-        if (app()->isProduction()) {
-            throw new LogicException('L\'agrégateur « fake » est interdit en production : réglez PAYMENT_DRIVER.');
-        }
-    }
 
     public static function reset(): void
     {
@@ -83,6 +77,9 @@ class FakeGateway implements PaymentGateway
 
     private function failIfDown(): void
     {
+        if (app()->isProduction()) {
+            throw new LogicException('L\'agrégateur « fake » est interdit en production : réglez PAYMENT_DRIVER.');
+        }
         if (self::$down) {
             throw new GatewayUnavailable('Agrégateur simulé en panne.');
         }

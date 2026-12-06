@@ -96,6 +96,9 @@ services:
   scheduler:
     <<: *app
     command: php artisan schedule:work
+    # Une sauvegarde ou une purge en cours a une minute pour finir au redéploiement, au lieu de 10 s avant SIGKILL.
+    # Un processus tué quand même ne bloque sa tâche que le temps de son verrou (routes/console.php).
+    stop_grace_period: 60s
 
   pwa:
     image: ${PWA_IMAGE}

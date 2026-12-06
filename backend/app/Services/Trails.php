@@ -61,13 +61,31 @@ class Trails
      */
     public function purchase(Player $buyer, Trail $trail, string $idempotencyKey, ?string $beneficiary): array
     {
-        $to = $beneficiary === null ? $buyer : $this->beneficiary($buyer, $beneficiary);
+        try {
+            $to = $beneficiary === null ? $buyer : $this->beneficiary($buyer, $beneficiary);
+        } catch (ValidationException $e) {
+            // Rejeu de la clé : l'achat déjà ouvert fait foi, même si le proche a été suspendu depuis.
+            $to = TrailPurchase::whereHas('payment', fn (Builder $payment) => $payment
+                ->where('player_id', $buyer->id)->where('idempotency_key', $idempotencyKey))->first()?->beneficiary ?? throw $e;
+        }
 
         // Une seule transaction : pas de paiement sans achat. Le verrou de Payments::start() tient jusqu'à la fin.
         return DB::transaction(function () use ($buyer, $trail, $idempotencyKey, $to) {
             $replayed = Payment::where('player_id', $buyer->id)->where('idempotency_key', $idempotencyKey)->exists();
-            if (! $replayed && $this->owned($trail, $to)->exists()) {
-                throw new ConflictHttpException;
+            if (! $replayed) {
+                // Le même achat attend encore son paiement (MoMo lent) : il est rendu, avec son adresse de paiement,
+                // plutôt qu'un second que le joueur réglerait aussi. Relu d'abord chez l'agrégateur : abandonné, il
+                // ne bloque pas un nouvel essai ; réglé, il est livré et la vérification suivante répond 409.
+                $open = TrailPurchase::where('trail_id', $trail->id)->where('buyer_id', $buyer->id)->where('beneficiary_id', $to->id)
+                    ->where('status', TrailPurchase::PENDING)->whereHas('payment', fn (Builder $payment) => $payment->where('status', Payment::PENDING))
+                    ->latest('id')->first();
+                if ($open && $this->payments->refresh($open->payment)->status === Payment::PENDING) {
+                    return [$open->setRelation('payment', $open->payment->refresh()), false];
+                }
+
+                if ($this->owned($trail, $to)->exists()) {
+                    throw new ConflictHttpException;
+                }
             }
 
             [$payment, $created] = $this->payments->start($buyer, "trail:{$trail->id}", $idempotencyKey);

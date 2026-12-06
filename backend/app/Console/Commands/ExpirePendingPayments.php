@@ -8,6 +8,7 @@ use App\Services\Payments;
 use App\Services\Settings;
 use Illuminate\Console\Command;
 use Illuminate\Support\Facades\Log;
+use Throwable;
 
 /**
  * Abandonne les paiements restés en attente plus longtemps que le réglage payments.pending_minutes, après une
@@ -31,6 +32,9 @@ class ExpirePendingPayments extends Command
             } catch (GatewayUnavailable $e) {
                 // Agrégateur en panne : le paiement reste en attente, le prochain passage le reprendra.
                 Log::warning('Paiement en attente non relu : agrégateur indisponible', ['payment' => $payment->id, 'error' => $e->getMessage()]);
+            } catch (Throwable $e) {
+                // Configuration fautive (clé absente…) : un paiement en échec n'arrête pas les suivants.
+                Log::error('Paiement en attente non relu', ['payment' => $payment->id, 'error' => $e->getMessage()]);
             }
         }
 

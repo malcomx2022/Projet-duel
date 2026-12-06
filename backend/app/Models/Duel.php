@@ -53,16 +53,20 @@ class Duel extends Model
         return $this->hasMany(CheatFlag::class);
     }
 
-    /** @return BelongsTo<Player, $this> */
+    /**
+     * Un joueur supprimé (compte invité fusionné, par exemple) reste lisible : sans lui, la clôture du duel échouerait.
+     *
+     * @return BelongsTo<Player, $this>
+     */
     public function playerA(): BelongsTo
     {
-        return $this->belongsTo(Player::class, 'player_a_id');
+        return $this->belongsTo(Player::class, 'player_a_id')->withTrashed();
     }
 
     /** @return BelongsTo<Player, $this> */
     public function playerB(): BelongsTo
     {
-        return $this->belongsTo(Player::class, 'player_b_id');
+        return $this->belongsTo(Player::class, 'player_b_id')->withTrashed();
     }
 
     /** @return BelongsTo<DailyChallenge, $this> */

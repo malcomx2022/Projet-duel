@@ -312,6 +312,9 @@ it('ne livre pas deux fois le même parcours quand deux paiements sont réglés'
     $trail = soldTrail();
     $player = trailPlayer();
     $first = buyTrail($player, $trail)->json('data.payment.id');
+    // Tant que le premier est en attente, un second achat le rend (ReviewFixesPaymentsTest). Abandonné par
+    // payments:expire, il peut encore aboutir chez l'agrégateur : c'est le cas où deux paiements réussissent.
+    app(Payments::class)->expire(Payment::findOrFail($first));
     $second = buyTrail($player, $trail, key: 'cle-2')->assertCreated()->json('data.payment.id');
 
     settleTrail($first);
@@ -370,6 +373,7 @@ it('dit au payeur si son paiement a livré quelque chose', function () {
     $trail = soldTrail();
     $player = trailPlayer();
     $first = buyTrail($player, $trail)->assertJsonPath('data.payment.delivered', false)->json('data.payment.id');
+    app(Payments::class)->expire(Payment::findOrFail($first)); // sinon le second achat rend le premier
     $second = buyTrail($player, $trail, key: 'cle-2')->json('data.payment.id');
     settleTrail($first);
     settleTrail($second);

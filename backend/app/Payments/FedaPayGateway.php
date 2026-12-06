@@ -46,8 +46,9 @@ class FedaPayGateway implements PaymentGateway
     /** Avant chaque appel à l'API de FedaPay. */
     private function configure(): void
     {
+        // GatewayUnavailable et non LogicException : 502 propre pour le joueur, et payments:expire passe au suivant.
         if ($this->environment !== 'sandbox') {
-            throw new LogicException('FedaPay : seul le bac à sable est permis pour l\'instant (FEDAPAY_ENVIRONMENT=sandbox).');
+            throw new GatewayUnavailable('FedaPay : seul le bac à sable est permis pour l\'instant (FEDAPAY_ENVIRONMENT=sandbox).');
         }
         if ($this->secretKey === '') {
             throw new LogicException('FedaPay : FEDAPAY_SECRET_KEY manque dans l\'environnement du serveur.');

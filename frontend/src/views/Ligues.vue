@@ -23,10 +23,12 @@ async function show(next: Kind): Promise<void> {
   rows.value = null
   try {
     const page = await getCities(next)
+    // Onglet changé pendant la requête : la réponse la plus lente n'écrase pas l'autre.
+    if (kind.value !== next) return
     sponsor.value = page.meta?.sponsor ?? null
     rows.value = page.data
   } catch (e) {
-    error.value = errorMessage(e)
+    if (kind.value === next) error.value = errorMessage(e)
   }
 }
 
