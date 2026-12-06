@@ -1,97 +1,111 @@
 # Liste de contrôle du lancement
 
-Lancement : lundi 28 décembre 2026. Liste dressée le 28 novembre 2026, à trente jours, sur la branche `lot-4/lancement`.
+Lancement : lundi 28 décembre 2026. Liste dressée le 28 novembre 2026, à trente jours ; **mise à jour le 6 décembre 2026, à vingt-deux jours** (dix-huit avant le gel des déploiements du 24 décembre).
 
-Chaque ligne dit son état, si elle bloque le lancement, et sur quoi l'état repose. « Vérifié » veut dire lu ou lancé ce jour-là dans le dépôt. Ce qui ne se voit pas depuis le dépôt est rangé à part, en fin de document : je ne peux pas le constater, seulement le signaler.
+Chaque ligne dit son état, si elle bloque le lancement, et sur quoi l'état repose. « Vérifié » veut dire lu ou lancé ce jour-là dans le dépôt ou sur GitHub. Ce qui ne se voit pas depuis le dépôt est rangé à part, en fin de document : je ne peux pas le constater, seulement le signaler.
+
+Les procédures sont dans `infra/README.md` (recette, production, déploiement, sauvegardes, charge) et dans `docs/mise-en-application.md` (VPS, clés des services, questions, juriste) : cette liste ne les répète pas, elle dit où on en est.
+
+## Ce qui a changé depuis le 28 novembre
+
+- Le dépôt GitHub existe (`malcomx2022/Projet-duel`) et `main` contient tout le lot 4 : aucune branche n'a de commit absent de `main` (vérifié le 6 décembre).
+- L'intégration continue tourne sur GitHub : le 5 décembre, Pest, Pint, Playwright, la construction de la PWA et des deux images sont verts dans le flux `deploy`.
+- **Le flux `deploy` échoue à chaque poussée** : aucune réussite en 21 exécutions sur `main` depuis le 28 novembre ; chaque déploiement tenté s'arrête à l'étape « Fichiers de déploiement » (`ssh` lancé sans adresse). Les secrets `DEPLOY_*` ne sont pas posés : rien n'a encore été déployé par GitHub.
+- Décision du 5 décembre : recette et production sur **un seul VPS**, deux piles derrière un Traefik commun.
+- Les lots 5 à 8 sont dans `main`, fermés au lancement par le réglage `features` (`trails`, `purchases`, `tournaments` à `false`) ; décision du 1er décembre : parcours et achats ouverts en février.
+- Requêtes lentes sous charge corrigées le 5 décembre (verrou d'appariement, compteur des questions).
+- Pilote SMS textbee choisi, Twilio et Infobip prêts en relais ; alerte de l'équipe sur Telegram ou Discord quand un SMS ne part pas ou qu'une erreur grave est journalisée.
+- Canevas Excel des questions (`contenu/questions/canevas-questions.xlsx`), lu par `questions:import`.
+- Sources de Ouidah inventoriées (`contenu/sources/ouidah/`) : elles servent au parcours de février, et peuvent nourrir des questions.
+- Cible de questions revue dans `docs/mise-en-application.md` : au moins 300 publiées, dont environ 120 de la saison, au lieu de 500.
+- Le 6 décembre, 249 questions sourcées sont entrées dans `contenu/questions/` (dix fichiers Excel, sept thèmes), avec le registre des sources `contenu/sources/registre-sources.md`. Elles sont « À valider » et aucune n'est encore importée ni publiée.
 
 ## En une page
 
-Le code est prêt, ou presque. Le lancement tient aujourd'hui à sept points, dont aucun n'est du code :
+Le code est prêt. Le lancement tient aujourd'hui à huit points, dont aucun n'est du code, sauf le texte sur les données personnelles :
 
-| N° | Point bloquant | Qui |
-| --- | --- | --- |
-| 1 | Le projet n'existe que sur un disque : aucun dépôt distant | Gislain |
-| 2 | Ni VPS ni nom de domaine : rien n'a tourné ailleurs que sur le poste | Gislain |
-| 3 | 12 questions sur 500, aucune sourcée, aucun valideur culturel désigné | Gislain et le valideur |
-| 4 | Aucun règlement du jeu, aucun avis juridique sur les lots | Gislain et un juriste |
-| 5 | Aucune information sur les données personnelles dans le jeu | Gislain, puis code |
-| 6 | Aucune copie des sauvegardes hors du serveur | Gislain, puis réglage |
-| 7 | Personne n'est prévenu si le jeu tombe | Gislain, puis réglage |
+| N° | Point bloquant | Qui | Depuis le 28 nov. |
+| --- | --- | --- | --- |
+| 1 | ~~Aucun dépôt distant~~ | — | **Fait** |
+| 2 | Aucun serveur relié au dépôt : flux `deploy` en échec, secrets absents ; VPS et domaine non visibles depuis le dépôt | Gislain | Inchangé vu d'ici |
+| 3 | 0 question publiée sur au moins 300 ; aucun valideur culturel désigné | Gislain et le valideur | 249 questions sourcées rédigées, à valider ; aucune liée à la saison Vodun |
+| 4 | Aucun règlement du jeu, aucun avis juridique sur les lots | Gislain et un juriste | Inchangé ; questions au juriste écrites |
+| 5 | Aucune information sur les données personnelles dans le jeu | Gislain, puis code | Inchangé |
+| 6 | Aucune copie des sauvegardes hors du serveur | Gislain, puis réglage | Inchangé ; procédure écrite |
+| 7 | Personne n'est prévenu si le serveur tombe | Gislain, puis réglage | En partie : l'équipe est alertée des erreurs de l'application, pas d'une panne du serveur |
+| 8 | SMS : 50 par jour avec le compte textbee actuel | Gislain | **Nouveau** |
 
-Le point 3 est le plus en retard : il demande des semaines de rédaction et de validation, et il reste trente jours.
+Le point 3 a avancé côté rédaction, mais tout dépend maintenant du valideur, qui n'est pas désigné : 300 questions publiées en dix-huit jours, c'est environ 17 validées par jour à partir de demain. Et les questions de la saison (environ 120 visées) restent à écrire. Le point 2 commande tous les essais restants : sans serveur, rien de ce qui suit n'est vérifiable.
 
 ## Technique
 
 | Ligne | État | Bloquant | Preuve, ou ce qui reste |
 | --- | --- | --- | --- |
-| Tests du backend | Fait | — | Vérifié : 829 tests Pest passent, Pint passe |
-| Tests de la PWA | Fait | — | Vérifié : 27 parcours Playwright passent, la PWA se construit |
-| Copie du code hors du poste | À faire | Oui | Vérifié : aucun dépôt distant. Une panne du disque emporte tout le projet |
-| Lot 4 dans `main` | À faire | Oui | Vérifié : 10 branches du lot 4 non fusionnées. Le flux de déploiement ne part que de `main` |
-| VPS, nom de domaine, DNS, certificat | À faire | Oui | Rien n'existe. Le certificat Let's Encrypt n'a jamais été obtenu |
-| Environnement de recette | Écrit, pas en service | Oui | Procédure dans `infra/README.md`, suivie sur le poste seulement |
-| Environnement de production | Décrit | Oui | Décision du 5 décembre : même VPS que la recette, deux piles derrière un Traefik commun. Compose, script et flux prêts, essayés côte à côte sur le poste ; déploiement de la production à la main seulement. Reste à créer sur le VPS : `production.env`, le DNS du domaine, l'environnement GitHub `production` (voir `infra/README.md`, « Production ») |
-| Intégration continue et flux de déploiement | Écrits, jamais exécutés | Oui | Faute de dépôt GitHub. Seule la syntaxe des quatre flux est contrôlée |
-| Déploiement sans coupure | Fait sur le poste | Non | Répété ce jour : bascule en 49 s. Une requête sur 287 avait reçu une erreur 504 ; corrigé au groupe K, puis six bascules et 1 421 requêtes sans erreur |
-| Retour arrière, automatique et manuel | Fait sur le poste | Non | Automatique : essayé au groupe F avec une version cassée. Manuel : répété ce jour en 58 s, duels joués ensuite sans erreur |
+| Tests du backend | Fait | — | Vérifié sur GitHub : tâche `backend / tests` (Pint, Pest sur PostgreSQL 16) verte le 5 décembre |
+| Tests de la PWA | Fait | — | Vérifié sur GitHub : tâche `frontend / build` (types, construction, Playwright) verte le 5 décembre |
+| Copie du code hors du poste | Fait | — | Vérifié : dépôt `malcomx2022/Projet-duel` sur GitHub |
+| Lot 4 dans `main` | Fait | — | Vérifié : toutes les branches `lot-4/*` sont contenues dans `main` |
+| Images Docker | Publiées par le flux | — | Tâches `images` vertes sur `main` le 5 décembre (publication sur `ghcr.io`). Le registre lui-même n'a pas été consulté |
+| Flux `deploy` | En échec | Oui | Vérifié le 6 décembre : aucune des 21 exécutions sur `main` depuis le 28 novembre n'a abouti ; celles qui atteignent le déploiement échouent à « Fichiers de déploiement ». Il manque les secrets `DEPLOY_HOST`, `DEPLOY_USER`, `DEPLOY_SSH_KEY`, `DEPLOY_KNOWN_HOSTS` et les environnements `recette`, `production` (`docs/mise-en-application.md`, § 1.4) |
+| VPS, nom de domaine, DNS, certificat | Inconnu vu d'ici | Oui | Rien dans le dépôt ni sur GitHub ne montre un serveur. Caractéristiques : 4 vCPU, 8 Go, 80 Go NVMe au minimum pour les deux piles (§ 1.1) |
+| Environnement de recette | Écrit, pas en service | Oui | Procédure dans `infra/README.md`. Le guide de mise en application dit qu'un vrai SMS textbee a été reçu « en recette » : je ne sais pas sur quelle machine |
+| Environnement de production | Décrit | Oui | Même VPS que la recette, dossier `/srv/duel-benin/production/`, déploiement à la main seulement. Reste à créer : `production.env` (secrets distincts de la recette), le DNS du domaine, l'environnement GitHub `production` |
+| Lots 5 à 8 fermés au lancement | Fait par réglage | Oui à vérifier | Vérifié dans les données de départ : `features` ferme parcours, achats, tournois et robot WhatsApp. Coupons, commerçants, API partenaires, webhooks et import en lot n'ont pas d'interrupteur : ils restent inertes sans commerçant, sans clé ni webhook déclarés. À contrôler en recette : aucun écran de la PWA ne les montre |
+| Déploiement sans coupure | Fait sur le poste | Non | Six bascules et 1 421 requêtes sans erreur. À refaire par le flux, sur le VPS |
+| Retour arrière, automatique et manuel | Fait sur le poste | Non | À refaire depuis GitHub, cible `--rollback` |
 | Règle des migrations | Fait | — | Écrite dans `infra/README.md` |
-| Charge : 500 duels simultanés | Non démontré | À décider | Sur le poste : 100 duels tiennent sous 500 ms, 150 non. À mesurer sur le VPS. À défaut, un plafond de duels par heure se règle depuis l'administration |
-| Requêtes isolées très lentes sous charge | Fait | Non | Cause : le verrou de l'appariement et le compteur des questions, tenus jusqu'à l'écriture du `COMMIT`. Corrigé le 5 décembre : à 200 joueurs, maximum de 7,3 s à 2 s, médiane de 1,26 s à 93 ms (voir `docs/plans/lot-4.md`). À remesurer sur le VPS |
-| Sauvegarde quotidienne | Fait | — | Vérifié : planifiée à 3 h, heure de Cotonou ; 30 jours de conservation ; répétée ce jour |
-| Copie des sauvegardes hors du serveur | À faire | Oui | Le code est prêt (stockage compatible S3). Aucun stockage n'est choisi ; testé sur un disque simulé seulement |
-| Restauration | Faite sur le poste | Non | 71 Mo restaurés en 4,8 s au groupe G. À refaire sur le VPS |
-| Surveillance et alerte | À faire | Oui | Vérifié : rien dans le dépôt. « État du système » se consulte, il ne prévient personne. Le minimum : un service extérieur qui interroge `/api/v1/health` et alerte par SMS ou courriel |
+| Charge : 500 duels simultanés | Non démontré | À décider | Sur le poste, après la correction du 5 décembre : à 200 joueurs, médiane de 93 ms, maximum de 2 s. À mesurer sur le VPS, hors des heures de jeu puisque la production partage la machine. À défaut, plafond de duels par heure dans l'administration |
+| Sauvegarde quotidienne | Fait | — | Planifiée à 3 h, heure de Cotonou ; 30 jours de conservation |
+| Copie des sauvegardes hors du serveur | À faire | Oui | Code prêt (S3). Aucun stockage choisi ; un compartiment par environnement, chez un autre fournisseur que le VPS (§ 2.2) |
+| Restauration | Faite sur le poste | Non | 71 Mo en 4,8 s. À refaire sur le VPS |
+| Surveillance et alerte | En partie | Oui | Fait : `Log::alert` part sur Telegram ou Discord (`TEAM_ALERT_*`). Manque : un service extérieur qui interroge `/api/v1/health`, seul moyen de savoir que le serveur entier est tombé |
 | Journaux consultables après coup | À faire | Non | Les journaux restent dans Docker, sans durée de conservation réglée |
-| Secrets hors du dépôt | Fait | — | Vérifié : Git ne suit que `backend/.env.example` et `infra/recette.env.example` |
-| Revue de sécurité | Faite | Non | Groupe C : aucun constat critique ou élevé ; quatre corrigés. Trois décisions de produit restent ouvertes (voir « Décisions ») |
-| Avis de sécurité des paquets PHP | À suivre | Non | Vérifié : 7 avis sur 3 paquets Symfony, dont un de gravité élevée sur `symfony/yaml`, tiré par un outil de développement. Mise à jour tentée ce jour : aucune version corrigée installable |
-| Limites de débit, adresse du joueur derrière Traefik | Fait | — | Tests du groupe C. L'adresse lue derrière Traefik n'a pas été contrôlée dans la pile |
-| Vérification du téléphone par SMS | Code fait, fournisseur à choisir | Avant le 17 janvier | Le pilote d'essai est refusé en production (vérifié dans le code). Aucun lot ne s'attribue avant la clôture de la saison |
+| Secrets hors du dépôt | Fait | — | Git ne suit que `backend/.env.example` et `infra/recette.env.example` |
+| Revue de sécurité | Faite | Non | Lot 4, groupe C ; relectures indépendantes des lots 5 à 8 |
+| Avis de sécurité des paquets PHP | À suivre | Non | Non revérifié le 6 décembre |
+| Adresse du joueur derrière Traefik | À contrôler | Non | Les limites de débit en dépendent ; jamais contrôlé dans la pile réelle |
+| Vérification du téléphone par SMS | Pilote choisi, volume insuffisant | Oui avant le 17 janvier | textbee : 50 SMS par jour avec le compte actuel. Prendre une formule plus haute, ou passer à Twilio ou Infobip (jamais essayés avec un vrai compte) |
 | Mesure de l'audience | Code fait, clé à créer | Non | Sans clé PostHog, aucun événement ne part |
-| Activation de la saison le 28 décembre | Fait | — | Automatique, toutes les quinze minutes ; testée. Tient à ce que le service `scheduler` tourne en production |
-| Mode maintenance | Fait | — | Réglage de l'administration, testé |
-| Administration : 9 modules, tableau de bord, réglages, État du système | Fait | — | Tests des lots 3 et 4 |
-| Compte d'administration de production | À faire le jour de la mise en service | Oui | `php artisan admin:create`, puis double authentification à la première connexion |
-| Temps réel | Décidé : pas pour le lancement | — | Il ne retirerait que 8 % des requêtes (groupe H) |
-| Le jeu sur un vrai téléphone | Jamais fait | Oui | Tout a été joué par l'API ou par des navigateurs de test. Ni l'installation de la PWA, ni un réseau mobile lent n'ont été essayés |
+| Activation de la saison le 28 décembre | Fait | — | Automatique, toutes les quinze minutes. Tient à ce que le service `scheduler` tourne en production |
+| Compte d'administration de production | À faire le jour de la mise en service | Oui | `admin:create`, puis double authentification |
+| Le jeu sur un vrai téléphone | Jamais fait | Oui | Ni l'installation de la PWA ni un réseau mobile lent n'ont été essayés |
 | Gel des déploiements | Règle | — | Aucun déploiement après le 24 décembre, sauf correctif |
 
 ## Contenu
 
 | Ligne | État | Bloquant | Preuve, ou ce qui reste |
 | --- | --- | --- | --- |
-| 500 questions validées | 12 sur 500 | Oui | Vérifié : `contenu/questions/saison-vodun.json` contient 12 questions, aucune avec une source, aucune validée |
-| Valideur culturel | Non désigné | Oui | Question ouverte du contexte. Sans lui, la règle 4 du projet interdit de publier |
-| Documents de référence pour la rédaction | Aucun dans le dépôt | Oui | Une IA rédige à partir de documents fournis, jamais de mémoire seule (règle 4) |
-| Import des questions | Fait | — | `questions:import` exige une source et un auteur distinct du valideur ; il ne publie jamais |
-| Saison Vodun programmée | Fait | — | Vérifié : du 28 décembre 2026 au 17 janvier 2027, statut « programmée » |
-| Dates des Vodun Days citées dans une question | À faire valider | Non | Une question affirme « du 2 au 9 janvier 2027 » : à confirmer à l'annonce officielle |
-| 12 cartes | Fait côté données | Non | Vérifié : 12 cartes en base. Leurs illustrations n'ont pas été contrôlées |
-| Villes et ligues | Fait | — | Liste de la démo |
-| Langues | Français seul au lancement | — | Décision du projet ; l'anglais est prêt dans le schéma |
+| Questions rédigées | 249 sourcées, à valider | Oui | Vérifié le 6 décembre : dix fichiers du canevas (Ouidah, Histoire 2 lots, Géographie 2 lots, Patrimoine, Rites publics, Musique et arts, Gastronomie, Langues), 24 ou 25 questions chacun, colonne `source` remplie partout. Rédigées par une IA à partir des sources citées : chaque réponse reste à vérifier par le valideur. Plus les 12 de la démo (`saison-vodun.json`), sans source |
+| Questions publiées | 0 sur au moins 300 | Oui | Rien n'est importé ni validé. Cible : 300 publiées, dont environ 120 de la saison (estimation, § 3.1) |
+| Questions de la saison Vodun | 0 | Oui | Vérifié : la colonne `evenement` est vide dans les 249 questions. Les 40 % de questions d'événement du duel (`duel.event_share`) n'ont rien à tirer |
+| Valideur culturel | Non désigné | Oui | Sans lui, la règle 4 interdit de publier. Il conditionne aussi le parcours de Ouidah de février |
+| Documents de référence | Classés | Non | `contenu/sources/registre-sources.md` (décision du 6 décembre : seules les sources « citables » ou une page publique vont dans la colonne `source`) ; `contenu/sources/ouidah/` pour Ouidah. Aucun accord de guide signé déposé |
+| Outil de rédaction | Fait | — | Canevas Excel et `questions:import` : une source exigée, un auteur distinct du valideur, rien n'est publié à l'import |
+| Saison Vodun programmée | Fait | — | Du 28 décembre 2026 au 17 janvier 2027 |
+| Dates des Vodun Days citées dans une question | À faire valider | Non | « Du 2 au 9 janvier 2027 » : à confirmer à l'annonce officielle |
+| 12 cartes | Fait côté données | Non | Illustrations non contrôlées |
+| Langues | Français seul au lancement | — | Décision du projet |
 
 ## Légal
 
 | Ligne | État | Bloquant | Preuve, ou ce qui reste |
 | --- | --- | --- | --- |
-| Règlement du jeu et des lots | Absent | Oui | Vérifié : aucun texte dans la PWA ni dans le dépôt. À rédiger, puis à afficher dans le jeu (un écran à ajouter) |
-| Avis juridique sur les lots, contact avec la LNB | À faire | Oui avant d'annoncer un lot | Question ouverte. Le jeu respecte la règle 2 : ni mise, ni droit d'entrée, ni tirage payant |
-| Information sur les données personnelles | Absente | Oui | Vérifié : aucun texte dans la PWA. Le jeu garde un pseudo, une ville, une empreinte d'appareil, puis un numéro de téléphone ; la mesure d'audience part chez PostHog, en Europe |
-| Formalités auprès de l'autorité béninoise de protection des données | À vérifier | À faire dire par le juriste | Je ne peux pas dire si une déclaration est due : c'est une question de droit |
-| Suppression d'un compte à la demande | À vérifier | À faire dire par le juriste | Vérifié dans les routes : aucun point d'accès ne le permet au joueur |
+| Règlement du jeu et des lots | Absent | Oui | Vérifié le 6 décembre : aucun texte dans `frontend/src`. À rédiger, puis un écran à ajouter |
+| Avis juridique sur les lots, LNB | À faire | Oui avant d'annoncer un lot | Questions prêtes (§ 3.2). Tant que la réponse n'est pas écrite : aucun lot annoncé, aucun tournoi doté |
+| Information sur les données personnelles | Absente | Oui | Vérifié le 6 décembre : aucun texte dans la PWA. Pseudo, ville, empreinte d'appareil, numéro de téléphone ; PostHog en Europe |
+| Déclaration à l'APDP | À faire dire par le juriste | À faire dire | Question de droit |
+| Suppression d'un compte à la demande | À faire dire par le juriste | À faire dire | Vérifié : aucun point d'accès ne le permet au joueur. Si c'est requis, c'est du code, à prévoir avant le 21 décembre |
 | Entité qui exploite et facture le jeu | Non décidée | Oui pour signer un sponsor | Question ouverte |
-| Marque « Vodun Days » | Respectée dans le code | Non | Vérifié : le nom n'apparaît que comme étiquette d'événement dans l'administration et dans une question, jamais comme un partenariat |
-| Nom d'expéditeur des SMS | À faire valider | Avant le 17 janvier | Démarche auprès du fournisseur, à lancer tôt |
+| Marque « Vodun Days » | Respectée dans le code | Non | Étiquette d'événement seulement |
+| Nom d'expéditeur des SMS | Dépend du fournisseur | Avant le 17 janvier | Impossible avec textbee (numéro affiché). Avec Twilio ou Infobip : démarche de plusieurs jours à quelques semaines |
 
 ## Commercial
 
 | Ligne | État | Bloquant | Preuve, ou ce qui reste |
 | --- | --- | --- | --- |
-| Modules Sponsors et Lots | Fait | — | Lot 3 |
-| Sponsors signés | Aucun dans les données | À décider | Vérifié : 0 sponsor en base. Le jeu se lance sans, mais c'est le sponsor qui le finance |
-| Lots de la saison Vodun | Aucun dans les données | Oui avant de les annoncer | Vérifié : 0 lot en base. Les lots sont offerts par les sponsors : pas de sponsor, pas de lot |
-| Bilan d'audience pour les sponsors | Lot 8 | Non | Les chiffres se lisent déjà au tableau de bord |
-| Paiements | Lot 5 | Non | Rien de payant au lancement. Le compte marchand demande une à trois semaines : à ouvrir sans attendre |
+| Sponsors signés | Aucun dans les données | À décider | Le jeu se lance sans, mais c'est le sponsor qui le finance |
+| Lots de la saison Vodun | Aucun dans les données | Oui avant de les annoncer | Pas de sponsor, pas de lot ; et pas d'annonce avant l'avis juridique |
+| Paiements | Fermés au lancement | Non | Ouverture en février. Compte FedaPay en bac à sable à ouvrir maintenant : le contrat de production prend du temps |
 | Nom de domaine et comptes sociaux | À vérifier | Oui pour le domaine | Question ouverte |
 | Annonce du lancement | Hors du dépôt | — | Rien à constater ici |
 
@@ -100,44 +114,37 @@ Le point 3 est le plus en retard : il demande des semaines de rédaction et de v
 | Décision | Par défaut si rien n'est décidé |
 | --- | --- |
 | Que faire si le VPS ne tient pas la charge mesurée | Plafonner les duels par heure depuis l'administration |
-| Production et recette sur le même VPS, ou deux | Un seul, par économie ; la recette s'arrête pendant les heures de pointe |
+| ~~Production et recette sur le même VPS, ou deux~~ | **Décidé le 5 décembre : un seul** |
+| SMS au lancement : textbee avec une formule plus haute, ou Twilio / Infobip | Aucun défaut : à 50 SMS par jour, la vérification des numéros sature dès les premiers jours |
 | Réserver les classements aux numéros vérifiés | Non : tout le monde est classé, seuls les lots exigent un numéro |
 | Durée de vie des jetons des joueurs | Sans expiration |
 | Seuil d'alerte des comptes complices | 5 duels entre les deux mêmes comptes en une heure |
-| Stockage extérieur des sauvegardes, fournisseur de SMS, service de surveillance | Aucun défaut possible : sans choix, la ligne reste bloquante |
+| Stockage extérieur des sauvegardes, service de surveillance | Aucun défaut possible : sans choix, la ligne reste bloquante |
+| Lancer avec moins de 300 questions | À trancher vers le 18 décembre selon l'avancement ; le jeu se ferme seul (`maintenance`) si la banque est insuffisante |
 
-## Calendrier conseillé
+## Calendrier, du 6 au 28 décembre
+
+L'ancien calendrier plaçait la recette en service au 7 décembre ; elle ne l'est pas. Ce qui suit rattrape le retard sans toucher au gel du 24.
 
 | Avant le | À faire |
 | --- | --- |
-| 1er décembre | Dépôt GitHub, fusion du lot 4 ; commande du VPS et du domaine ; désignation du valideur ; prise de contact avec un juriste |
-| 7 décembre | Recette en service ; premier déploiement par le flux ; jeu essayé sur des téléphones |
-| 14 décembre | Test de charge sur le VPS ; copie des sauvegardes et surveillance en place ; règlement et texte sur les données rédigés |
-| 21 décembre | 500 questions validées ; production en service ; répétition du lancement sur le VPS |
+| 8 décembre | VPS et domaine commandés ; secrets et environnements GitHub posés ; flux `deploy` vert jusqu'au contrôle de santé de la recette. Valideur désigné ; premier lot de questions de la saison Vodun rédigé. Juriste contacté |
+| 11 décembre | Les 249 questions importées en recette et en cours de validation ; recette jouée sur deux vrais téléphones ; bascule et retour arrière depuis GitHub ; stockage S3 et surveillance extérieure branchés ; décision SMS prise et compte ouvert |
+| 14 décembre | Test de charge sur le VPS (200 puis 500 joueurs) ; restauration mesurée ; règlement et texte sur les données rédigés ; 100 questions publiées en recette |
+| 18 décembre | Écrans du règlement et des données personnelles livrés (et suppression du compte si le juriste l'exige) ; 200 questions publiées ; point sur le seuil de questions |
+| 21 décembre | Production en service sur le même VPS ; questions importées en production ; répétition du lancement sur le VPS, de bout en bout |
 | 24 décembre | Gel des déploiements |
 | 28 décembre | Lancement ; la saison Vodun s'active seule |
 
 ## Ce que je n'ai pas pu vérifier
 
-- Tout ce qui se passe sur un serveur : il n'y en a pas. Recette, production, certificat, DNS, flux GitHub, téléchargement des images, temps de restauration réel, charge réelle.
-- Le jeu sur un vrai téléphone, sur un réseau mobile béninois.
-- L'envoi d'un vrai SMS et la réception d'un événement par PostHog.
-- La copie d'une sauvegarde vers un vrai stockage extérieur.
-- L'administration dans un navigateur depuis le passage au mode « worker » : seule sa page de connexion a été ouverte.
-- L'état des démarches hors du dépôt : sponsors, lots, juriste, valideur, domaine, comptes sociaux, compte marchand. Les lignes correspondantes disent ce que montrent les données, pas ce qui a pu avancer ailleurs.
+- Tout ce qui se passe hors du dépôt et de GitHub : l'existence d'un VPS ou d'un domaine, la recette où textbee a été essayé, l'état des démarches (sponsors, lots, juriste, valideur, comptes sociaux, FedaPay).
+- Le contenu du registre `ghcr.io` : seule la réussite des tâches de publication est vue.
+- Les secrets et environnements GitHub : leur absence se déduit de l'échec `ssh` sans adresse, l'API ne m'en donne pas la liste.
+- Les tests n'ont pas été relancés ici le 6 décembre : leur état est celui de l'intégration continue du 5.
+- Le jeu sur un vrai téléphone et un réseau mobile béninois ; un vrai SMS en volume ; un événement reçu par PostHog ; une copie vers un vrai stockage S3.
 - Les illustrations des cartes et l'exactitude des 12 questions de démonstration.
 
 ## Répétition du lancement
 
-Faite le 28 novembre 2026 sur le poste, d'un bout à l'autre, en suivant `infra/README.md`. À refaire sur le VPS avant le 21 décembre.
-
-| Étape | Résultat |
-| --- | --- |
-| Mise en service sur une pile vide | 36 s ; `/api/v1/health` répond, le jeu et l'administration s'affichent, HTTP renvoie vers HTTPS |
-| Données de départ | 32 réglages, 12 cartes, saison Vodun programmée, compte d'administration, 12 questions de démonstration |
-| Premiers duels | 30 duels finis par 20 joueurs, aucune erreur, 95e centile à 83 ms |
-| Sauvegarde | Fichier écrit ; « État du système » la montre, « Dégradée » faute de copie extérieure |
-| Bascule vers une nouvelle version | 49 s |
-| Retour arrière | 58 s ; la version précédente est de nouveau en service |
-| Pendant les deux bascules | 287 requêtes : 286 réponses 200, une erreur 504 |
-| Duels après le retour arrière | 18 duels finis, aucune erreur |
+Faite le 28 novembre 2026 sur le poste, d'un bout à l'autre, en suivant `infra/README.md` : mise en service en 36 s, 30 duels sans erreur, bascule en 49 s, retour arrière en 58 s. Le détail est dans `docs/plans/lot-4.md`. **À refaire sur le VPS avant le 21 décembre**, avec les deux piles côte à côte.
