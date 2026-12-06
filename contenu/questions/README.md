@@ -5,6 +5,7 @@ Une question n'entre dans le jeu qu'avec une source et l'accord du valideur cult
 ## Fichiers
 
 - `saison-vodun.json` : 12 questions bilingues reprises de la démo, au statut `a_valider`. Elles viennent des connaissances d'une IA : chaque réponse et chaque source reste à vérifier avant publication.
+- `ouidah-lot-1.xlsx` : 24 questions sur Ouidah (Route des Captifs, Porte du Non-Retour, fort portugais, Temple des Pythons, forêt de Kpassè), rédigées par une IA à partir de `contenu/sources/ouidah/` et des pages qu'il cite. Statut « À valider » ; la colonne `remarques` liste les points à vérifier pour chaque question.
 
 ## Canevas Excel (le plus simple)
 
