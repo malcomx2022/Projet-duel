@@ -34,6 +34,11 @@ return [
         'gaani' => 'Gaani',
         'national_day' => 'Fête nationale',
         'nonvitcha' => 'Nonvitcha',
+        // Hors démo : saisons 2027 sans fête attitrée.
+        'kingdoms' => 'Royaumes',
+        'languages_proverbs' => 'Langues et proverbes',
+        'back_to_school' => 'Rentrée',
+        'music_diaspora' => 'Musique et diaspora',
     ],
     'questions' => [
         'label' => 'Questions',

@@ -89,6 +89,29 @@ it('crée une saison au statut Brouillon', function () {
         ->and($season->ends_on->toDateString())->toBe('2027-03-28');
 });
 
+// Saisons 2027 sans fête attitrée (docs/contexte-projet.md) : leur événement se choisit comme les autres.
+it('propose un événement à chaque saison prévue, avec son libellé', function (string $event, string $label) {
+    $this->actingAs(snMember(AdminRole::Sales), 'admin');
+
+    Livewire::test(ManageSeasons::class)
+        ->callAction('create', ['name' => $label, 'starts_on' => '2027-02-01', 'ends_on' => '2027-03-28', 'event' => $event, 'sponsor_id' => null])
+        ->assertHasNoActionErrors();
+
+    expect(Season::sole()->event)->toBe($event)
+        ->and(__("admin.events.{$event}"))->toBe($label);
+})->with([
+    'Royaumes' => ['kingdoms', 'Royaumes'],
+    'Langues et proverbes' => ['languages_proverbs', 'Langues et proverbes'],
+    'Rentrée' => ['back_to_school', 'Rentrée'],
+    'Musique et diaspora' => ['music_diaspora', 'Musique et diaspora'],
+]);
+
+it('donne un libellé français à chaque événement de config/duel.php', function () {
+    foreach (config('duel.events') as $event) {
+        expect(trans()->has("admin.events.{$event}"))->toBeTrue("Libellé manquant : admin.events.{$event}");
+    }
+});
+
 it('refuse une saison invalide', function (array $overrides, string $field) {
     $this->actingAs(snMember(), 'admin');
     snSeason(); // du 1er février au 28 mars 2027
