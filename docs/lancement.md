@@ -18,6 +18,7 @@ Les procédures sont dans `infra/README.md` (recette, production, déploiement, 
 - Canevas Excel des questions (`contenu/questions/canevas-questions.xlsx`), lu par `questions:import`.
 - Sources de Ouidah inventoriées (`contenu/sources/ouidah/`) : elles servent au parcours de février, et peuvent nourrir des questions.
 - Cible de questions revue dans `docs/mise-en-application.md` : au moins 300 publiées, dont environ 120 de la saison, au lieu de 500.
+- Le 6 décembre, 249 questions sourcées sont entrées dans `contenu/questions/` (dix fichiers Excel, sept thèmes), avec le registre des sources `contenu/sources/registre-sources.md`. Elles sont « À valider » et aucune n'est encore importée ni publiée.
 
 ## En une page
 
@@ -27,14 +28,14 @@ Le code est prêt. Le lancement tient aujourd'hui à huit points, dont aucun n'e
 | --- | --- | --- | --- |
 | 1 | ~~Aucun dépôt distant~~ | — | **Fait** |
 | 2 | Aucun serveur relié au dépôt : flux `deploy` en échec, secrets absents ; VPS et domaine non visibles depuis le dépôt | Gislain | Inchangé vu d'ici |
-| 3 | 12 questions sur au moins 300, aucune sourcée, aucun valideur culturel désigné | Gislain et le valideur | Canevas prêt, rien de rédigé |
+| 3 | 0 question publiée sur au moins 300 ; aucun valideur culturel désigné | Gislain et le valideur | 249 questions sourcées rédigées, à valider ; aucune liée à la saison Vodun |
 | 4 | Aucun règlement du jeu, aucun avis juridique sur les lots | Gislain et un juriste | Inchangé ; questions au juriste écrites |
 | 5 | Aucune information sur les données personnelles dans le jeu | Gislain, puis code | Inchangé |
 | 6 | Aucune copie des sauvegardes hors du serveur | Gislain, puis réglage | Inchangé ; procédure écrite |
 | 7 | Personne n'est prévenu si le serveur tombe | Gislain, puis réglage | En partie : l'équipe est alertée des erreurs de l'application, pas d'une panne du serveur |
 | 8 | SMS : 50 par jour avec le compte textbee actuel | Gislain | **Nouveau** |
 
-Le point 3 reste le plus en retard : 300 questions en dix-huit jours, c'est environ 17 validées par jour à partir de demain, et le valideur n'est pas désigné. Le point 2 commande tous les essais restants : sans serveur, rien de ce qui suit n'est vérifiable.
+Le point 3 a avancé côté rédaction, mais tout dépend maintenant du valideur, qui n'est pas désigné : 300 questions publiées en dix-huit jours, c'est environ 17 validées par jour à partir de demain. Et les questions de la saison (environ 120 visées) restent à écrire. Le point 2 commande tous les essais restants : sans serveur, rien de ce qui suit n'est vérifiable.
 
 ## Technique
 
@@ -74,9 +75,11 @@ Le point 3 reste le plus en retard : 300 questions en dix-huit jours, c'est envi
 
 | Ligne | État | Bloquant | Preuve, ou ce qui reste |
 | --- | --- | --- | --- |
-| Questions publiées | 12 sur au moins 300 | Oui | Vérifié : `contenu/questions/saison-vodun.json` contient 12 questions, sans source ni validation ; le seeder les refuse en production. Cible : 300 publiées, dont environ 120 de la saison (estimation, § 3.1) |
+| Questions rédigées | 249 sourcées, à valider | Oui | Vérifié le 6 décembre : dix fichiers du canevas (Ouidah, Histoire 2 lots, Géographie 2 lots, Patrimoine, Rites publics, Musique et arts, Gastronomie, Langues), 24 ou 25 questions chacun, colonne `source` remplie partout. Rédigées par une IA à partir des sources citées : chaque réponse reste à vérifier par le valideur. Plus les 12 de la démo (`saison-vodun.json`), sans source |
+| Questions publiées | 0 sur au moins 300 | Oui | Rien n'est importé ni validé. Cible : 300 publiées, dont environ 120 de la saison (estimation, § 3.1) |
+| Questions de la saison Vodun | 0 | Oui | Vérifié : la colonne `evenement` est vide dans les 249 questions. Les 40 % de questions d'événement du duel (`duel.event_share`) n'ont rien à tirer |
 | Valideur culturel | Non désigné | Oui | Sans lui, la règle 4 interdit de publier. Il conditionne aussi le parcours de Ouidah de février |
-| Documents de référence | Ouidah seulement | Oui | `contenu/sources/ouidah/` : inventaire, règles des lieux sacrés, modèle d'accord des guides (aucun accord signé déposé). Rien pour les autres départements ni pour les six autres thèmes |
+| Documents de référence | Classés | Non | `contenu/sources/registre-sources.md` (décision du 6 décembre : seules les sources « citables » ou une page publique vont dans la colonne `source`) ; `contenu/sources/ouidah/` pour Ouidah. Aucun accord de guide signé déposé |
 | Outil de rédaction | Fait | — | Canevas Excel et `questions:import` : une source exigée, un auteur distinct du valideur, rien n'est publié à l'import |
 | Saison Vodun programmée | Fait | — | Du 28 décembre 2026 au 17 janvier 2027 |
 | Dates des Vodun Days citées dans une question | À faire valider | Non | « Du 2 au 9 janvier 2027 » : à confirmer à l'annonce officielle |
@@ -125,8 +128,8 @@ L'ancien calendrier plaçait la recette en service au 7 décembre ; elle ne l'es
 
 | Avant le | À faire |
 | --- | --- |
-| 8 décembre | VPS et domaine commandés ; secrets et environnements GitHub posés ; flux `deploy` vert jusqu'au contrôle de santé de la recette. Valideur désigné, premier lot de questions dans le canevas. Juriste contacté |
-| 11 décembre | Recette jouée sur deux vrais téléphones ; bascule et retour arrière depuis GitHub ; stockage S3 et surveillance extérieure branchés ; décision SMS prise et compte ouvert |
+| 8 décembre | VPS et domaine commandés ; secrets et environnements GitHub posés ; flux `deploy` vert jusqu'au contrôle de santé de la recette. Valideur désigné ; premier lot de questions de la saison Vodun rédigé. Juriste contacté |
+| 11 décembre | Les 249 questions importées en recette et en cours de validation ; recette jouée sur deux vrais téléphones ; bascule et retour arrière depuis GitHub ; stockage S3 et surveillance extérieure branchés ; décision SMS prise et compte ouvert |
 | 14 décembre | Test de charge sur le VPS (200 puis 500 joueurs) ; restauration mesurée ; règlement et texte sur les données rédigés ; 100 questions publiées en recette |
 | 18 décembre | Écrans du règlement et des données personnelles livrés (et suppression du compte si le juriste l'exige) ; 200 questions publiées ; point sur le seuil de questions |
 | 21 décembre | Production en service sur le même VPS ; questions importées en production ; répétition du lancement sur le VPS, de bout en bout |
