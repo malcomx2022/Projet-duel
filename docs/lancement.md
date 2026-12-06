@@ -10,7 +10,7 @@ Les procédures sont dans `infra/README.md` (recette, production, déploiement, 
 
 - Le dépôt GitHub existe (`malcomx2022/Projet-duel`) et `main` contient tout le lot 4 : aucune branche n'a de commit absent de `main` (vérifié le 6 décembre).
 - L'intégration continue tourne sur GitHub : le 5 décembre, Pest, Pint, Playwright, la construction de la PWA et des deux images sont verts dans le flux `deploy`.
-- **Le flux `deploy` échoue à chaque poussée** : 13 échecs sur 13 depuis le 28 novembre, tous à l'étape « Fichiers de déploiement » (`ssh` lancé sans adresse). Les secrets `DEPLOY_*` ne sont pas posés : rien n'a encore été déployé par GitHub.
+- **Le flux `deploy` échoue à chaque poussée** : aucune réussite en 21 exécutions sur `main` depuis le 28 novembre ; chaque déploiement tenté s'arrête à l'étape « Fichiers de déploiement » (`ssh` lancé sans adresse). Les secrets `DEPLOY_*` ne sont pas posés : rien n'a encore été déployé par GitHub.
 - Décision du 5 décembre : recette et production sur **un seul VPS**, deux piles derrière un Traefik commun.
 - Les lots 5 à 8 sont dans `main`, fermés au lancement par le réglage `features` (`trails`, `purchases`, `tournaments` à `false`) ; décision du 1er décembre : parcours et achats ouverts en février.
 - Requêtes lentes sous charge corrigées le 5 décembre (verrou d'appariement, compteur des questions).
@@ -46,7 +46,7 @@ Le point 3 a avancé côté rédaction, mais tout dépend maintenant du valideur
 | Copie du code hors du poste | Fait | — | Vérifié : dépôt `malcomx2022/Projet-duel` sur GitHub |
 | Lot 4 dans `main` | Fait | — | Vérifié : toutes les branches `lot-4/*` sont contenues dans `main` |
 | Images Docker | Publiées par le flux | — | Tâches `images` vertes sur `main` le 5 décembre (publication sur `ghcr.io`). Le registre lui-même n'a pas été consulté |
-| Flux `deploy` | En échec | Oui | Vérifié : les 13 exécutions sur `main` depuis le 28 novembre échouent à « Fichiers de déploiement ». Il manque les secrets `DEPLOY_HOST`, `DEPLOY_USER`, `DEPLOY_SSH_KEY`, `DEPLOY_KNOWN_HOSTS` et les environnements `recette`, `production` (`docs/mise-en-application.md`, § 1.4) |
+| Flux `deploy` | En échec | Oui | Vérifié le 6 décembre : aucune des 21 exécutions sur `main` depuis le 28 novembre n'a abouti ; celles qui atteignent le déploiement échouent à « Fichiers de déploiement ». Il manque les secrets `DEPLOY_HOST`, `DEPLOY_USER`, `DEPLOY_SSH_KEY`, `DEPLOY_KNOWN_HOSTS` et les environnements `recette`, `production` (`docs/mise-en-application.md`, § 1.4) |
 | VPS, nom de domaine, DNS, certificat | Inconnu vu d'ici | Oui | Rien dans le dépôt ni sur GitHub ne montre un serveur. Caractéristiques : 4 vCPU, 8 Go, 80 Go NVMe au minimum pour les deux piles (§ 1.1) |
 | Environnement de recette | Écrit, pas en service | Oui | Procédure dans `infra/README.md`. Le guide de mise en application dit qu'un vrai SMS textbee a été reçu « en recette » : je ne sais pas sur quelle machine |
 | Environnement de production | Décrit | Oui | Même VPS que la recette, dossier `/srv/duel-benin/production/`, déploiement à la main seulement. Reste à créer : `production.env` (secrets distincts de la recette), le DNS du domaine, l'environnement GitHub `production` |
