@@ -30,7 +30,7 @@ Les procédures sont dans `infra/README.md` (recette, production, déploiement, 
 
 ## En une page
 
-Le code est prêt. Le lancement tient aujourd'hui à huit points, dont aucun n'est du code, sauf le texte sur les données personnelles :
+Le code est prêt. Le lancement tient aujourd'hui à huit points, dont aucun n'est du code :
 
 | N° | Point bloquant | Qui | Depuis le 28 nov. |
 | --- | --- | --- | --- |
@@ -38,7 +38,7 @@ Le code est prêt. Le lancement tient aujourd'hui à huit points, dont aucun n'e
 | 2 | Aucun serveur relié au dépôt : flux `deploy` en échec, secrets absents ; VPS et domaine non visibles depuis le dépôt | Gislain | Inchangé vu d'ici |
 | 3 | 0 question publiée sur au moins 300 ; aucun valideur culturel désigné | Gislain et le valideur | 249 questions sourcées rédigées, à valider ; aucune liée à la saison Vodun |
 | 4 | Aucun règlement du jeu, aucun avis juridique sur les lots | Gislain et un juriste | Inchangé ; questions au juriste écrites |
-| 5 | Aucune information sur les données personnelles dans le jeu | Gislain, puis code | Inchangé |
+| 5 | Règlement et texte sur les données personnelles à faire valider | Gislain et le juriste | Écrans livrés le 7 décembre (`#/reglement`, `#/donnees`), avec un brouillon à compléter dans Réglages |
 | 6 | Aucune copie des sauvegardes hors du serveur | Gislain, puis réglage | Inchangé ; procédure écrite |
 | 7 | Personne n'est prévenu si le serveur tombe | Gislain, puis réglage | En partie : l'équipe est alertée des erreurs de l'application, pas d'une panne du serveur |
 | 8 | SMS : 50 par jour avec le compte textbee actuel | Gislain | **Nouveau** |
@@ -99,9 +99,9 @@ Le point 3 a avancé côté rédaction, mais tout dépend maintenant du valideur
 
 | Ligne | État | Bloquant | Preuve, ou ce qui reste |
 | --- | --- | --- | --- |
-| Règlement du jeu et des lots | Absent | Oui | Vérifié le 6 décembre : aucun texte dans `frontend/src`. À rédiger, puis un écran à ajouter |
+| Règlement du jeu et des lots | Brouillon en place | Oui | Écran `#/reglement`, lien sur l'arrivée et le carnet. Texte modifiable dans Administration › Réglages, sans déploiement. Les crochets `[à préciser]` (exploitant, contact) et la clause des lots attendent le juriste |
 | Avis juridique sur les lots, LNB | À faire | Oui avant d'annoncer un lot | Questions prêtes (§ 3.2). Tant que la réponse n'est pas écrite : aucun lot annoncé, aucun tournoi doté |
-| Information sur les données personnelles | Absente | Oui | Vérifié le 6 décembre : aucun texte dans la PWA. Pseudo, ville, empreinte d'appareil, numéro de téléphone ; PostHog en Europe |
+| Information sur les données personnelles | Brouillon en place | Oui | Écran `#/donnees`, même circuit. Le brouillon décrit ce que le code garde vraiment (pseudo, ville, empreinte d'appareil, numéro, PostHog sans adresse IP, pseudo du gagnant envoyé au partenaire du lot, journaux effacés après 90 jours) ; durée de conservation et droits à faire valider |
 | Déclaration à l'APDP | À faire dire par le juriste | À faire dire | Question de droit |
 | Suppression d'un compte à la demande | À faire dire par le juriste | À faire dire | Vérifié : aucun point d'accès ne le permet au joueur. Si c'est requis, c'est du code, à prévoir avant le 21 décembre |
 | Entité qui exploite et facture le jeu | Non décidée | Oui pour signer un sponsor | Question ouverte |
@@ -135,11 +135,10 @@ Le point 3 a avancé côté rédaction, mais tout dépend maintenant du valideur
 
 ## Reste à coder
 
-Peu de choses, et une seule bloque le lancement :
+Peu de choses, et rien ne bloque le lancement, sauf si le juriste exige la suppression du compte :
 
 | À coder | Pour quand | Bloquant |
 | --- | --- | --- |
-| Écrans du règlement du jeu et de l'information sur les données personnelles | 18 décembre, dès que les textes existent | Oui |
 | Suppression du compte à la demande du joueur | 18 décembre, seulement si le juriste l'exige | Selon l'avis |
 | Mode « live » de FedaPay | Avant l'ouverture des achats en février | Non |
 | Cadeau de parcours : ne plus révéler si un numéro a un compte | Avant l'ouverture des parcours en février | Non |

@@ -8,6 +8,7 @@ use Closure;
 use Filament\Actions\Action;
 use Filament\Forms\Components\Checkbox;
 use Filament\Forms\Components\CheckboxList;
+use Filament\Forms\Components\Textarea;
 use Filament\Forms\Components\TextInput;
 use Filament\Notifications\Notification;
 use Filament\Pages\Page;
@@ -122,6 +123,16 @@ class ManageSettings extends Page
                         $number('sms.per_ip_per_day', 'per_day', 1),
                         $number('sms.global_per_day', 'per_day', 1),
                     ]),
+                // Règlement et données personnelles, lus par le jeu sans redéploiement (LegalController).
+                Section::make(__('admin.settings.sections.legal'))
+                    ->description(__('admin.settings.help.legal'))
+                    ->columnSpanFull()
+                    ->schema([
+                        Textarea::make('legal.rules.fr')->label(__('admin.settings.fields.legal_rules_fr'))->rows(12)->required()->maxLength(20000),
+                        Textarea::make('legal.privacy.fr')->label(__('admin.settings.fields.legal_privacy_fr'))->rows(12)->required()->maxLength(20000),
+                        Textarea::make('legal.rules.en')->label(__('admin.settings.fields.legal_rules_en'))->rows(4)->maxLength(20000),
+                        Textarea::make('legal.privacy.en')->label(__('admin.settings.fields.legal_privacy_en'))->rows(4)->maxLength(20000),
+                    ]),
                 // Les réglages du moteur (Settings::ENGINE_KEYS), que la démo ne montre pas.
                 Section::make(__('admin.settings.sections.engine'))
                     ->description(__('admin.settings.help.engine'))
@@ -180,6 +191,8 @@ class ManageSettings extends Page
                 $key === 'locales' => array_values($value),
                 $key === 'duel.mix' => array_map('intval', array_values($value)),
                 $key === 'features' => array_map('boolval', $value),
+                // Dans l'ordre où PostgreSQL range un jsonb (en, fr) : sinon un texte inchangé paraît modifié au journal.
+                str_starts_with($key, 'legal.') => ['en' => trim((string) ($value['en'] ?? '')), 'fr' => trim((string) ($value['fr'] ?? ''))],
                 in_array($key, ['maintenance', 'analytics.enabled'], true) => (bool) $value,
                 default => (int) $value,
             });

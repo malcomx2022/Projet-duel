@@ -18,6 +18,16 @@
     "loading": "Loading…",
     "retry": "Try again"
   },
+  "legal": {
+    "back": "Back",
+    "rules": "Game rules",
+    "privacy": "Personal data",
+    "nav": "Game documents",
+    "unavailable": "This text is not available yet.",
+    "notice": "By playing, you accept the {rules} and our {privacy} policy.",
+    "rulesLink": "game rules",
+    "privacyLink": "personal data"
+  },
   "arrival": {
     "title": "Welcome",
     "intro": "Pick your nickname and your city to get started.",

@@ -4,7 +4,7 @@ import { useI18n } from 'vue-i18n'
 import { useRoute } from 'vue-router'
 import Icone from './components/Icone.vue'
 import { setLocale, type Locale } from './i18n'
-import { navigation } from './router'
+import { navigation, publicRoutes } from './router'
 
 const { t, locale } = useI18n()
 const route = useRoute()
@@ -37,7 +37,7 @@ const otherLocale = computed<Locale>(() => (locale.value === 'fr' ? 'en' : 'fr')
         <RouterView />
       </main>
 
-      <template v-if="route.name !== 'arrivee' && route.name !== 'stop'">
+      <template v-if="route.name !== 'arrivee' && !publicRoutes.includes(String(route.name))">
         <div class="bande-b"></div>
         <nav class="grid grid-cols-5 bg-indigo" :aria-label="t('shell.nav')">
           <RouterLink

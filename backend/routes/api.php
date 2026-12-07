@@ -7,6 +7,7 @@ use App\Http\Controllers\Api\V1\DuelController;
 use App\Http\Controllers\Api\V1\DuelPlayController;
 use App\Http\Controllers\Api\V1\HealthController;
 use App\Http\Controllers\Api\V1\LeaderboardController;
+use App\Http\Controllers\Api\V1\LegalController;
 use App\Http\Controllers\Api\V1\MeController;
 use App\Http\Controllers\Api\V1\NotificationController;
 use App\Http\Controllers\Api\V1\PartnerController;
@@ -34,6 +35,8 @@ Route::prefix('v1')->middleware('endpoint')->group(function () {
 
     // Désabonnement des campagnes (lot 8) : pas de jeton de joueur, le jeton signé du lien reçu par SMS fait foi.
     Route::post('/notifications/unsubscribe', [NotificationController::class, 'unsubscribe'])->middleware('throttle:30,1,unsubscribe');
+    // Règlement et données personnelles : lus avant l'inscription, donc sans jeton.
+    Route::get('/legal/{document}', LegalController::class)->whereIn('document', LegalController::DOCUMENTS)->middleware('throttle:60,1,legal');
 
     // Le jeu : jeton d'un joueur non suspendu, et une limite générale de requêtes par joueur (AppServiceProvider).
     Route::middleware(['auth:sanctum', EnsurePlayerActive::class, 'throttle:game'])->group(function () {

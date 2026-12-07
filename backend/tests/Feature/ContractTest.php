@@ -217,6 +217,13 @@ it('respecte le contrat pour les paiements', function () {
     expectContract($pay(headers: ['Idempotency-Key' => 'cle-2']), 'post', '/payments'); // 502
 });
 
+it('respecte le contrat pour le règlement et les données personnelles', function () {
+    expectContract($this->getJson('/api/v1/legal/rules'), 'get', '/legal/{document}');
+    expectContract($this->getJson('/api/v1/legal/privacy', ['Accept-Language' => 'en']), 'get', '/legal/{document}');
+    app(Settings::class)->set('legal.rules', ['fr' => '', 'en' => '']);
+    expectContract($this->getJson('/api/v1/legal/rules'), 'get', '/legal/{document}');
+});
+
 it('signale un écart dans les deux sens', function () {
     $schema = ['type' => 'object', 'required' => ['id'], 'properties' => ['id' => ['type' => 'integer'], 'mode' => ['enum' => ['live']]]];
 

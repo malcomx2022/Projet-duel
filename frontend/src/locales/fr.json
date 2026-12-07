@@ -18,6 +18,16 @@
     "loading": "Chargement…",
     "retry": "Réessayer"
   },
+  "legal": {
+    "back": "Retour",
+    "rules": "Règlement du jeu",
+    "privacy": "Données personnelles",
+    "nav": "Textes du jeu",
+    "unavailable": "Ce texte n'est pas encore disponible.",
+    "notice": "En jouant, tu acceptes le {rules} et notre politique de {privacy}.",
+    "rulesLink": "règlement du jeu",
+    "privacyLink": "données personnelles"
+  },
   "arrival": {
     "title": "Bienvenue",
     "intro": "Choisis ton pseudo et ta ville pour commencer.",

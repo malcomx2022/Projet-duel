@@ -654,6 +654,7 @@ return [
             'operations' => 'Exploitation',
             'sms' => 'SMS de vérification',
             'engine' => 'Moteur du duel',
+            'legal' => 'Règlement et données personnelles',
         ],
         'fields' => [
             'duel_questions' => 'Questions par duel',
@@ -696,6 +697,10 @@ return [
             'daily_questions' => 'Questions du défi du jour',
             'streak_jokers_per_week' => 'Jokers de série',
             'reports_suspend_after' => 'Question suspendue après',
+            'legal_rules_fr' => 'Règlement du jeu',
+            'legal_privacy_fr' => 'Données personnelles',
+            'legal_rules_en' => 'Règlement du jeu, en anglais',
+            'legal_privacy_en' => 'Données personnelles, en anglais',
         ],
         'units' => [
             'questions' => 'questions',
@@ -719,6 +724,7 @@ return [
             'engine' => "Réglages fins du moteur, absents de la démo. Ils s'appliquent aux duels suivants : à ne changer qu'en connaissance de cause.",
             'sms' => "Chaque SMS coûte. Le dernier plafond atteint, plus aucun code ne part jusqu'au lendemain et une alerte est écrite au journal du serveur.",
             'mix_sum' => 'Faciles, moyennes et difficiles doivent faire le total des questions par duel.',
+            'legal' => "Textes affichés dans le jeu, lisibles sans compte. Un paragraphe par bloc séparé d'une ligne vide ; une ligne qui commence par « ## » devient un titre. Anglais vide : le texte français est servi. À faire valider par le juriste.",
         ],
     ],
     'sponsor_reports' => [

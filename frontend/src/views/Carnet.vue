@@ -49,4 +49,9 @@ onMounted(load)
       </span>
     </li>
   </ul>
+
+  <nav class="mt-8 flex justify-center gap-6 text-sm" :aria-label="t('legal.nav')">
+    <RouterLink :to="{ name: 'reglement' }" class="underline text-kaolin/80 min-h-11 inline-flex items-center">{{ t('legal.rules') }}</RouterLink>
+    <RouterLink :to="{ name: 'donnees' }" class="underline text-kaolin/80 min-h-11 inline-flex items-center">{{ t('legal.privacy') }}</RouterLink>
+  </nav>
 </template>

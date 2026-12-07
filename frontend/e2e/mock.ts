@@ -192,6 +192,9 @@ export async function mockGame(page: Page, options: Partial<GameOptions> = {}): 
       if (body?.token) return route.fulfill({ status: 204 })
       return route.fulfill({ status: 422, json: { error: { code: 'validation_failed', message: 'Données invalides.', details: { token: ['Le jeton est obligatoire.'] } } } })
     }
+    // Règlement et données personnelles : lisibles sans compte. Un titre « ## », puis deux lignes d'un même paragraphe.
+    if (path === '/legal/rules') return ok({ document: 'rules', locale: 'fr', body: '## Le jeu\nDuel Bénin est gratuit.\nAucune mise.\n\n## Lots\nLes lots sont offerts par les sponsors.' })
+    if (path === '/legal/privacy') return route.fulfill({ status: 404, json: { error: { code: 'not_found', message: 'Introuvable.', details: null } } })
     if (path === '/push-subscriptions' && (method === 'POST' || method === 'DELETE')) return route.fulfill({ status: 204 })
     if (path === '/daily-challenge') {
       return ok({ date: '2026-12-28', questions_count: 5, played: false, duel_id: null, streak_days: 3, joker_available: true, me: null, leaderboard: [] })

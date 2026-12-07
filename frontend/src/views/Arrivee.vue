@@ -81,4 +81,9 @@ async function submit(): Promise<void> {
       {{ sending ? t('arrival.submitting') : t('arrival.submit') }}
     </button>
   </form>
+
+  <i18n-t keypath="legal.notice" tag="p" class="mt-4 text-center text-xs text-kaolin/70" scope="global">
+    <template #rules><RouterLink :to="{ name: 'reglement' }" class="underline text-kaolin">{{ t('legal.rulesLink') }}</RouterLink></template>
+    <template #privacy><RouterLink :to="{ name: 'donnees' }" class="underline text-kaolin">{{ t('legal.privacyLink') }}</RouterLink></template>
+  </i18n-t>
 </template>

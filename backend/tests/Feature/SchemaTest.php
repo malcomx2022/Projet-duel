@@ -146,7 +146,7 @@ it('charge les données de départ sans doublon', function () {
         ->and(DB::table('cards')->where('exclusive', true)->pluck('code')->sort()->values()->all())->toBe(['ananas', 'arbre', 'arbre_retour', 'recade'])
         ->and(DB::table('card_translations')->count())->toBe(28)
         ->and(DB::table('cards')->where('code', 'arbre_retour')->value('icon'))->toBe('arbre')
-        ->and(DB::table('settings')->count())->toBe(34);
+        ->and(DB::table('settings')->count())->toBe(36); // dont legal.rules et legal.privacy (migration du 7 décembre)
 
     $setting = fn (string $key) => json_decode(DB::table('settings')->where('key', $key)->value('value'), true);
     expect($setting('duel.questions'))->toBe(7)

@@ -261,6 +261,38 @@ paths:
         '422': { $ref: '#/components/responses/Error' }
         '429': { $ref: '#/components/responses/Error' }
         '503': { $ref: '#/components/responses/Error' }
+  /legal/{document}:
+    get:
+      summary: Règlement du jeu, ou information sur les données personnelles
+      description: >
+        Sans jeton : on les lit avant de s'inscrire. Le texte se modifie dans Réglages, sans redéploiement.
+        Texte brut : un paragraphe par bloc séparé d'une ligne vide ; une ligne qui commence par « ## » est un titre.
+        Dans la langue demandée si elle existe, en français sinon (`locale` dit laquelle). Répond aussi en maintenance.
+      operationId: getLegalDocument
+      parameters:
+        - name: document
+          in: path
+          required: true
+          schema: { type: string, enum: [rules, privacy] }
+        - $ref: '#/components/parameters/AcceptLanguage'
+      responses:
+        '200':
+          description: Le texte.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [data]
+                properties:
+                  data:
+                    type: object
+                    required: [document, locale, body]
+                    properties:
+                      document: { type: string, enum: [rules, privacy] }
+                      locale: { type: string }
+                      body: { type: string }
+        '404': { $ref: '#/components/responses/Error' }
+        '429': { $ref: '#/components/responses/Error' }
   /push-subscriptions:
     post:
       summary: Abonner cet appareil à la notification du navigateur

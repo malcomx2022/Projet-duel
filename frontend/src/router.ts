@@ -5,6 +5,7 @@ import Arrivee from './views/Arrivee.vue'
 import Carnet from './views/Carnet.vue'
 import Commerce from './views/Commerce.vue'
 import Duel from './views/Duel.vue'
+import Legal from './views/Legal.vue'
 import Ligues from './views/Ligues.vue'
 import Paiement from './views/Paiement.vue'
 import Parcours from './views/Parcours.vue'
@@ -20,6 +21,9 @@ export const navigation = [
   { name: 'parcours', icon: 'chemin' },
   { name: 'carnet', icon: 'carnet' },
 ]
+
+/** Écrans ouverts sans compte, et sans la navigation basse (App.vue). */
+export const publicRoutes = ['stop', 'reglement', 'donnees']
 
 export const router = createRouter({
   // Adresses en #, comme la démo : aucune règle de réécriture à prévoir côté serveur.
@@ -44,13 +48,16 @@ export const router = createRouter({
     { path: '/qr/:code', name: 'commerce', component: Commerce },
     // Lien de désabonnement à la fin d'un SMS, avec « ?t=… » (lot 8). Ouvert sans compte.
     { path: '/stop', name: 'stop', component: Stop },
+    // Règlement du jeu et données personnelles : lus avant l'inscription, donc sans compte.
+    { path: '/reglement', name: 'reglement', component: Legal },
+    { path: '/donnees', name: 'donnees', component: Legal },
     { path: '/:pathMatch(.*)*', redirect: '/' },
   ],
 })
 
 router.beforeEach((to) => {
-  // Se désabonner ne demande ni compte ni inscription.
-  if (to.name === 'stop') return true
+  // Se désabonner, lire le règlement ou les données personnelles ne demande ni compte ni inscription.
+  if (publicRoutes.includes(String(to.name))) return true
 
   const connected = getToken() !== null
   if (to.name === 'arrivee') return connected ? { name: 'accueil' } : true
