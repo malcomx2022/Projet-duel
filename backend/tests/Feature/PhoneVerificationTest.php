@@ -330,3 +330,13 @@ it('ne compte pas une demande refusée pour numéro invalide', function () {
 
     pvRequest($player)->assertStatus(202);
 });
+
+it('laisse 200 codes par jour à une même adresse, partagée par les abonnés d\'un opérateur (décision du 7 décembre)', function () {
+    expect(app(Settings::class)->int('sms.per_ip_per_day'))->toBe(200);
+
+    // Un réglage déjà changé par l'équipe n'est pas écrasé par la migration.
+    DB::table('settings')->where('key', 'sms.per_ip_per_day')->update(['value' => json_encode(50)]);
+    $migration = require database_path('migrations/2026_12_07_000001_raise_sms_per_ip_cap.php');
+    $migration->up();
+    expect(DB::table('settings')->where('key', 'sms.per_ip_per_day')->value('value'))->toBe('50');
+});

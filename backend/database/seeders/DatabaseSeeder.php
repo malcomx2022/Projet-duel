@@ -32,7 +32,7 @@ class DatabaseSeeder extends Seeder
             // Plafonds quotidiens d'envoi du code de vérification par SMS (lot 4)
             'sms.per_phone_per_day' => 3,
             'sms.per_player_per_day' => 5,
-            'sms.per_ip_per_day' => 10,
+            'sms.per_ip_per_day' => 200, // une adresse d'opérateur mobile est partagée par des milliers de joueurs (décision du 7 décembre)
             'sms.global_per_day' => 2000,  // atteint, plus aucun code ne part et l'équipe est alertée
             'locales' => ['fr', 'en'],
             'maintenance' => false,

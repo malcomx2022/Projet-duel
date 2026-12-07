@@ -1,12 +1,20 @@
 # Liste de contrôle du lancement
 
-Lancement : lundi 28 décembre 2026. Liste dressée le 28 novembre 2026, à trente jours ; **mise à jour le 6 décembre 2026, à vingt-deux jours** (dix-huit avant le gel des déploiements du 24 décembre).
+Lancement : lundi 28 décembre 2026. Liste dressée le 28 novembre 2026, à trente jours ; mise à jour le 6 décembre, puis **le 7 décembre 2026, à vingt et un jours** (dix-sept avant le gel des déploiements du 24 décembre).
 
 Chaque ligne dit son état, si elle bloque le lancement, et sur quoi l'état repose. « Vérifié » veut dire lu ou lancé ce jour-là dans le dépôt ou sur GitHub. Ce qui ne se voit pas depuis le dépôt est rangé à part, en fin de document : je ne peux pas le constater, seulement le signaler.
 
 Les procédures sont dans `infra/README.md` (recette, production, déploiement, sauvegardes, charge) et dans `docs/mise-en-application.md` (VPS, clés des services, questions, juriste) : cette liste ne les répète pas, elle dit où on en est.
 
-## Ce qui a changé depuis le 28 novembre
+## Ce qui a changé depuis le 6 décembre
+
+- Revue complète du code, module par module (duel, joueurs et SMS, paiements, administration, contenu et exploitation, PWA) : 45 bugs corrigés, chacun avec son test (commit `147df4e`, dans `main`). Les plus lourds : un adversaire supprimé bloquait le joueur dans son duel ; le joueur qui avait fini le premier perdait la question décisive ; une alerte anti-triche levée à la clôture d'un tournoi était effacée ; un valideur pouvait publier une question qu'il venait de modifier ; l'écran de duel restait figé si une question ne se chargeait pas.
+- Vérifié le 7 décembre : sur `7fe318c`, Pest, Pint, Playwright, la PWA et les deux images sont verts sur GitHub. En local : 1 560 tests du backend et 92 de la PWA.
+- Décision du 7 décembre : plafond de codes SMS par adresse porté de 10 à 200 par jour (migration ; un réglage déjà changé n'est pas touché). Une adresse d'opérateur mobile est partagée par des milliers de joueurs.
+- Décision du 7 décembre : traduire une question « À valider » note le traducteur comme dernier éditeur (il ne peut plus la valider) ; la question ne repasse pas en brouillon.
+- Codes d'événement des saisons suivantes ajoutés (Royaumes, Langues et proverbes, Rentrée, Musique et diaspora).
+
+## Ce qui a changé du 28 novembre au 6 décembre
 
 - Le dépôt GitHub existe (`malcomx2022/Projet-duel`) et `main` contient tout le lot 4 : aucune branche n'a de commit absent de `main` (vérifié le 6 décembre).
 - L'intégration continue tourne sur GitHub : le 5 décembre, Pest, Pint, Playwright, la construction de la PWA et des deux images sont verts dans le flux `deploy`.
@@ -41,8 +49,8 @@ Le point 3 a avancé côté rédaction, mais tout dépend maintenant du valideur
 
 | Ligne | État | Bloquant | Preuve, ou ce qui reste |
 | --- | --- | --- | --- |
-| Tests du backend | Fait | — | Vérifié sur GitHub : tâche `backend / tests` (Pint, Pest sur PostgreSQL 16) verte le 5 décembre |
-| Tests de la PWA | Fait | — | Vérifié sur GitHub : tâche `frontend / build` (types, construction, Playwright) verte le 5 décembre |
+| Tests du backend | Fait | — | Vérifié sur GitHub : tâche `backend / tests` (Pint, Pest sur PostgreSQL 16) verte sur `7fe318c` ; 1 560 tests en local le 6 décembre |
+| Tests de la PWA | Fait | — | Vérifié sur GitHub : tâche `frontend / build` (types, construction, Playwright) verte sur `7fe318c` ; 92 tests en local |
 | Copie du code hors du poste | Fait | — | Vérifié : dépôt `malcomx2022/Projet-duel` sur GitHub |
 | Lot 4 dans `main` | Fait | — | Vérifié : toutes les branches `lot-4/*` sont contenues dans `main` |
 | Images Docker | Publiées par le flux | — | Tâches `images` vertes sur `main` le 5 décembre (publication sur `ghcr.io`). Le registre lui-même n'a pas été consulté |
@@ -61,7 +69,8 @@ Le point 3 a avancé côté rédaction, mais tout dépend maintenant du valideur
 | Surveillance et alerte | En partie | Oui | Fait : `Log::alert` part sur Telegram ou Discord (`TEAM_ALERT_*`). Manque : un service extérieur qui interroge `/api/v1/health`, seul moyen de savoir que le serveur entier est tombé |
 | Journaux consultables après coup | À faire | Non | Les journaux restent dans Docker, sans durée de conservation réglée |
 | Secrets hors du dépôt | Fait | — | Git ne suit que `backend/.env.example` et `infra/recette.env.example` |
-| Revue de sécurité | Faite | Non | Lot 4, groupe C ; relectures indépendantes des lots 5 à 8 |
+| Revue de sécurité | Faite | Non | Lot 4, groupe C ; relectures indépendantes des lots 5 à 8 ; revue complète par module le 6 décembre (45 corrections) |
+| Paiements en production | Fermés par le code | Non | Depuis le 6 décembre, rien ne se vend en production tant que FedaPay est en bac à sable ; le mode « live » est à coder avant février |
 | Avis de sécurité des paquets PHP | À suivre | Non | Non revérifié le 6 décembre |
 | Adresse du joueur derrière Traefik | À contrôler | Non | Les limites de débit en dépendent ; jamais contrôlé dans la pile réelle |
 | Vérification du téléphone par SMS | Pilote choisi, volume insuffisant | Oui avant le 17 janvier | textbee : 50 SMS par jour avec le compte actuel. Prendre une formule plus haute, ou passer à Twilio ou Infobip (jamais essayés avec un vrai compte) |
@@ -121,6 +130,21 @@ Le point 3 a avancé côté rédaction, mais tout dépend maintenant du valideur
 | Seuil d'alerte des comptes complices | 5 duels entre les deux mêmes comptes en une heure |
 | Stockage extérieur des sauvegardes, service de surveillance | Aucun défaut possible : sans choix, la ligne reste bloquante |
 | Lancer avec moins de 300 questions | À trancher vers le 18 décembre selon l'avancement ; le jeu se ferme seul (`maintenance`) si la banque est insuffisante |
+| ~~Plafond de codes SMS par adresse~~ | **Décidé le 7 décembre : 200 par jour** (au lieu de 10) |
+| ~~Question traduite : retour en brouillon ou non~~ | **Décidé le 7 décembre : non**, le traducteur ne peut simplement plus la valider |
+
+## Reste à coder
+
+Peu de choses, et une seule bloque le lancement :
+
+| À coder | Pour quand | Bloquant |
+| --- | --- | --- |
+| Écrans du règlement du jeu et de l'information sur les données personnelles | 18 décembre, dès que les textes existent | Oui |
+| Suppression du compte à la demande du joueur | 18 décembre, seulement si le juriste l'exige | Selon l'avis |
+| Mode « live » de FedaPay | Avant l'ouverture des achats en février | Non |
+| Cadeau de parcours : ne plus révéler si un numéro a un compte | Avant l'ouverture des parcours en février | Non |
+| Montants des parcours formatés par la langue (« FCFA » et « € » écrits en dur) | Février | Non |
+| Double achat après expiration d'un paiement (second paiement à rembourser à la main) | Février, avec le mode live | Non |
 
 ## Calendrier, du 6 au 28 décembre
 
@@ -141,7 +165,7 @@ L'ancien calendrier plaçait la recette en service au 7 décembre ; elle ne l'es
 - Tout ce qui se passe hors du dépôt et de GitHub : l'existence d'un VPS ou d'un domaine, la recette où textbee a été essayé, l'état des démarches (sponsors, lots, juriste, valideur, comptes sociaux, FedaPay).
 - Le contenu du registre `ghcr.io` : seule la réussite des tâches de publication est vue.
 - Les secrets et environnements GitHub : leur absence se déduit de l'échec `ssh` sans adresse, l'API ne m'en donne pas la liste.
-- Les tests n'ont pas été relancés ici le 6 décembre : leur état est celui de l'intégration continue du 5.
+- Les corrections du 6 décembre qui touchent l'exploitation (verrou `flock` autour de Traefik, ref extraite par le flux de production, délai d'arrêt du `scheduler`) ne s'éprouvent que sur le VPS.
 - Le jeu sur un vrai téléphone et un réseau mobile béninois ; un vrai SMS en volume ; un événement reçu par PostHog ; une copie vers un vrai stockage S3.
 - Les illustrations des cartes et l'exactitude des 12 questions de démonstration.
 
