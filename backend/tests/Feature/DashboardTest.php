@@ -10,6 +10,7 @@ use App\Models\ApiKey;
 use App\Models\CheatFlag;
 use App\Models\Duel;
 use App\Models\DuelAnswer;
+use App\Models\Payment;
 use App\Models\Player;
 use App\Models\Question;
 use App\Models\QuestionReport;
@@ -167,6 +168,10 @@ it('ne montre à chaque rôle que les compteurs de ses modules', function (Admin
     Webhook::factory()->create();
     Webhook::factory()->count(2)->create(['enabled' => false]);
     Webhook::factory()->create(['enabled' => false, 'disabled_reason' => 'manual']); // coupé exprès : rien à décider
+    // Revue des écrans : les six questions actives ci-dessus n'ont pas d'anglais ; celle-ci en a un et ne compte pas.
+    // Deux paiements en attente ; aucune intégration n'est configurée en test, donc aucune en erreur.
+    Question::factory()->translated('fr', 'en')->published()->create();
+    Payment::factory()->count(2)->create(['status' => Payment::PENDING]);
 
     expect(app(Dashboard::class)->todo($role))->toBe($expected);
 
@@ -174,6 +179,8 @@ it('ne montre à chaque rôle que les compteurs de ses modules', function (Admin
         'questions' => 'question(s) à valider', 'reports' => 'signalement(s) ouvert(s)', 'duels' => 'duel(s) suspect(s)',
         'rewards' => 'lot(s) à attribuer', 'sponsors' => 'sponsor(s) signé(s) non payé(s)',
         'api_keys' => "clé(s) d'API inutilisée(s) depuis 90 jours", 'webhooks' => 'webhook(s) désactivé(s)',
+        'translations' => 'question(s) à traduire en anglais', 'integrations' => 'intégration(s) en erreur',
+        'payments' => 'paiement(s) en attente',
     ];
     $this->actingAs(dbMember($role), 'admin');
 
@@ -181,10 +188,13 @@ it('ne montre à chaque rôle que les compteurs de ses modules', function (Admin
         ->assertSee(['À traiter', ...array_values(array_intersect_key($labels, $expected))])
         ->assertDontSee(array_values(array_diff_key($labels, $expected)));
 })->with([
-    'administrateur' => [AdminRole::Admin, ['questions' => 1, 'reports' => 2, 'duels' => 1, 'rewards' => 2, 'sponsors' => 1, 'api_keys' => 1, 'webhooks' => 2]],
-    'valideur' => [AdminRole::Validator, ['questions' => 1, 'reports' => 2]],
-    'commercial' => [AdminRole::Sales, ['rewards' => 2, 'sponsors' => 1]],
-    'support' => [AdminRole::Support, ['reports' => 2, 'duels' => 1]],
+    'administrateur' => [AdminRole::Admin, [
+        'questions' => 1, 'reports' => 2, 'duels' => 1, 'rewards' => 2, 'sponsors' => 1, 'api_keys' => 1, 'webhooks' => 2,
+        'translations' => 6, 'integrations' => 0, 'payments' => 2,
+    ]],
+    'valideur' => [AdminRole::Validator, ['questions' => 1, 'reports' => 2, 'translations' => 6]],
+    'commercial' => [AdminRole::Sales, ['rewards' => 2, 'sponsors' => 1, 'payments' => 2]],
+    'support' => [AdminRole::Support, ['reports' => 2, 'duels' => 1, 'payments' => 2]],
 ]);
 
 it('fait baisser un compteur dès que la ligne est traitée, sans attendre le cache', function () {

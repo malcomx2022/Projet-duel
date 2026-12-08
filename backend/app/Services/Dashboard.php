@@ -3,6 +3,8 @@
 namespace App\Services;
 
 use App\Enums\AdminRole;
+use App\Models\Payment;
+use App\Models\Question;
 use App\Models\Season;
 use Carbon\CarbonInterface;
 use Illuminate\Support\Carbon;
@@ -74,7 +76,8 @@ class Dashboard
      * Ce qui attend une décision, pour les seuls modules que le rôle peut ouvrir. Non mis en cache :
      * un compteur doit baisser dès que le membre a traité la ligne.
      *
-     * @return array<string, int> Nombre par module (questions, reports, duels, rewards, sponsors, api_keys, webhooks)
+     * @return array<string, int> Nombre par module (questions, reports, duels, rewards, sponsors, api_keys, webhooks,
+     *                            translations, integrations, payments)
      */
     public function todo(AdminRole $role): array
     {
@@ -93,6 +96,11 @@ class Dashboard
             // Ni ceux coupés à la main, ni ceux d'une clé révoquée : il n'y a plus rien à décider.
             'webhooks' => fn (): int => DB::table('webhooks')->where('enabled', false)
                 ->where(fn ($query) => $query->whereNull('disabled_reason')->orWhere('disabled_reason', 'failures'))->count(),
+            // Revue des écrans du 8 décembre : les trois compteurs de la démo que le lot 3 avait reportés faute de module.
+            // Questions publiées ou à valider sans anglais : les mêmes que le module Traductions.
+            'translations' => fn (): int => Question::whereIn('status', ['pending', 'published'])->whereDoesntHave('en')->count(),
+            'integrations' => fn (): int => collect(app(Integrations::class)->rows())->where('state', 'error')->count(),
+            'payments' => fn (): int => DB::table('payments')->where('status', Payment::PENDING)->count(),
         ];
 
         return collect($counts)

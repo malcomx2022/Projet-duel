@@ -19,6 +19,7 @@ use Filament\Notifications\Livewire\Notifications;
 use Filament\Notifications\Notification;
 use Filament\Notifications\NotificationMailbox;
 use Illuminate\Support\Facades\Http;
+use Illuminate\Support\Facades\Queue;
 use Livewire\Livewire;
 
 // Lot 7, groupe F : modules « Clés d'API », « Points d'accès », « Webhooks » et « Journal des appels »
@@ -329,4 +330,22 @@ it('affiche le journal des appels de la démo, en lecture seule', function () {
         ->assertSeeInOrder(['Journal des appels', 'Heure', 'Clé', 'Méthode', 'Chemin', 'Durée', 'Code'])
         ->assertSee(['db_live_a41f', '/api/v1/partner/trails', '41 ms', '200', '403'])
         ->assertDontSee(['Modifier', 'Supprimer', 'Créer', '203.0.113.9']);
+});
+
+// --- Revue des écrans (8 décembre 2026) ---
+
+it('ne réactive pas un webhook dont la clé est révoquée, et ne lui envoie plus rien', function () {
+    Queue::fake();
+    $this->actingAs(paMember(), 'admin');
+    $key = ApiKey::factory()->create();
+    $webhook = Webhook::factory()->create(['api_key_id' => $key->id, 'events' => ['duel.completed'], 'enabled' => false, 'disabled_reason' => 'key_revoked']);
+    $key->forceFill(['revoked_at' => now()])->save();
+
+    Livewire::test(ManageWebhooks::class)->assertActionHidden(TestAction::make('toggle')->table($webhook));
+
+    // Même remis en service par un autre chemin, il ne reçoit plus d'événement.
+    $webhook->forceFill(['enabled' => true, 'disabled_reason' => null])->save();
+    app(Webhooks::class)->dispatch('duel.completed', ['duel_id' => 'x']);
+
+    expect(WebhookDelivery::where('webhook_id', $webhook->id)->count())->toBe(0);
 });

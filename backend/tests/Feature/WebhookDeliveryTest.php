@@ -320,10 +320,11 @@ it('ne reprend ni l\'envoi d\'un webhook désactivé ou d\'une clé révoquée, 
     $disabled->webhook->update(['enabled' => false]);
 
     // Révoquer une clé désactive ses webhooks ; même resté activé, le webhook d'une clé révoquée ne reçoit rien.
+    // L'envoi date d'avant la révocation : dispatch() ne sert plus une clé révoquée.
     $key = ApiKey::factory()->create();
-    $key->forceFill(['revoked_at' => now()])->save();
     $revoked = whPending(whHook(attributes: ['api_key_id' => $key->id]));
     $revoked->forceFill(['next_attempt_at' => $late])->save();
+    $key->forceFill(['revoked_at' => now()])->save();
 
     $closed = whPending(whHook());
     $closed->forceFill(['attempt' => 5, 'next_attempt_at' => null])->save(); // abandonné ; livré : même état
