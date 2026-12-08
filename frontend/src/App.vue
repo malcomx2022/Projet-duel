@@ -3,13 +3,29 @@ import { computed } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { useRoute } from 'vue-router'
 import Icone from './components/Icone.vue'
-import { setLocale, type Locale } from './i18n'
+import { locales, setLocale, type Locale } from './i18n'
 import { navigation, publicRoutes } from './router'
+import { useSession } from './stores/session'
 
 const { t, locale } = useI18n()
 const route = useRoute()
+const session = useSession()
 
 const otherLocale = computed<Locale>(() => (locale.value === 'fr' ? 'en' : 'fr'))
+
+/**
+ * Le serveur choisit la langue des questions, des cartes et des messages d'après celle du joueur : il l'apprend
+ * avant que l'écran ne change. S'il refuse ou ne répond pas, rien ne change, et l'écran reste dans la langue du jeu.
+ */
+async function switchLocale(): Promise<void> {
+  const next = otherLocale.value
+  try {
+    if (session.me) await session.update({ locale: next })
+  } catch {
+    return
+  }
+  setLocale(next)
+}
 </script>
 
 <template>
@@ -23,10 +39,11 @@ const otherLocale = computed<Locale>(() => (locale.value === 'fr' ? 'en' : 'fr')
           <span class="font-titre text-kaolin text-[17px]">{{ t('app.name') }}</span>
         </RouterLink>
         <button
+          v-if="locales.length > 1"
           type="button"
           class="min-w-11 min-h-11 text-xs font-bold border-2 border-kaolin/40 rounded-lg px-2 py-1 hover:border-mais"
           :aria-label="t('shell.language')"
-          @click="setLocale(otherLocale)"
+          @click="switchLocale"
         >
           {{ otherLocale.toUpperCase() }}
         </button>

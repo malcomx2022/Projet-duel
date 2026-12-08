@@ -2,8 +2,11 @@
 
 namespace App\Filament\Widgets;
 
+use App\Filament\Pages\ManageIntegrations;
+use App\Filament\Pages\ManageTranslations;
 use App\Filament\Resources\ApiKeys\ApiKeyResource;
 use App\Filament\Resources\Duels\DuelResource;
+use App\Filament\Resources\Payments\PaymentResource;
 use App\Filament\Resources\QuestionReports\QuestionReportResource;
 use App\Filament\Resources\Questions\QuestionResource;
 use App\Filament\Resources\Rewards\RewardResource;
@@ -28,6 +31,9 @@ class TodoStats extends StatsOverviewWidget
         'sponsors' => SponsorResource::class,
         'api_keys' => ApiKeyResource::class,
         'webhooks' => WebhookResource::class,
+        'translations' => ManageTranslations::class,
+        'integrations' => ManageIntegrations::class,
+        'payments' => PaymentResource::class,
     ];
 
     protected function getHeading(): ?string

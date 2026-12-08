@@ -80,7 +80,7 @@ frontend/  npm install · npm run build · npx playwright install chromium · np
 
 ## Façon de travailler
 
-- Un lot à la fois, dans l'ordre de `docs/contexte-projet.md`. Le MVP du 28 décembre 2026 s'arrête au lot 4.
+- Un lot à la fois, dans l'ordre de `docs/contexte-projet.md`. Le lancement du 28 décembre 2026 comprend les lots 1 à 4 et le lot 8 (décision du 1er décembre 2026).
 - Une branche par fonctionnalité : `lot-N/sujet-court`. Pas de commit ni de push sans demande explicite.
 - Avant de coder un lot : plan écrit et contrats d'API (agent `architecte`). Après : relecture indépendante (agent `qualite`).
 - Signaler tout ce qui n'a pas pu être vérifié, plutôt que de l'affirmer.
@@ -88,4 +88,4 @@ frontend/  npm install · npm run build · npx playwright install chromium · np
 
 ## Garde-fous de périmètre
 
-Ne pas ajouter au MVP : parcours, API partenaires, webhooks sortants, tournois, coupons, import en lot. Ils sont spécifiés et planifiés (lots 5 à 8), et le schéma les prévoit.
+Ne pas ajouter au lancement : parcours, API partenaires, webhooks sortants (lots 6 et 7). Ils sont spécifiés et planifiés, et le schéma les prévoit. Le lot 8 (tournois gratuits, coupons, import en lot, notifications, bilans sponsors) entre au lancement depuis la décision du 1er décembre 2026 ; aucun tournoi doté avant l'avis juridique.

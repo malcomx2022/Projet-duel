@@ -2,14 +2,20 @@
   "version": "0.0.1",
   "configurations": [
     {
-      "name": "admin-base-jetable",
+      "name": "api-base-jetable",
       "runtimeExecutable": "powershell",
       "runtimeArgs": [
         "-NoProfile",
         "-Command",
-        "$env:DB_DATABASE='duel_benin_e2e'; $env:CACHE_STORE='file'; php backend/artisan serve --port=8002 --no-reload"
+        "$env:DB_DATABASE='duel_benin_e2e'; $env:CACHE_STORE='file'; $env:QUEUE_CONNECTION='sync'; php backend/artisan serve --port=8001 --no-reload"
       ],
-      "port": 8002
+      "port": 8001
+    },
+    {
+      "name": "pwa",
+      "runtimeExecutable": "npm",
+      "runtimeArgs": ["--prefix", "frontend", "run", "dev"],
+      "port": 5173
     }
   ]
 }

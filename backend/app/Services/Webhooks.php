@@ -90,7 +90,12 @@ class Webhooks
         $payload = ['id' => (string) Str::ulid(), 'event' => $event, 'created_at' => now()->utc()->toIso8601ZuluString(), 'data' => $data];
 
         DB::afterCommit(fn () => rescue(function () use ($event, $payload) {
-            foreach (Webhook::where('enabled', true)->whereJsonContains('events', $event)->pluck('id') as $id) {
+            // Jamais vers un webhook dont la clé est révoquée, même réactivé : le partenaire est parti (revue des écrans).
+            $targets = Webhook::where('enabled', true)->whereJsonContains('events', $event)
+                ->whereDoesntHave('apiKey', fn (Builder $key) => $key->whereNotNull('revoked_at'))
+                ->pluck('id');
+
+            foreach ($targets as $id) {
                 $delivery = (new WebhookDelivery)->forceFill(['webhook_id' => $id, 'event' => $event, 'payload' => $payload, 'next_attempt_at' => now()]);
                 $delivery->save();
 

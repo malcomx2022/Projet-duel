@@ -12,5 +12,7 @@ export default defineConfig({
     command: 'npm run dev -- --port 5173 --strictPort',
     url: 'http://localhost:5173',
     reuseExistingServer: !process.env.CI,
+    // Les parcours en anglais sont testés : les tests proposent les deux langues, la construction de lancement le français seul.
+    env: { VITE_LOCALES: 'fr,en' },
   },
 })

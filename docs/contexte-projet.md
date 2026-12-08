@@ -28,6 +28,8 @@ Référence de travail condensée, à jour au 18 novembre 2026. Les deux PDF de 
 | 19 nov. 2026 | La série de jours n'avance que par le défi du jour. L'onglet Parcours reste « Bientôt disponible » jusqu'au lot 6. |
 | 29 nov. 2026 | Plan du lot 7 validé (`docs/plans/lot-7.md`). API partenaires : les clés ne servent qu'aux partenaires, cinq portées ; `GET /partner/questions` construit mais désactivé par défaut ; un webhook déclaré par un partenaire naît désactivé ; le bilan sponsor par API attend le lot 8 ; aucune donnée de joueur dans un webhook. |
 | 30 nov. 2026 | Plan du lot 8 validé (`docs/plans/lot-8.md`). Animation : import en lot en brouillons seulement ; table `merchants` pour les commerçants, réglés hors du jeu ; coupon à un usage par numéro vérifié ; tournoi gratuit en épreuve commune, sans tirage au sort, aucun tournoi doté ouvert avant l'avis juridique ; campagnes par SMS avec accord du joueur ; bilan sponsor fait des seules mesures enregistrées. |
+| 1er déc. 2026 | Nom de domaine acheté : duelbenin.com. Le .bj est écarté pour le lancement (nom géographique soumis à l'avis du registre, pièces de l'entité exigées). Comptes sociaux à créer sous @duelbenin, Facebook d'abord. |
+| 1er déc. 2026 | Le lot 8 entier entre au lancement du 28 décembre : emplacement du sponsor dans le jeu, bilans sponsors, QR et coupons des commerçants, tournois gratuits, notifications, import en lot. Aucun tournoi doté avant l'avis juridique, comme prévu au plan du lot 8. Revient sur le garde-fou de `CLAUDE.md` qui l'excluait du MVP ; les supports commerciaux de `marketing/` reposent sur cette décision. |
 | 1er déc. 2026 | Décisions sur les lots 6 et 7. `GET /partner/questions` et la portée `questions:read` retirés, à refaire avec les packs de marque blanche ; `duel.completed` sans villes (`id`, `mode`, scores, issue) ; parcours de Ouidah repoussé à février, après le choix du valideur culturel, documents attendus dans `contenu/sources/ouidah/` ; `trails` et `purchases` fermés au lancement du 28 décembre, ouverts en février ; `SESSION_ENCRYPT=true` en recette et en production ; notice de vérification des signatures au premier partenaire. |
 | 29 nov. 2026 | Plan du lot 6 validé (`docs/plans/lot-6.md`). Parcours : prix encaissé en XOF, l'euro n'est qu'affiché ; bénéficiaire d'un cadeau désigné par son numéro vérifié ; seuls l'autoguidé et les deux parcours à distance se vendent ; part du créateur figée à la vente, reversement manuel. |
 
@@ -37,7 +39,7 @@ Référence de travail condensée, à jour au 18 novembre 2026. Les deux PDF de 
 - Compte marchand FedaPay ou KKiaPay à ouvrir (vérification d'une à trois semaines).
 - Identité du valideur culturel.
 - Entité juridique qui exploite et facture le jeu.
-- Disponibilité du nom de domaine et des comptes sociaux.
+- Comptes sociaux @duelbenin (Facebook, TikTok, Instagram, WhatsApp Business) à créer.
 - Dates 2027 des événements hors Vodun Days, à confirmer à l'annonce officielle.
 
 ## Règles du duel

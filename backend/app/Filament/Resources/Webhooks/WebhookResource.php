@@ -151,9 +151,16 @@ class WebhookResource extends Resource
                 Action::make('toggle')
                     ->label(fn (Webhook $record): string => __('admin.webhooks.'.($record->enabled ? 'disable' : 'enable')))
                     ->color(fn (Webhook $record): string => $record->enabled ? 'danger' : 'success')
-                    ->visible($can)
+                    // Un webhook dont la clé est révoquée ne se réactive pas : le partenaire est parti (revue des écrans).
+                    ->visible(fn (Webhook $record): bool => $can($record) && ($record->enabled || $record->apiKey?->revoked_at === null))
                     ->requiresConfirmation()
                     ->action(function (Webhook $record): void {
+                        if (! $record->enabled && $record->apiKey?->revoked_at !== null) {
+                            Notification::make()->title(__('admin.webhooks.key_revoked'))->danger()->send();
+
+                            return;
+                        }
+
                         // Réactivé, il repart de zéro : sinon un seul échec le recouperait aussitôt.
                         $record->forceFill($record->enabled
                             ? ['enabled' => false, 'disabled_reason' => 'manual']
