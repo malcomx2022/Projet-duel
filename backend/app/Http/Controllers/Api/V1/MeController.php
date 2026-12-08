@@ -8,10 +8,12 @@ use App\Http\Resources\PlayerResource;
 use App\Models\Player;
 use App\Models\Season;
 use App\Services\Notifications;
+use App\Services\Players;
 use App\Services\Settings;
 use App\Services\SponsorExposure;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
+use Illuminate\Http\Response;
 use Illuminate\Support\Facades\DB;
 
 class MeController extends Controller
@@ -41,6 +43,14 @@ class MeController extends Controller
         }
 
         return $this->respond($player);
+    }
+
+    /** Le joueur supprime son compte : il est déconnecté de tous ses appareils et ne peut pas le retrouver. */
+    public function destroy(Request $request, Players $players): Response
+    {
+        $players->deleteAccount($request->user());
+
+        return response()->noContent();
     }
 
     private function respond(Player $player): JsonResponse

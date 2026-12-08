@@ -254,7 +254,7 @@ Questions à poser à un avocat béninois, de préférence au fait des jeux et d
 1. Un duel de quiz gratuit, avec des lots offerts par des sponsors, sans mise, sans droit d'entrée et sans tirage au sort, relève-t-il de la Loterie Nationale du Bénin (LNB) ? Un accord ou une déclaration est-il nécessaire ?
 2. Les tournois gratuits avec classement et lots (lot 8) changent-ils la réponse ?
 3. Faut-il une déclaration auprès de l'Autorité de protection des données personnelles (APDP) ? Le jeu traite des numéros de téléphone, une ville et des scores.
-4. Le droit de suppression du compte : est-il obligatoire ? Sous quelle forme et dans quel délai ? Aucun point d'accès ne le permet aujourd'hui au joueur ; s'il est requis, c'est du code, à me demander.
+4. Le droit de suppression du compte : le joueur peut supprimer son compte lui-même depuis le 8 décembre (pseudo remplacé, numéro et appareil effacés, duels et paiements gardés sous un simple identifiant). Cela suffit-il ? Combien de temps garder les paiements d'un compte supprimé ?
 5. Les conditions générales et la politique de confidentialité : l'avocat les rédige ou les relit.
 
 Tant que la réponse n'est pas écrite : aucun tournoi doté, et aucun lot annoncé publiquement (CLAUDE.md, règle 2).

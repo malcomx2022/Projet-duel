@@ -1,5 +1,5 @@
 import { expect, test } from '@playwright/test'
-import { mockGame } from './mock'
+import { mockGame, signedIn } from './mock'
 
 // Règlement du jeu et données personnelles : lus sans compte, texte venu de l'API (e2e/mock.ts).
 
@@ -32,4 +32,27 @@ test("l'arrivée mène au règlement, et « Retour » y ramène", async ({ page 
   await expect(page.getByRole('heading', { level: 1, name: 'Règlement du jeu' })).toBeVisible()
   await page.getByRole('button', { name: 'Retour' }).click()
   await expect(page.getByRole('heading', { name: 'Bienvenue' })).toBeVisible()
+})
+
+test('#/donnees, connecté : supprimer son compte en deux temps, puis retour à l\'arrivée sans jeton', async ({ page }) => {
+  const game = await mockGame(page)
+  await signedIn(page)
+  await page.goto('/#/donnees')
+
+  await page.getByRole('button', { name: 'Supprimer mon compte' }).click()
+  await expect(page.getByText('Supprimer ton compte pour de bon ?')).toBeVisible()
+  expect(game.to('/me').filter((call) => call.method === 'DELETE')).toHaveLength(0)
+
+  await page.getByRole('button', { name: 'Oui, supprimer' }).click()
+  await expect(page.getByRole('heading', { name: 'Bienvenue' })).toBeVisible()
+  expect(game.to('/me').filter((call) => call.method === 'DELETE')).toHaveLength(1)
+  expect(await page.evaluate(() => localStorage.getItem('token'))).toBeNull()
+})
+
+test('#/donnees sans compte : rien à supprimer', async ({ page }) => {
+  await mockGame(page)
+  await page.goto('/#/donnees')
+
+  await expect(page.getByRole('heading', { level: 1, name: 'Données personnelles' })).toBeVisible()
+  await expect(page.getByRole('button', { name: 'Supprimer mon compte' })).toHaveCount(0)
 })

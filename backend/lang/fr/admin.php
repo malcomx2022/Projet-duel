@@ -517,6 +517,7 @@ return [
                 'suspended' => 'Joueur suspendu',
                 'active' => 'Joueur réactivé',
                 'staff_changed' => "Compte de l'équipe marqué ou démarqué",
+                'account_deleted' => 'Compte supprimé par le joueur',
             ],
             'setting' => [
                 'created' => 'Réglage créé',

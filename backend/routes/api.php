@@ -42,6 +42,7 @@ Route::prefix('v1')->middleware('endpoint')->group(function () {
     Route::middleware(['auth:sanctum', EnsurePlayerActive::class, 'throttle:game'])->group(function () {
         Route::get('/me', [MeController::class, 'show']);
         Route::patch('/me', [MeController::class, 'update']);
+        Route::delete('/me', [MeController::class, 'destroy']);
         // Vérification du téléphone : les plafonds d'envoi sont dans PhoneVerification ; chaque route a sa propre limite
         // (sans elle, une rafale prendrait le verrou global des plafonds à chaque demande).
         Route::post('/players/verify-phone', [PhoneVerificationController::class, 'store'])->middleware('throttle:15,1,verify-phone');

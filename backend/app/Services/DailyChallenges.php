@@ -176,6 +176,7 @@ class DailyChallenges
             ->where('duels.state', 'finished')
             ->whereNull('duels.deleted_at')
             ->where('players.is_staff', false)
-            ->where('players.status', 'active');
+            ->where('players.status', 'active')
+            ->whereNull('players.deleted_at');
     }
 }

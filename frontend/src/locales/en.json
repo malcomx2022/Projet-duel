@@ -26,7 +26,14 @@
     "unavailable": "This text is not available yet.",
     "notice": "By playing, you accept the {rules} and our {privacy} policy.",
     "rulesLink": "game rules",
-    "privacyLink": "personal data"
+    "privacyLink": "personal data",
+    "deleteTitle": "Delete my account",
+    "deleteHint": "Your nickname, number and settings are erased, and you leave the rankings. Your cards and streak are lost. This is permanent: all your devices are signed out.",
+    "delete": "Delete my account",
+    "deleteConfirmQuestion": "Delete your account for good?",
+    "deleteConfirm": "Yes, delete",
+    "deleting": "Deleting…",
+    "deleteCancel": "Cancel"
   },
   "arrival": {
     "title": "Welcome",

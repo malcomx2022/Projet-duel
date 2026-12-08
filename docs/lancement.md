@@ -103,7 +103,7 @@ Le point 3 a avancé côté rédaction, mais tout dépend maintenant du valideur
 | Avis juridique sur les lots, LNB | À faire | Oui avant d'annoncer un lot | Questions prêtes (§ 3.2). Tant que la réponse n'est pas écrite : aucun lot annoncé, aucun tournoi doté |
 | Information sur les données personnelles | Brouillon en place | Oui | Écran `#/donnees`, même circuit. Le brouillon décrit ce que le code garde vraiment (pseudo, ville, empreinte d'appareil, numéro, PostHog sans adresse IP, pseudo du gagnant envoyé au partenaire du lot, journaux effacés après 90 jours) ; durée de conservation et droits à faire valider |
 | Déclaration à l'APDP | À faire dire par le juriste | À faire dire | Question de droit |
-| Suppression d'un compte à la demande | À faire dire par le juriste | À faire dire | Vérifié : aucun point d'accès ne le permet au joueur. Si c'est requis, c'est du code, à prévoir avant le 21 décembre |
+| Suppression d'un compte à la demande | Codée le 8 décembre | Non | Bouton « Supprimer mon compte » sous le texte sur les données (`DELETE /api/v1/me`) : pseudo remplacé, numéro, empreinte d'appareil, accord aux campagnes, jetons et abonnements effacés ; duels et paiements gardés sous un simple identifiant. Au juriste : dire si cela suffit, et la durée de garde des paiements |
 | Entité qui exploite et facture le jeu | Non décidée | Oui pour signer un sponsor | Question ouverte |
 | Marque « Vodun Days » | Respectée dans le code | Non | Étiquette d'événement seulement |
 | Nom d'expéditeur des SMS | Dépend du fournisseur | Avant le 17 janvier | Impossible avec textbee (numéro affiché). Avec Twilio ou Infobip : démarche de plusieurs jours à quelques semaines |
@@ -135,11 +135,10 @@ Le point 3 a avancé côté rédaction, mais tout dépend maintenant du valideur
 
 ## Reste à coder
 
-Peu de choses, et rien ne bloque le lancement, sauf si le juriste exige la suppression du compte :
+Peu de choses, et rien ne bloque le lancement :
 
 | À coder | Pour quand | Bloquant |
 | --- | --- | --- |
-| Suppression du compte à la demande du joueur | 18 décembre, seulement si le juriste l'exige | Selon l'avis |
 | Mode « live » de FedaPay | Avant l'ouverture des achats en février | Non |
 | Cadeau de parcours : ne plus révéler si un numéro a un compte | Avant l'ouverture des parcours en février | Non |
 | Montants des parcours formatés par la langue (« FCFA » et « € » écrits en dur) | Février | Non |
@@ -154,7 +153,7 @@ L'ancien calendrier plaçait la recette en service au 7 décembre ; elle ne l'es
 | 8 décembre | VPS et domaine commandés ; secrets et environnements GitHub posés ; flux `deploy` vert jusqu'au contrôle de santé de la recette. Valideur désigné ; premier lot de questions de la saison Vodun rédigé. Juriste contacté |
 | 11 décembre | Les 249 questions importées en recette et en cours de validation ; recette jouée sur deux vrais téléphones ; bascule et retour arrière depuis GitHub ; stockage S3 et surveillance extérieure branchés ; décision SMS prise et compte ouvert |
 | 14 décembre | Test de charge sur le VPS (200 puis 500 joueurs) ; restauration mesurée ; règlement et texte sur les données rédigés ; 100 questions publiées en recette |
-| 18 décembre | Écrans du règlement et des données personnelles livrés (et suppression du compte si le juriste l'exige) ; 200 questions publiées ; point sur le seuil de questions |
+| 18 décembre | Textes du règlement et des données personnelles validés et saisis dans Réglages (écrans et suppression du compte livrés le 7 et le 8) ; 200 questions publiées ; point sur le seuil de questions |
 | 21 décembre | Production en service sur le même VPS ; questions importées en production ; répétition du lancement sur le VPS, de bout en bout |
 | 24 décembre | Gel des déploiements |
 | 28 décembre | Lancement ; la saison Vodun s'active seule |

@@ -26,7 +26,14 @@
     "unavailable": "Ce texte n'est pas encore disponible.",
     "notice": "En jouant, tu acceptes le {rules} et notre politique de {privacy}.",
     "rulesLink": "règlement du jeu",
-    "privacyLink": "données personnelles"
+    "privacyLink": "données personnelles",
+    "deleteTitle": "Supprimer mon compte",
+    "deleteHint": "Ton pseudo, ton numéro et tes réglages sont effacés, et tu sors des classements. Tes cartes et ta série sont perdues. C'est définitif : tous tes appareils sont déconnectés.",
+    "delete": "Supprimer mon compte",
+    "deleteConfirmQuestion": "Supprimer ton compte pour de bon ?",
+    "deleteConfirm": "Oui, supprimer",
+    "deleting": "Suppression…",
+    "deleteCancel": "Annuler"
   },
   "arrival": {
     "title": "Bienvenue",

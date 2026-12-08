@@ -74,6 +74,6 @@ Les partenaires du jeu reçoivent des chiffres d'ensemble (nombre de joueurs, de
 [À préciser par le juriste.] Les journaux techniques sont effacés automatiquement après 90 jours.
 
 ## Vos droits
-Vous pouvez demander l'accès à vos données, leur rectification ou leur suppression : [adresse ou numéro de contact à préciser]. Vous pouvez aussi saisir l'Autorité de protection des données personnelles (APDP) du Bénin.
+Vous pouvez supprimer votre compte vous-même, en bas de cet écran : votre pseudo, votre numéro et vos réglages sont effacés aussitôt. Vous pouvez aussi demander l'accès à vos données ou leur rectification : [adresse ou numéro de contact à préciser]. Vous pouvez aussi saisir l'Autorité de protection des données personnelles (APDP) du Bénin.
 TXT;
 };

@@ -186,6 +186,7 @@ export async function mockGame(page: Page, options: Partial<GameOptions> = {}): 
       state.optIn = body.notifications_opt_in ?? state.optIn
       return ok(me())
     }
+    if (path === '/me' && method === 'DELETE') return route.fulfill({ status: 204 })
     if (path === '/me') return ok(me())
     // Notifications (lot 8, groupe J). Le désabonnement par lien répond 204 à tout jeton, 422 s'il manque.
     if (path === '/notifications/unsubscribe' && method === 'POST') {

@@ -238,6 +238,21 @@ paths:
         '403': { $ref: '#/components/responses/Error' }
         '422': { $ref: '#/components/responses/Error' }
         '503': { $ref: '#/components/responses/Error' }
+    delete:
+      summary: Supprimer son compte
+      description: >
+        Droit à l'effacement. Le pseudo, le numéro, l'empreinte d'appareil, l'accord aux campagnes,
+        les jetons et les abonnements aux notifications sont effacés ; le compte sort des classements.
+        Les duels et les paiements restent, rattachés à un identifiant seulement. Irréversible :
+        tous les appareils sont déconnectés.
+      operationId: deleteMe
+      security:
+        - bearer: []
+      responses:
+        '204': { description: Compte supprimé. }
+        '401': { $ref: '#/components/responses/Error' }
+        '403': { $ref: '#/components/responses/Error' }
+        '503': { $ref: '#/components/responses/Error' }
   /notifications/unsubscribe:
     post:
       summary: Se désabonner des campagnes de notifications
