@@ -387,6 +387,7 @@ return [
         'tournament_open' => "Le tournoi de ce lot n'est pas terminé : son classement n'est pas encore figé.",
         'deliver' => 'Marquer remis',
         'deliver_done' => 'Lot marqué remis',
+        'winner_deleted' => "Le gagnant a supprimé son compte : retirez l'attribution pour donner le lot au suivant.",
     ],
     'dashboard' => [
         'label' => 'Tableau de bord',

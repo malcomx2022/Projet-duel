@@ -140,7 +140,8 @@ class RewardResource extends Resource
                 Action::make('deliver')
                     ->label(__('admin.rewards.deliver'))
                     ->color('success')
-                    ->visible(fn (Reward $record): bool => auth('admin')->user()->can('deliver', $record))
+                    // Gagnant qui a supprimé son compte : plus de remise possible, seulement « Retirer l'attribution ».
+                    ->visible(fn (Reward $record): bool => auth('admin')->user()->can('deliver', $record) && ! $record->winner?->trashed())
                     ->requiresConfirmation()
                     ->action(fn (Reward $record) => self::attempt(fn () => app(Rewards::class)->deliver($record), 'deliver_done')),
                 Action::make('unassign')

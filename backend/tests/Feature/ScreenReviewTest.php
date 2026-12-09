@@ -15,6 +15,7 @@ use App\Models\Trail;
 use App\Services\ApiKeys;
 use App\Services\Coupons;
 use App\Services\Players;
+use App\Services\Rewards;
 use Filament\Actions\Testing\TestAction;
 use Livewire\Livewire;
 
@@ -74,14 +75,24 @@ it('écrit le détail du journal en français', function () {
         ->toBe('statut : programmé → actif');
 });
 
-it('garde le gagnant d\'un lot qui a supprimé son compte', function () {
+it('garde le gagnant d\'un lot qui a supprimé son compte, sans plus pouvoir le marquer remis', function () {
     $season = Season::forceCreate(['name' => 'Vodun', 'starts_on' => '2026-12-28', 'ends_on' => '2027-01-17', 'status' => 'closed']);
     $winner = Player::factory()->create(['nickname' => 'Gagnante']);
     $reward = Reward::create(['label' => 'Lot', 'season_id' => $season->id, 'winner_id' => $winner->id, 'status' => 'assigned']);
     app(Players::class)->deleteAccount($winner);
 
     $this->actingAs(srAdmin(AdminRole::Sales), 'admin');
-    Livewire::test(ManageRewards::class)->assertTableColumnStateSet('winner.nickname', Players::DELETED_NICKNAME, $reward);
+    Livewire::test(ManageRewards::class)
+        ->assertTableColumnStateSet('winner.nickname', Players::DELETED_NICKNAME, $reward)
+        ->assertActionHidden(TestAction::make('deliver')->table($reward));
+
+    // Reprendre le lot reste possible, pour l'administrateur seul (RewardPolicy::unassign).
+    $this->actingAs(srAdmin(), 'admin');
+    Livewire::test(ManageRewards::class)->assertActionVisible(TestAction::make('unassign')->table($reward));
+
+    expect(fn () => app(Rewards::class)->deliver($reward))
+        ->toThrow(DomainException::class, __('admin.rewards.winner_deleted'))
+        ->and($reward->refresh()->status)->toBe('assigned');
 });
 
 it('remet « Dernier usage » à zéro quand on régénère une clé', function () {

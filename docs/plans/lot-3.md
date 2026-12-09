@@ -575,6 +575,6 @@ Revue point par point des 27 modules contre `demo/admin/index.html`. Ce qui éta
 - Réglages : le bloc Qualité intercale trois réglages du moteur entre ceux de la démo.
 - Journal : une ligne de détail sous l'action, et une recherche que la démo n'a pas.
 
-**À trancher**
-- Une traduction anglaise d'une question publiée est servie dès sa saisie, sans relecture par une autre personne. Sans effet tant que l'anglais n'est pas livré.
-- Un lot attribué dont le gagnant supprime son compte reste « Attribué » et peut encore être marqué remis.
+**Tranché le 9 décembre 2026**
+- Traduction anglaise d'une question publiée : servie dès sa saisie, sans seconde relecture. Seuls le valideur culturel et l'administrateur ont le module Traductions, et la saisie est signée (`reviewed_by`) : l'accord du valideur exigé par la règle 4 est déjà là. Une relecture à deux (statut « à relire » sur `question_translations`) se décidera avant de livrer l'anglais, pas avant.
+- Lot attribué dont le gagnant a supprimé son compte : il ne peut plus être marqué remis (le numéro est effacé, le lot ne peut plus lui parvenir). « Marquer remis » disparaît et `Rewards::deliver` refuse ; l'administrateur retire l'attribution, et « Attribuer au 1er » donne le lot au suivant du classement figé.

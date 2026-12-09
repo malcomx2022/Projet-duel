@@ -104,14 +104,18 @@ class Rewards
     }
 
     /**
-     * Attribué → Remis : le gagnant a reçu son lot.
+     * Attribué → Remis : le gagnant a reçu son lot. Un gagnant qui a supprimé son compte ne peut plus le recevoir
+     * (son numéro est effacé) : le lot se reprend et repart au suivant.
      *
-     * @throws DomainException Le lot n'est pas au statut Attribué
+     * @throws DomainException Le lot n'est pas au statut Attribué, ou son gagnant a supprimé son compte
      */
     public function deliver(Reward $reward): void
     {
         DB::transaction(function () use ($reward) {
             $this->expect($reward, 'assigned', 'not_assigned');
+            if ($reward->winner()->first()?->trashed()) {
+                throw new DomainException(__('admin.rewards.winner_deleted'));
+            }
             $reward->update(['status' => 'delivered']); // tracé par le trait Auditable
         });
     }
