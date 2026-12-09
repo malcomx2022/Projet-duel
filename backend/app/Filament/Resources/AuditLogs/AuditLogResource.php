@@ -8,6 +8,7 @@ use Filament\Resources\Resource;
 use Filament\Tables\Columns\TextColumn;
 use Filament\Tables\Table;
 use Illuminate\Database\Eloquent\Builder;
+use Illuminate\Support\Arr;
 
 /** Module « Journal » de demo/admin/index.html : Date, Auteur, Action. Aucune action d'écriture. */
 class AuditLogResource extends Resource
@@ -15,6 +16,8 @@ class AuditLogResource extends Resource
     protected static ?string $model = AuditLog::class;
 
     protected static ?string $slug = 'audit-logs';
+
+    protected static ?int $navigationSort = 2; // Tableau de bord, Rapports sponsors, Journal : l'ordre de la démo
 
     public static function getNavigationGroup(): ?string
     {
@@ -55,7 +58,13 @@ class AuditLogResource extends Resource
                         : $state)
                     ->description(fn (AuditLog $record): string => $record->summary())
                     ->wrap()
-                    ->searchable(query: fn (Builder $query, string $search) => $query->where('audit_logs.action', 'ilike', "%{$search}%")),
+                    // Cherche ce que l'écran montre : le libellé de l'action et l'auteur, en plus du code.
+                    ->searchable(query: fn (Builder $query, string $search) => $query->where(fn (Builder $query) => $query
+                        ->where('audit_logs.action', 'ilike', "%{$search}%")
+                        ->orWhere('admin_users.name', 'ilike', "%{$search}%")
+                        ->orWhereIn('audit_logs.action', collect(Arr::dot(__('admin.audit.actions')))
+                            ->filter(fn (string $label): bool => str_contains(mb_strtolower($label), mb_strtolower($search)))
+                            ->keys()->all()))),
             ]);
     }
 

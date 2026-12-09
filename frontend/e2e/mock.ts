@@ -2,8 +2,8 @@ import type { Page } from '@playwright/test'
 
 /*
  * API du jeu simulée pour les tests de parcours, au contrat de backend/openapi.yaml.
- * Elle tient l'état d'un duel de 7 questions : la réponse d'indice 0 est toujours la bonne (143 points),
- * l'adversaire marque 100 points par question.
+ * Elle tient l'état d'un duel de 7 questions (5 pour le défi du jour, joué seul) : la réponse d'indice 0 est
+ * toujours la bonne (143 points), l'adversaire marque 100 points par question (opponentPoints).
  */
 export interface GameOptions {
   /** Nombre de lectures du duel pendant lesquelles il reste « en recherche ». */
@@ -15,6 +15,14 @@ export interface GameOptions {
   loseAnswerOnce: boolean
   /** La première demande de question échoue (503), sans 409. */
   failQuestionOnce: boolean
+  /** La demande de la question à cette position échoue une fois (503), sans 409. */
+  failQuestionAt: number | null
+  /** Statut d'échec de POST /duels pour un duel ordinaire : 503 (banque de questions insuffisante), 429, 403 (suspendu). */
+  startStatus: number | null
+  /** Points de l'adversaire par question : 143 donne une égalité quand le joueur répond juste partout. */
+  opponentPoints: number
+  /** Personne à affronter : partie différée (async), enregistrée pour le prochain joueur, sans adversaire. */
+  alone: boolean
   /** Le serveur annule le duel à la fin de la recherche. */
   cancelled: boolean
   /** Mes questions finies, l'adversaire joue encore : le duel reste en cours jusqu'à addDecisive(). */
@@ -82,6 +90,7 @@ export interface Call {
 
 const DUEL = '01jd0000000000000000000001'
 const TOTAL = 7
+const DAILY_TOTAL = 5
 const PURCHASE = '01jd0000000000000000000002'
 const PAYMENT = '01jd0000000000000000000003'
 
@@ -90,14 +99,16 @@ export const diasporaCities = ['Lagos', 'Paris', 'Abidjan', 'Montréal']
 
 export async function mockGame(page: Page, options: Partial<GameOptions> = {}): Promise<{ calls: Call[]; to: (path: string) => Call[]; addDecisive: () => void }> {
   const state = { searchingPolls: 0, remainingMs: 8000, failAnswerOnce: false, city: 'Ouidah', phoneVerified: false, features: [] as string[], country: 'BJ', owned: false, stepsDone: 0, trailType: 'self_guided' as const,
-    loseAnswerOnce: false, failQuestionOnce: false, cancelled: false, opponentPlaying: false,
+    loseAnswerOnce: false, failQuestionOnce: false, failQuestionAt: null as number | null, startStatus: null as number | null, opponentPoints: 100, alone: false,
+    cancelled: false, opponentPlaying: false,
     paymentStatus: 'succeeded' as const, paymentPolls: 0, failPurchaseOnce: false, gift: false, offer: false, merchantClosed: false, failScanOnce: false, redeemRefusal: null as GameOptions['redeemRefusal'],
     tournaments: null as GameOptions['tournaments'], sponsor: null as GameOptions['sponsor'], optIn: false, pushKey: null as string | null,
-    ...options, answered: 0, score: 0, opponent: 0, usedCoupons: ['VODUN-CAFE'], inTournament: false,
+    ...options, answered: 0, score: 0, opponent: 0, usedCoupons: ['VODUN-CAFE'], inTournament: false, inDaily: false,
     /** Réponses closes du joueur (me.answers), et question décisive ajoutée par le serveur. */
     log: [] as boolean[], decisive: false }
   const calls: Call[] = []
-  const total = () => TOTAL + (state.decisive ? 1 : 0)
+  // Le défi du jour a ses 5 questions (questions_count de /daily-challenge), jamais de question décisive.
+  const total = () => (state.inDaily ? DAILY_TOTAL : TOTAL + (state.decisive ? 1 : 0))
 
   const me = () => ({
     player: { id: '01jd0000000000000000000000', nickname: 'Koffi_229', city: state.city, country: state.country, locale: 'fr', elo: 1200, streak_days: 3, phone_verified: state.phoneVerified },
@@ -120,17 +131,32 @@ export async function mockGame(page: Page, options: Partial<GameOptions> = {}): 
         },
       }
     }
+    // Défi du jour : seul, sans niveau, carte, lien de défi ni offre ; ses points vont à la ville (DuelEngine::finalize).
+    // Partie différée sans adversaire : enregistrée pour le prochain joueur, sans issue ni niveau.
+    if (state.inDaily || state.alone) {
+      return {
+        duel: {
+          id: DUEL, mode: state.inDaily ? 'daily' : 'async', side: 'a', state: finished ? 'finished' : 'playing', outcome: null,
+          questions_count: total(), seconds: 8, channel: `duel.${DUEL}`,
+          me: { score: state.score, elo: 1200, elo_delta: null, city: state.city, city_points: finished ? Math.round(state.score / 10) : null, answers: [...state.log] },
+          opponent: null, card: null,
+          challenge_url: finished && state.alone ? `http://localhost:5173/#/defi/${DUEL}-a` : null, trail_offer: null,
+        },
+      }
+    }
+    const outcome = state.score > state.opponent ? 'win' : state.score < state.opponent ? 'lose' : 'draw'
     return {
       duel: {
         id: DUEL, mode: 'live', side: 'a',
         state: searching ? 'searching' : state.cancelled ? 'cancelled' : finished ? 'finished' : 'playing',
-        outcome: finished ? (state.score > state.opponent ? 'win' : 'lose') : null,
+        outcome: finished ? outcome : null,
         questions_count: total(), seconds: 8, channel: `duel.${DUEL}`,
-        me: { score: state.score, elo: finished ? 1216 : 1200, elo_delta: finished ? 16 : null, city: state.city, city_points: finished ? 100 : null, answers: [...state.log] },
+        me: { score: state.score, elo: finished ? 1216 : 1200, elo_delta: finished ? { win: 16, draw: 0, lose: -16 }[outcome] : null, city: state.city, city_points: finished ? 100 : null, answers: [...state.log] },
         opponent: searching ? null : { nickname: 'Adjoa_B', city: 'Porto-Novo', score: state.opponent },
-        card: finished ? { code: 'requin', icon: 'requin', name: 'Requin de Béhanzin' } : null,
+        // Seule une victoire donne une carte, et l'offre de parcours ne suit qu'une victoire.
+        card: finished && outcome === 'win' ? { code: 'requin', icon: 'requin', name: 'Requin de Béhanzin' } : null,
         challenge_url: finished ? `http://localhost:5173/#/defi/${DUEL}-a` : null,
-        trail_offer: finished && state.offer ? { trail_id: 1, name: 'Parcours exemple', theme: 'history', mastery: 70 } : null,
+        trail_offer: finished && outcome === 'win' && state.offer ? { trail_id: 1, name: 'Parcours exemple', theme: 'history', mastery: 70 } : null,
       },
     }
   }
@@ -160,14 +186,16 @@ export async function mockGame(page: Page, options: Partial<GameOptions> = {}): 
     checkout_url: status === 'pending' ? `http://localhost:5173/#/paiement/${PAYMENT}` : null,
   })
 
+  const countries: Record<string, string> = { Lagos: 'NG', Paris: 'FR', Abidjan: 'CI', Montréal: 'CA' }
   const cities = (kind: string) =>
     (kind === 'diaspora' ? diasporaCities : homeCities).map((city, index) => ({
-      rank: index + 1, city, country: 'BJ', points: Math.max(0, 500 - index * 120), mine: city === state.city,
+      rank: index + 1, city, country: countries[city] ?? 'BJ', points: Math.max(0, 500 - index * 120), mine: city === state.city,
     }))
 
+  // Les 14 cartes de backend/database/seeders/DatabaseSeeder.php : 10 à gagner en duel, puis 4 exclusives de parcours.
   const cards = () =>
-    ['cauri', 'pirogue', 'porte', 'raphia', 'requin', 'tata', 'tambour', 'masque', 'bouclier', 'calebasse', 'arbre', 'ananas'].map((code, index) => ({
-      code, icon: code, name: `Carte ${code}`, exclusive: index >= 10, owned: index < 2, earned_at: index < 2 ? '2026-12-28T10:00:00Z' : null,
+    ['cauri', 'pirogue', 'porte', 'raphia', 'requin', 'tata', 'tambour', 'masque', 'bouclier', 'calebasse', 'arbre', 'ananas', 'arbre_retour', 'recade'].map((code, index) => ({
+      code, icon: code === 'arbre_retour' ? 'arbre' : code, name: `Carte ${code}`, exclusive: index >= 10, owned: index < 2, earned_at: index < 2 ? '2026-12-28T10:00:00Z' : null,
     }))
 
   await page.route('**/api/v1/**', async (route) => {
@@ -246,12 +274,20 @@ export async function mockGame(page: Page, options: Partial<GameOptions> = {}): 
 
       return ok(duel(), 201)
     }
-    if (path === '/duels' && method === 'POST') return ok(duel(state.searchingPolls > 0), 201)
+    if (path === '/duels' && method === 'POST' && body?.mode === 'daily') {
+      state.inDaily = true
+      return ok(duel(), 201)
+    }
+    if (path === '/duels' && method === 'POST' && state.startStatus) {
+      return route.fulfill({ status: state.startStatus, json: { error: { code: 'service_unavailable', message: 'Pas assez de questions pour un duel. Réessayez plus tard.', details: null } } })
+    }
+    if (path === '/duels' && method === 'POST') return ok(duel(state.searchingPolls > 0 && !state.alone), 201)
     if (path === `/duels/${DUEL}`) return ok(duel(state.searchingPolls-- > 0))
 
     if (path === `/duels/${DUEL}/question`) {
-      if (state.failQuestionOnce) {
+      if (state.failQuestionOnce || state.failQuestionAt === state.answered + 1) {
         state.failQuestionOnce = false
+        state.failQuestionAt = null
         return route.fulfill({ status: 503, json: { error: { code: 'service_unavailable', message: 'Service momentanément indisponible.', details: null } } })
       }
       if (state.cancelled || state.answered >= total()) return conflict()
@@ -275,7 +311,7 @@ export async function mockGame(page: Page, options: Partial<GameOptions> = {}): 
       state.answered += 1
       state.log.push(correct)
       state.score += correct ? 143 : 0
-      state.opponent += 100
+      if (!state.inDaily && !state.alone) state.opponent += state.opponentPoints
       if (state.loseAnswerOnce) {
         state.loseAnswerOnce = false
         return route.abort('connectionfailed')
@@ -284,7 +320,7 @@ export async function mockGame(page: Page, options: Partial<GameOptions> = {}): 
       return ok({
         position: body.position, is_correct: correct, timed_out: body.answer_index === null, correct_index: 0,
         explanation: 'Explication de la réponse.', points: correct ? 143 : 0, elapsed_ms: 1000,
-        score: state.score, opponent_score: state.opponent, finished: state.answered >= total(),
+        score: state.score, opponent_score: state.inDaily || state.alone ? null : state.opponent, finished: state.answered >= total(),
       })
     }
 
@@ -300,7 +336,8 @@ export async function mockGame(page: Page, options: Partial<GameOptions> = {}): 
       }
       state.gift = Boolean(body.beneficiary)
 
-      return ok({ id: PURCHASE, status: 'pending', trail_id: 1, gift: state.gift, beneficiary: body.beneficiary ?? null, payment: payment('pending') }, 201)
+      // Le pseudo du proche n'est rendu qu'une fois le paiement réussi : nul à la création de l'achat.
+      return ok({ id: PURCHASE, status: 'pending', trail_id: 1, gift: state.gift, beneficiary: null, payment: payment('pending') }, 201)
     }
     if (path === `/payments/${PAYMENT}`) {
       if (state.paymentPolls-- > 0) return ok(payment('pending'))

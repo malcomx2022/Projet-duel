@@ -34,6 +34,7 @@ watch(() => props.sponsor?.logo_url, () => (broken.value = false))
       :class="compact ? 'h-6 w-18' : 'h-10 w-30'"
       @error="broken = true"
     />
-    <p class="font-titre text-sm text-kaolin/80">{{ sponsor.name }}</p>
+    <!-- Le logo porte déjà le nom (alt) : le texte n'est lu que sans logo, pour ne pas l'annoncer deux fois. -->
+    <p class="font-titre text-sm text-kaolin/80" :aria-hidden="sponsor.logo_url && !broken ? 'true' : undefined">{{ sponsor.name }}</p>
   </div>
 </template>

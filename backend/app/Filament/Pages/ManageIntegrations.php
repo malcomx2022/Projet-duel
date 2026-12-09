@@ -29,7 +29,7 @@ class ManageIntegrations extends Page implements HasTable
 
     protected static ?string $slug = 'integrations';
 
-    protected static ?int $navigationSort = -2; // après Webhooks, comme la démo
+    protected static ?int $navigationSort = -1; // Clés, Points d'accès, Webhooks, Intégrations, Journal des appels, État du système, Équipe et rôles, Réglages : l'ordre de la démo
 
     public static function canAccess(): bool
     {
@@ -73,7 +73,7 @@ class ManageIntegrations extends Page implements HasTable
                     ->badge()
                     ->formatStateUsing(fn (string $state): string => __("admin.integrations.modes.{$state}"))
                     ->color(fn (string $state): string => $state === 'production' ? 'success' : 'warning')
-                    ->placeholder('—'),
+                    ->placeholder(__('admin.none')),
                 TextColumn::make('tested_at')
                     ->label(__('admin.integrations.columns.tested_at'))
                     ->formatStateUsing(fn (string $state): string => Carbon::parse($state)->timezone(config('duel.timezone'))->format('d/m/Y H:i'))

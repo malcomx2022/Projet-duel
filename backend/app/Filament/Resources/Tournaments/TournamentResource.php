@@ -37,7 +37,7 @@ class TournamentResource extends Resource
 
     protected static ?string $recordTitleAttribute = 'name';
 
-    protected static ?int $navigationSort = 5; // après Import en lot
+    protected static ?int $navigationSort = 5; // Questions, Import en lot, Traductions, Saisons, Tournois, Signalements : l'ordre de la démo
 
     protected static bool $hasTitleCaseModelLabel = false;
 
@@ -135,6 +135,7 @@ class TournamentResource extends Resource
                     ->placeholder(__('admin.none')),
                 TextColumn::make('entries_count')
                     ->label(__('admin.tournaments.entries'))
+                    ->numeric() // « 8 420 », comme la démo
                     ->alignEnd(),
                 TextColumn::make('prize')
                     ->label(__('admin.tournaments.prize'))
@@ -146,7 +147,7 @@ class TournamentResource extends Resource
                     ->formatStateUsing(fn (string $state): string => __("admin.tournaments.statuses.{$state}"))
                     ->color(fn (string $state): string => match ($state) {
                         'live' => 'success',
-                        'scheduled' => 'warning',
+                        'scheduled' => 'info', // couleurs de la démo (ST)
                         default => 'gray',
                     }),
             ])

@@ -1,7 +1,7 @@
 <script setup lang="ts">
-import { computed, onBeforeUnmount, onMounted, ref } from 'vue'
+import { computed, nextTick, onBeforeUnmount, onMounted, ref } from 'vue'
 import { useI18n } from 'vue-i18n'
-import { useRoute } from 'vue-router'
+import { useRoute, useRouter } from 'vue-router'
 import { ApiError, errorMessage } from '../api'
 import DuelResult from '../components/DuelResult.vue'
 import Icone from '../components/Icone.vue'
@@ -18,6 +18,7 @@ const POLL_MS = 2000
 
 const { t } = useI18n()
 const route = useRoute()
+const router = useRouter()
 
 const phase = ref<Phase>('lobby')
 const duel = ref<DuelState | null>(null)
@@ -28,6 +29,9 @@ const locked = ref(false)
 const log = ref<boolean[]>([])
 const error = ref('')
 const remaining = ref(0)
+// Focus : sur l'énoncé à chaque question, sur « Question suivante » après la réponse (les réponses, désactivées, le perdent).
+const promptEl = ref<HTMLElement | null>(null)
+const nextButton = ref<HTMLButtonElement | null>(null)
 
 let ticker: number | undefined
 let poller: number | undefined
@@ -45,6 +49,12 @@ onMounted(() => {
   else if (route.query.mode === 'daily') void begin({ mode: 'daily' })
   // Depuis le bloc Tournoi de l'accueil. Le serveur décide si la partie peut commencer, ou donne celle à reprendre.
   else if (Number(route.query.tournament) > 0) void begin({ tournament: Number(route.query.tournament) })
+  // « Lancer un duel » de l'accueil : le duel part tout de suite. La requête est retirée de l'adresse, pour qu'un
+  // rechargement ou un retour ne relance pas un duel de plus.
+  else if (route.query.start) {
+    void router.replace({ name: 'duel' })
+    void begin()
+  }
 })
 
 const timeShare = computed(() => (question.value ? (remaining.value / (question.value.seconds * 1000)) * 100 : 0))
@@ -123,6 +133,8 @@ async function loadQuestion(): Promise<void> {
     locked.value = false
     phase.value = 'playing'
     startTimer(next.remaining_ms)
+    await nextTick()
+    promptEl.value?.focus()
   } catch (e) {
     if (!alive) return
     // 409 : plus de question pour moi. Le duel est fini, ou mon adversaire joue encore.
@@ -193,6 +205,8 @@ async function submit(index: number | null): Promise<void> {
     log.value.push(answer.is_correct)
     duel.value.me.score = answer.score
     if (duel.value.opponent && answer.opponent_score !== null) duel.value.opponent.score = answer.opponent_score
+    await nextTick()
+    nextButton.value?.focus()
   } catch (e) {
     // 409 : le serveur a déjà clos cette question (réponse déjà reçue, ou temps dépassé). On se recale sur lui.
     if (e instanceof ApiError && e.status === 409) return resync()
@@ -262,7 +276,8 @@ function answerClass(index: number): string {
       </div>
     </div>
     <div v-else class="flex justify-between items-center gap-3">
-      <span class="text-xs text-kaolin/70">{{ duel.mode === 'daily' ? t('home.daily') : duel.mode === 'tournament' ? t('tournament.title') : t('duel.solo') }}</span>
+      <!-- Titre maïs comme dans la démo ; la phrase de la partie jouée seul reste en petit texte. -->
+      <span :class="duel.mode === 'daily' || duel.mode === 'tournament' ? 'font-titre text-mais' : 'text-xs text-kaolin/70'">{{ duel.mode === 'daily' ? t('home.daily') : duel.mode === 'tournament' ? t('tournament.title') : t('duel.solo') }}</span>
       <span class="font-titre text-xl num" data-testid="my-score">{{ duel.me.score }}</span>
     </div>
 
@@ -280,13 +295,20 @@ function answerClass(index: number): string {
       <div class="h-full rayures rounded-full" :style="{ width: `${timeShare}%` }"></div>
     </div>
 
-    <!-- aria-live : un lecteur d'écran annonce chaque nouvelle question sans que le joueur ait à la chercher. -->
-    <div class="cousu bg-kaolin text-nuit rounded-2xl px-5 py-6 mt-4 pose" aria-live="polite">
-      <div class="text-[11px] uppercase tracking-widest font-bold text-rouge">
+    <!-- Focus sur la carte à chaque question : un lecteur d'écran la lit (numéro, thème, énoncé), y compris la première,
+         qu'une zone aria-live n'annonçait pas, et le clavier repart de là au lieu du haut de la page. -->
+    <div
+      ref="promptEl"
+      tabindex="-1"
+      role="group"
+      aria-labelledby="question-label question-prompt"
+      class="cousu bg-kaolin text-nuit rounded-2xl px-5 py-6 mt-4 pose outline-none"
+    >
+      <div id="question-label" class="text-[11px] uppercase tracking-widest font-bold text-rouge">
         {{ question.decisive ? t('duel.decisive') : t('duel.question', { position: question.position, total: question.total }) }}
         · {{ t(`themes.${question.theme}`) }}
       </div>
-      <h2 class="text-xl font-bold mt-1 leading-snug">{{ question.prompt }}</h2>
+      <h2 id="question-prompt" class="text-xl font-bold mt-1 leading-snug">{{ question.prompt }}</h2>
     </div>
 
     <div class="mt-4 space-y-2">
@@ -310,12 +332,13 @@ function answerClass(index: number): string {
         <span>{{ result.timed_out ? t('duel.timeUp') : result.is_correct ? t('duel.good', { points: result.points }) : t('duel.bad') }}</span>
       </div>
       <p v-if="result.explanation" class="text-sm mt-2 text-kaolin/90">{{ result.explanation }}</p>
-      <button type="button" class="btn bg-mais text-nuit w-full py-3 mt-3" @click="next">
+      <button ref="nextButton" type="button" class="btn bg-mais text-nuit w-full py-3 mt-3" @click="next">
         {{ result.finished || question.position >= question.total ? t('duel.seeResult') : t('duel.next') }}
       </button>
     </div>
 
-    <div v-else-if="error" class="mt-4 bg-indigo rounded-2xl p-4" role="alert">
+    <!-- Pas « v-else » : la question suivante peut échouer à charger alors que la correction précédente est encore affichée. -->
+    <div v-if="error" class="mt-4 bg-indigo rounded-2xl p-4" role="alert">
       <p class="text-sm">{{ error }}</p>
       <button type="button" class="btn bg-mais text-nuit w-full py-3 mt-3" @click="resync">{{ t('common.retry') }}</button>
     </div>

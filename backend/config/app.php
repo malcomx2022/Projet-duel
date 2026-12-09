@@ -78,7 +78,7 @@ return [
     |
     */
 
-    'locale' => env('APP_LOCALE', 'en'),
+    'locale' => env('APP_LOCALE', 'fr'), // l'administration n'existe qu'en français (lang/fr)
 
     'fallback_locale' => env('APP_FALLBACK_LOCALE', 'en'),
 

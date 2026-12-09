@@ -44,7 +44,7 @@ class TrailResource extends Resource
 
     protected static ?string $slug = 'trails';
 
-    protected static ?int $navigationSort = 3; // Sponsors, Lots, Parcours, Paiements : l'ordre de la démo
+    protected static ?int $navigationSort = 5; // Sponsors, Commerçants, Coupons, Lots, Parcours, Paiements : l'ordre de la démo
 
     /** Icônes de design/icones.svg qui conviennent à un parcours. */
     private const ICONS = ['chemin', 'porte', 'arbre', 'pirogue', 'case', 'tata', 'masque', 'tambour', 'calebasse', 'soleil'];
@@ -279,7 +279,9 @@ class TrailResource extends Resource
             ->columns([
                 TextColumn::make('fr.name')
                     ->label(__('admin.trails.trail_column'))
-                    ->weight(FontWeight::Bold),
+                    ->weight(FontWeight::Bold)
+                    // Le champ « Rechercher » de la démo : sur le nom français du parcours.
+                    ->searchable(query: fn (Builder $query, string $search): Builder => $query->whereHas('fr', fn (Builder $text) => $text->where('name', 'ilike', "%{$search}%"))),
                 TextColumn::make('type')
                     ->label(__('admin.trails.type'))
                     ->formatStateUsing(fn (string $state): string => __("admin.trails.types.{$state}")),
@@ -293,12 +295,14 @@ class TrailResource extends Resource
                     ->alignEnd(),
                 TextColumn::make('sales_count')
                     ->label(__('admin.trails.sales'))
+                    ->numeric() // « 8 420 », comme la démo
                     ->alignEnd(),
                 TextColumn::make('creator.name')
                     ->label(__('admin.trails.creator_column'))
                     ->placeholder(__('admin.none')),
                 TextColumn::make('creator_share_percent')
                     ->label(__('admin.trails.share'))
+                    ->numeric() // « 8 420 », comme la démo
                     ->alignEnd(),
                 TextColumn::make('creator_due')
                     ->label(__('admin.trails.due'))

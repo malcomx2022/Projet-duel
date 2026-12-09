@@ -70,7 +70,7 @@ onMounted(load)
   <p v-else-if="!trail" class="text-center pt-8 text-kaolin/70" role="status">{{ t('common.loading') }}</p>
 
   <template v-else>
-    <RouterLink :to="{ name: 'parcours' }" class="text-sm underline text-kaolin/75">{{ t('trails.back') }}</RouterLink>
+    <RouterLink :to="{ name: 'parcours' }" class="inline-flex items-center min-h-11 text-sm underline text-kaolin/75">{{ t('trails.back') }}</RouterLink>
     <h2 class="font-titre text-2xl leading-tight mt-2">{{ trail.name }}</h2>
 
     <!-- Ce que la dernière validation a donné. -->

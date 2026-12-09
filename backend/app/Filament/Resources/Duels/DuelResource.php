@@ -137,8 +137,7 @@ class DuelResource extends Resource
                     ->badge()
                     ->color(fn (string $state): string => match ($state) {
                         'suspect' => 'danger',
-                        'cancelled' => 'gray',
-                        default => 'success',
+                        default => 'gray', // terminé ou annulé : couleurs de la démo (ST)
                     }),
             ])
             ->filters([

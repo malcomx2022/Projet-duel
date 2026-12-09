@@ -29,7 +29,7 @@ class QuestionReportResource extends Resource
 
     protected static ?string $slug = 'reports';
 
-    protected static ?int $navigationSort = 3; // Questions, Saisons, Signalements : l'ordre de la démo
+    protected static ?int $navigationSort = 6; // Questions, Import en lot, Traductions, Saisons, Tournois, Signalements : l'ordre de la démo
 
     public static function getNavigationGroup(): ?string
     {
@@ -129,7 +129,7 @@ class QuestionReportResource extends Resource
                     ->state(fn (Question $record): string => $record->reports->contains('status', 'open') ? 'open' : 'handled')
                     ->formatStateUsing(fn (string $state): string => __("admin.reports.statuses.{$state}"))
                     ->badge()
-                    ->color(fn (string $state): string => $state === 'open' ? 'warning' : 'gray'),
+                    ->color(fn (string $state): string => $state === 'open' ? 'warning' : 'success'), // Traité en vert, comme la démo
             ])
             ->filters([
                 SelectFilter::make('report_status')

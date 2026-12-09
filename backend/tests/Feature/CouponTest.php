@@ -145,10 +145,10 @@ it('suspend puis réactive un coupon, au journal', function () {
     $this->actingAs(cpMember(), 'admin');
     $coupon = cpCoupon();
 
-    Livewire::test(ManageCoupons::class)->callAction(TestAction::make('toggle')->table($coupon))->assertNotified('Coupon suspendu');
+    Livewire::test(ManageCoupons::class)->callAction(TestAction::make('suspend')->table($coupon))->assertNotified('Coupon suspendu');
     expect($coupon->refresh()->status)->toBe('suspended');
 
-    Livewire::test(ManageCoupons::class)->callAction(TestAction::make('toggle')->table($coupon))->assertNotified('Coupon réactivé');
+    Livewire::test(ManageCoupons::class)->callAction(TestAction::make('reactivate')->table($coupon))->assertNotified('Coupon réactivé');
     expect($coupon->refresh()->status)->toBe('active')
         ->and(AuditLog::where('action', 'coupon.updated')->count())->toBe(2);
 });
@@ -374,7 +374,7 @@ it('refuse « Suspendre » à qui n\'a pas le droit, même appelé sans passer p
 
     $this->actingAs(cpMember(AdminRole::Support), 'admin');
 
-    expect(fn () => $table->getAction('toggle')->record($coupon)->call())
+    expect(fn () => $table->getAction('suspend')->record($coupon)->call())
         ->toThrow(fn (HttpException $refusal) => expect($refusal->getStatusCode())->toBe(403))
         ->and($coupon->refresh()->status)->toBe('active');
 });

@@ -416,7 +416,7 @@ paths:
   /cards:
     get:
       summary: Carnet de cartes
-      description: Les douze cartes du jeu. Une victoire en donne une ; les cartes exclusives ne se gagnent qu'en parcours.
+      description: Toutes les cartes du jeu (quatorze au lancement, dont quatre exclusives). Une victoire en donne une ; les cartes exclusives ne se gagnent qu'en parcours.
       operationId: getCards
       security:
         - bearer: []

@@ -11,6 +11,10 @@ const { t, locale } = useI18n()
 const route = useRoute()
 const session = useSession()
 
+// Onglet actif, y compris sur les écrans qui en dépendent (défi par lien, étapes d'un parcours).
+const active = (name: string): boolean =>
+  route.name === name || (name === 'duel' && route.name === 'defi') || (name === 'parcours' && route.name === 'parcours-etapes')
+
 const otherLocale = computed<Locale>(() => (locale.value === 'fr' ? 'en' : 'fr'))
 
 /**
@@ -42,7 +46,7 @@ async function switchLocale(): Promise<void> {
           v-if="locales.length > 1"
           type="button"
           class="min-w-11 min-h-11 text-xs font-bold border-2 border-kaolin/40 rounded-lg px-2 py-1 hover:border-mais"
-          :aria-label="t('shell.language')"
+          :aria-label="t('shell.language', { code: otherLocale.toUpperCase() })"
           @click="switchLocale"
         >
           {{ otherLocale.toUpperCase() }}
@@ -62,7 +66,8 @@ async function switchLocale(): Promise<void> {
             :key="item.name"
             :to="{ name: item.name }"
             class="flex flex-col items-center gap-1 py-2"
-            :class="route.name === item.name || (item.name === 'duel' && route.name === 'defi') || (item.name === 'parcours' && route.name === 'parcours-etapes') ? 'text-mais' : 'text-kaolin/65'"
+            :class="active(item.name) ? 'text-mais' : 'text-kaolin/65'"
+            :aria-current="active(item.name) ? 'page' : undefined"
           >
             <Icone :nom="item.icon" class="w-6 h-6" />
             <span class="text-[11px] font-bold">{{ t(`nav.${item.name}`) }}</span>

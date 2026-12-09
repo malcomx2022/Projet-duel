@@ -26,7 +26,7 @@ class AdminUserResource extends Resource
 
     protected static ?string $recordTitleAttribute = 'name';
 
-    protected static ?int $navigationSort = 1; // Équipe et rôles puis Réglages, comme la démo
+    protected static ?int $navigationSort = 2; // Clés, Points d'accès, Webhooks, Intégrations, Journal des appels, État du système, Équipe et rôles, Réglages : l'ordre de la démo
 
     // Sans cela, Filament titre la page « Équipe Et Rôles ».
     protected static bool $hasTitleCaseModelLabel = false;

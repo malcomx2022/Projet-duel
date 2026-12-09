@@ -23,7 +23,7 @@ class QuestionImportResource extends Resource
     protected static ?string $slug = 'question-imports';
 
     // Après Signalements : l'ordre de la démo (Questions, Import en lot, …) demanderait de renuméroter les autres modules.
-    protected static ?int $navigationSort = 4;
+    protected static ?int $navigationSort = 2; // Questions, Import en lot, Traductions, Saisons, Tournois, Signalements : l'ordre de la démo
 
     protected static bool $hasTitleCaseModelLabel = false;
 

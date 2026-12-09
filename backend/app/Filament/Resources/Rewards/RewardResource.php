@@ -31,7 +31,7 @@ class RewardResource extends Resource
 
     protected static ?string $recordTitleAttribute = 'label';
 
-    protected static ?int $navigationSort = 2; // après Sponsors, comme la démo
+    protected static ?int $navigationSort = 4; // Sponsors, Commerçants, Coupons, Lots, Parcours, Paiements : l'ordre de la démo
 
     public static function getNavigationGroup(): ?string
     {
@@ -109,8 +109,8 @@ class RewardResource extends Resource
                     ->formatStateUsing(fn (string $state): string => __("admin.rewards.statuses.{$state}"))
                     ->color(fn (string $state): string => match ($state) {
                         'delivered' => 'success',
-                        'assigned' => 'warning',
-                        default => 'gray',
+                        'assigned' => 'info', // couleurs de la démo (ST)
+                        default => 'warning', // à attribuer
                     }),
             ])
             ->filters([
@@ -140,7 +140,8 @@ class RewardResource extends Resource
                 Action::make('deliver')
                     ->label(__('admin.rewards.deliver'))
                     ->color('success')
-                    ->visible(fn (Reward $record): bool => auth('admin')->user()->can('deliver', $record))
+                    // Gagnant qui a supprimé son compte : plus de remise possible, seulement « Retirer l'attribution ».
+                    ->visible(fn (Reward $record): bool => auth('admin')->user()->can('deliver', $record) && ! $record->winner?->trashed())
                     ->requiresConfirmation()
                     ->action(fn (Reward $record) => self::attempt(fn () => app(Rewards::class)->deliver($record), 'deliver_done')),
                 Action::make('unassign')

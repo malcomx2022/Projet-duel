@@ -217,14 +217,14 @@ it('additionne les sponsors payés de la saison en cours, et eux seuls', functio
     Sponsor::create(['name' => 'A', 'tier' => 'gold', 'amount' => 750000, 'season_id' => $season->id, 'status' => 'signed']);   // pas encore payé
     Sponsor::create(['name' => 'E', 'tier' => 'bronze', 'amount' => 100000, 'season_id' => $other->id, 'status' => 'paid']);    // autre saison
 
-    expect(app(Dashboard::class)->revenue())->toBe(['season' => 'Vodun', 'sponsors' => 400000, 'payments' => 0, 'merchants' => 0]);
+    expect(app(Dashboard::class)->revenue())->toBe(['season' => 'Vodun', 'sponsors' => 400000, 'trails' => 0, 'game' => 0, 'merchants' => 0, 'total' => 400000]);
 
     $this->actingAs(dbMember(AdminRole::Sales), 'admin');
     Livewire::test(RevenueStats::class)->assertSee(['Revenus de la saison', 'Sponsors encaissés', '400 000 FCFA', 'Vodun']);
 });
 
 it('affiche zéro sans saison en cours', function () {
-    expect(app(Dashboard::class)->revenue())->toBe(['season' => null, 'sponsors' => 0, 'payments' => 0, 'merchants' => 0]);
+    expect(app(Dashboard::class)->revenue())->toBe(['season' => null, 'sponsors' => 0, 'trails' => 0, 'game' => 0, 'merchants' => 0, 'total' => 0]);
 
     $this->actingAs(dbMember(), 'admin');
     Livewire::test(RevenueStats::class)->assertSee(['0 FCFA', 'Aucune saison en cours']);

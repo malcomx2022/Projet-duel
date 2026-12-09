@@ -25,8 +25,8 @@ class SystemHealth
             $this->reverb(),
             $this->database(),
             $this->queue(),
+            $this->payments(), // l'agrégateur avant la sauvegarde, comme la démo
             $this->backup(),
-            $this->payments(),
         ];
     }
 

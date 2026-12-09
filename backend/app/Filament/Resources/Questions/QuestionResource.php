@@ -35,7 +35,7 @@ class QuestionResource extends Resource
 
     protected static ?string $slug = 'questions';
 
-    protected static ?int $navigationSort = 1; // Questions, Saisons, Signalements : l'ordre de la démo
+    protected static ?int $navigationSort = 1; // Questions, Import en lot, Traductions, Saisons, Tournois, Signalements : l'ordre de la démo
 
     private const STATUSES = ['draft', 'pending', 'published', 'retired'];
 
@@ -120,10 +120,6 @@ class QuestionResource extends Resource
                     ->label(__('admin.questions.correct_number'))
                     ->options([1 => '1', 2 => '2', 3 => '3', 4 => '4'])
                     ->required(),
-                Select::make('difficulty')
-                    ->label(__('admin.questions.difficulty'))
-                    ->options([1 => '1', 2 => '2', 3 => '3'])
-                    ->required(),
                 Textarea::make('fr.explanation')
                     ->label(__('admin.questions.explanation'))
                     ->maxLength(500)
@@ -136,6 +132,10 @@ class QuestionResource extends Resource
                     ->label(__('admin.questions.event'))
                     ->options(collect(config('duel.events'))->mapWithKeys(fn (string $event) => [$event => __("admin.events.{$event}")])->all())
                     ->placeholder(__('admin.events.permanent')),
+                Select::make('difficulty')
+                    ->label(__('admin.questions.difficulty'))
+                    ->options([1 => '1', 2 => '2', 3 => '3'])
+                    ->required(), // après l'événement, comme la démo
                 TextInput::make('source')
                     ->label(__('admin.questions.source'))
                     ->helperText(__('admin.questions.source_help'))

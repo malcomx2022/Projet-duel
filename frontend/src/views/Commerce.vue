@@ -141,7 +141,7 @@ onMounted(load)
 
     <div v-if="refusal" role="alert" class="mt-4 bg-rouge text-kaolin rounded-lg px-3 py-2 text-sm font-semibold">
       <p>{{ refusal.message }}</p>
-      <RouterLink v-if="refusal.reason === 'phone_unverified'" :to="{ name: 'telephone' }" class="inline-block underline py-2">{{ t('merchant.verifyPhone') }}</RouterLink>
+      <RouterLink v-if="refusal.reason === 'phone_unverified'" :to="{ name: 'telephone' }" class="inline-flex items-center min-h-11 underline">{{ t('merchant.verifyPhone') }}</RouterLink>
     </div>
 
     <h2 class="text-[11px] uppercase tracking-widest text-mais font-bold mt-5">{{ t('merchant.coupons') }}</h2>

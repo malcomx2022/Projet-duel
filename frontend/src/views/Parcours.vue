@@ -117,7 +117,7 @@ onMounted(() => {
           <template v-else>
             <div class="flex items-center justify-between gap-3">
               <span class="font-titre text-2xl num text-mais">{{ money(trail.display_price ?? trail.price, locale) }}</span>
-              <button v-if="canBuy" type="button" :disabled="busy !== null" class="btn bg-kaolin text-nuit px-6 py-2 disabled:opacity-60" @click="buy(trail)">
+              <button v-if="canBuy" type="button" :disabled="busy !== null" class="btn bg-kaolin text-nuit min-h-11 px-6 py-2 disabled:opacity-60" @click="buy(trail)">
                 {{ busy === trail.id && giftFor !== trail.id ? t('trails.buying') : t('trails.buy') }}
               </button>
             </div>

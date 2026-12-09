@@ -13,18 +13,23 @@ test('duel complet : recherche, sept questions, résultat, partage', async ({ pa
   const game = await mockGame(page, { searchingPolls: 1 })
   await page.goto('/')
 
+  // Comme dans la démo, « Lancer un duel » de l'accueil lance le duel : pas d'avant-duel à traverser.
   await page.getByRole('link', { name: 'Lancer un duel' }).click()
-  await expect(page.getByRole('heading', { name: 'Prêt pour un duel ?' })).toBeVisible()
-  await page.getByRole('button', { name: 'Lancer un duel' }).click()
   await expect(page.getByText("Recherche d'un adversaire…")).toBeVisible()
+  await expect(page.getByRole('heading', { name: 'Prêt pour un duel ?' })).toHaveCount(0)
+  await expect(page).toHaveURL(/#\/duel$/) // un rechargement ne relance pas de duel
 
   for (let position = 1; position <= 7; position++) {
     await expect(page.getByText(`Question ${position}/7 · Histoire`)).toBeVisible()
     await expect(page.getByRole('progressbar', { name: 'Temps restant' })).toBeVisible()
+    // Le focus est sur la question : le clavier et le lecteur d'écran repartent de là.
+    await expect(page.getByRole('group', { name: new RegExp(`Question ${position}/7`) })).toBeFocused()
     await page.getByRole('button', rightAnswer).click()
 
     // La correction n'apparaît qu'après la réponse, avec les scores des deux joueurs.
     await expect(page.getByText('Bonne réponse · +143')).toBeVisible()
+    // Les réponses désactivées perdent le focus : il passe au bouton suivant.
+    await expect(page.getByRole('button', { name: position < 7 ? 'Question suivante' : 'Voir le résultat' })).toBeFocused()
     await expect(page.getByText('Explication de la réponse.')).toBeVisible()
     await expect(page.getByTestId('my-score')).toHaveText(String(position * 143))
     await expect(page.getByTestId('opponent-score')).toHaveText(String(position * 100))
@@ -33,6 +38,7 @@ test('duel complet : recherche, sept questions, résultat, partage', async ({ pa
 
   // H2 : résultat et partage
   await expect(page.getByRole('heading', { name: 'Victoire' })).toBeVisible()
+  await expect(page.getByRole('heading', { name: 'Victoire' })).toBeFocused() // annoncé aux lecteurs d'écran
   await expect(page.getByTestId('final-score')).toHaveText('1001')
   await expect(page.getByText('Adjoa_B 700')).toBeVisible()
   await expect(page.getByText('+16')).toBeVisible()
@@ -46,6 +52,63 @@ test('duel complet : recherche, sept questions, résultat, partage', async ({ pa
   expect(decodeURIComponent(share!)).toContain('http://localhost:5173/#/defi/01jd0000000000000000000001-a')
 
   expect(game.to(`${duelPath}/answers`)).toHaveLength(7)
+})
+
+test('égalité : ni carte ni niveau gagné', async ({ page }) => {
+  await signedIn(page)
+  await mockGame(page, { opponentPoints: 143 })
+  await page.goto('/#/duel')
+  await page.getByRole('button', { name: 'Lancer un duel' }).click()
+
+  for (let position = 1; position <= 7; position++) {
+    await page.getByRole('button', rightAnswer).click()
+    await page.getByRole('button', { name: position < 7 ? 'Question suivante' : 'Voir le résultat' }).click()
+  }
+
+  await expect(page.getByRole('heading', { name: 'Égalité' })).toBeVisible()
+  await expect(page.getByText('Adjoa_B 1001')).toBeVisible()
+  await expect(page.getByText('Nouvelle carte')).toHaveCount(0)
+  await expect(page.getByRole('button', { name: 'Revanche' })).toBeVisible()
+})
+
+test('personne à affronter : la partie est enregistrée pour le prochain joueur', async ({ page }) => {
+  await signedIn(page)
+  await mockGame(page, { alone: true })
+  await page.goto('/#/duel')
+  await page.getByRole('button', { name: 'Lancer un duel' }).click()
+
+  for (let position = 1; position <= 7; position++) {
+    await page.getByRole('button', rightAnswer).click()
+    await page.getByRole('button', { name: position < 7 ? 'Question suivante' : 'Voir le résultat' }).click()
+  }
+
+  await expect(page.getByRole('heading', { name: 'Partie enregistrée' })).toBeVisible()
+  await expect(page.getByText("Pas encore d'adversaire")).toBeVisible()
+  await expect(page.getByRole('button', { name: 'Lancer un duel' })).toBeVisible()
+})
+
+test('pas assez de questions (503) : l\'avant-duel affiche le refus du serveur', async ({ page }) => {
+  await signedIn(page)
+  await mockGame(page, { startStatus: 503 })
+  await page.goto('/#/duel')
+  await page.getByRole('button', { name: 'Lancer un duel' }).click()
+
+  await expect(page.getByRole('alert')).toHaveText('Pas assez de questions pour un duel. Réessayez plus tard.')
+  await expect(page.getByRole('button', { name: 'Lancer un duel' })).toBeEnabled()
+})
+
+test('la question suivante ne se charge pas : l\'erreur est visible, et Réessayer reprend', async ({ page }) => {
+  await signedIn(page)
+  await mockGame(page, { failQuestionAt: 2 })
+  await page.goto('/#/duel')
+  await page.getByRole('button', { name: 'Lancer un duel' }).click()
+
+  await page.getByRole('button', rightAnswer).click()
+  await page.getByRole('button', { name: 'Question suivante' }).click()
+  await expect(page.getByRole('alert')).toContainText('Service momentanément indisponible.')
+
+  await page.getByRole('button', { name: 'Réessayer' }).click()
+  await expect(page.getByText('Question 2/7')).toBeVisible()
 })
 
 test('temps écoulé : la question se ferme seule et le serveur en est informé', async ({ page }) => {
@@ -135,16 +198,47 @@ test('accueil : série, défi du jour, changement de ville', async ({ page }) =>
   await page.goto('/')
 
   await expect(page.getByText('3 jours')).toBeVisible()
-  await expect(page.getByText('2/12')).toBeVisible()
+  await expect(page.getByText('2/14')).toBeVisible()
   await expect(page.getByText('5 questions, les mêmes pour tous')).toBeVisible()
 
   await page.getByLabel('Ma ville').selectOption('Paris')
   await expect(page.getByLabel('Ma ville')).toHaveValue('Paris')
   expect(game.calls.find((call) => call.method === 'PATCH')).toMatchObject({ path: '/me', body: { city: 'Paris' } })
 
+  // Le défi du jour : seul, ses 5 questions, et son propre écran de fin (ni niveau, ni carte, ni lien de défi).
   await page.getByTestId('daily').click()
-  await expect(page.getByText('Question 1/7')).toBeVisible()
   expect(game.to('/duels')[0].body).toEqual({ mode: 'daily' })
+  await expect(page.getByText('Défi du jour', { exact: true })).toBeVisible()
+  for (let position = 1; position <= 5; position++) {
+    await expect(page.getByText(`Question ${position}/5`)).toBeVisible()
+    await page.getByRole('button', rightAnswer).click()
+    await page.getByRole('button', { name: position < 5 ? 'Question suivante' : 'Voir le résultat' }).click()
+  }
+  await expect(page.getByRole('heading', { name: 'Défi terminé' })).toBeVisible()
+  await expect(page.getByTestId('final-score')).toHaveText('715')
+  await expect(page.getByText('+72')).toBeVisible() // points de la ville : le score divisé par 10
+  await expect(page.getByText('Niveau', { exact: true })).toHaveCount(0)
+  await expect(page.getByRole('link', { name: 'Défier un ami sur WhatsApp' })).toHaveCount(0)
+})
+
+test('accueil : le défi du jour ne se charge pas, l\'erreur reste à sa place avec Réessayer', async ({ page }) => {
+  await signedIn(page)
+  await mockGame(page)
+  let failures = 1
+  await page.route('**/api/v1/daily-challenge', (route) =>
+    failures-- > 0
+      ? route.fulfill({ status: 503, json: { error: { code: 'service_unavailable', message: 'Service momentanément indisponible.', details: null } } })
+      : route.fallback(),
+  )
+  await page.goto('/')
+
+  const daily = page.getByTestId('daily')
+  await expect(daily).toHaveAttribute('role', 'alert')
+  await expect(daily).toContainText('Service momentanément indisponible.')
+  await expect(page.getByLabel('Ma ville')).toBeVisible() // le reste de l'accueil est là
+
+  await daily.getByRole('button', { name: 'Réessayer' }).click()
+  await expect(page.getByText('5 questions, les mêmes pour tous')).toBeVisible()
 })
 
 // --- H4 : ligues et carnet ---
@@ -162,6 +256,7 @@ test('ligues : la ville du joueur est mise en avant, et on bascule vers la diasp
 
   await page.getByRole('tab', { name: 'Diaspora' }).click()
   await expect(rows).toHaveCount(4)
+  await expect(page.getByRole('tabpanel', { name: 'Diaspora' })).toBeVisible()
   await expect(rows.first()).toContainText('Lagos')
   await expect(page.getByRole('listitem').filter({ hasText: 'Paris' })).toBeVisible()
   expect(game.calls.map((call) => call.path)).toContain('/leaderboards/cities?kind=diaspora')
@@ -176,17 +271,33 @@ test('ligues : un joueur de la diaspora arrive sur sa ligue', async ({ page }) =
   await expect(page.getByRole('listitem').filter({ hasText: 'Paris' })).toHaveAttribute('aria-current', 'true')
 })
 
-test('carnet : douze cartes, les gagnées nommées, les exclusives marquées « Parcours »', async ({ page }) => {
+test('ligues : les flèches du clavier passent d\'un onglet à l\'autre', async ({ page }) => {
+  await signedIn(page)
+  await mockGame(page)
+  await page.goto('/#/ligues')
+
+  const villes = page.getByRole('tab', { name: 'Villes' })
+  await expect(villes).toHaveAttribute('tabindex', '0')
+  await expect(page.getByRole('tab', { name: 'Diaspora' })).toHaveAttribute('tabindex', '-1')
+  await villes.focus()
+  await page.keyboard.press('ArrowRight')
+
+  await expect(page.getByRole('tab', { name: 'Diaspora' })).toBeFocused()
+  await expect(page.getByRole('tab', { name: 'Diaspora' })).toHaveAttribute('aria-selected', 'true')
+  await expect(page.getByRole('listitem').first()).toContainText('Lagos')
+})
+
+test('carnet : quatorze cartes, les gagnées nommées, les exclusives marquées « Parcours »', async ({ page }) => {
   await signedIn(page)
   await mockGame(page)
   await page.goto('/#/carnet')
 
   const cards = page.getByRole('listitem')
-  await expect(cards).toHaveCount(12)
+  await expect(cards).toHaveCount(14)
   await expect(page.locator('[data-owned="true"]')).toHaveCount(2)
   await expect(page.getByText('Carte cauri')).toBeVisible()
   await expect(page.getByText('Carte requin')).toHaveCount(0) // pas encore gagnée : son nom reste caché
-  await expect(page.getByText('Parcours', { exact: true })).toHaveCount(3) // l'onglet et les deux cartes exclusives
+  await expect(page.getByText('Parcours', { exact: true })).toHaveCount(5) // l'onglet et les quatre cartes exclusives
 })
 
 // --- H5 : erreurs ---

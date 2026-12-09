@@ -92,7 +92,7 @@ const togglePush = (event: Event): Promise<void> =>
     </template>
     <p v-else class="mt-1 text-sm text-kaolin/85">
       {{ t('notifications.smsNeedsPhone') }}
-      <RouterLink :to="{ name: 'telephone' }" class="inline-block underline font-bold py-2">{{ t('phone.title') }}</RouterLink>
+      <RouterLink :to="{ name: 'telephone' }" class="inline-flex items-center min-h-11 underline font-bold">{{ t('phone.title') }}</RouterLink>
     </p>
 
     <template v-if="registration">

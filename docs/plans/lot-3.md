@@ -550,3 +550,31 @@ Toujours non vérifié :
 - Chaque module a sa liste d'écarts avec `demo/admin/index.html`.
 - Aucun chiffre du tableau de bord n'est écrit en dur.
 - Le compte rendu liste ce qui est testé, ce qui ne l'est pas, les décisions prises seul et les questions ouvertes.
+
+## Revue des écrans du 8 décembre 2026 : écarts de l'administration
+
+Revue point par point des 27 modules contre `demo/admin/index.html`. Ce qui était un défaut est corrigé (branche `revue/ecrans-defauts`). Ce qui suit reste volontairement différent de la démo.
+
+**Corrigé**
+- Menu : rangs distincts, dans l'ordre exact de `GROUPS`. Le lot 8 avait placé Import en lot, Tournois, Commerçants et Coupons ailleurs « pour ne pas renuméroter » ; c'est rattrapé.
+- Couleurs des statuts : la correspondance de `ST` est tenue (ok vert, warn jaune, bad rouge, info bleu, idle gris).
+- Tableau de bord : les trois compteurs « À traiter » manquants, et les revenus en total plus quatre sources (sponsors, parcours, commerçants, achats dans le jeu).
+- Libellés et formats : mode « Tournoi », titre « Journal des appels », détail du Journal en français, séparateurs de milliers, listes vides « Aucune ligne ne correspond. », moyen de paiement en clair, devise lue.
+- Comportements : coupon expiré sans action et bascule relue sous verrou, gagnant d'un compte supprimé affiché, recherche des Parcours, recherche du Journal sur le libellé et l'auteur, « Dernier usage » remis à zéro par Régénérer, message d'échec de la copie du bilan, ordre des champs de Saisons et de Questions.
+- Langue par défaut du serveur : `fr` (il n'y a pas de `lang/en/admin.php`).
+
+**Écarts gardés, propres à Filament ou voulus**
+- Filtres : un filtre déroulant par statut, sans les pastilles « Statut · N », et une recherche sur une ou deux colonnes au lieu de toute la ligne.
+- Descriptions allongées d'une phrase : Import en lot (l'auteur ne valide pas ses questions), Tournois (ouverture et clôture automatiques), Notifications (seulement les joueurs qui ont donné leur accord). Elles disent une règle du jeu.
+- Tournois : champ Saison obligatoire, pour rattacher le classement.
+- Ligues : « Clore la saison » mène au module Saisons, seul à clore ; « Part du premier » en pourcentage, sans barre ; colonne « Joueurs ».
+- Parcours : pas de suppression (un parcours vendu reste lisible) ; champs Résumé, Thème, Icône et bloc anglais en plus. Le module reste visible alors que les ventes ouvrent en février : il sert à préparer les parcours avant.
+- Intégrations : pas de bascule test/production ni de ligne WhatsApp Business (la bascule se fait par les clés du serveur) ; mode vide pour la mesure d'audience et le stockage, qui n'en ont pas ; état « Jamais testé » ; ni Modifier, ni filtre, ni recherche ; résultat du dernier test gardé en cache, pas en table.
+- État du système : états « En panne » et « Inactif » en plus d'« Opérationnel » et « Dégradé ».
+- Équipe et rôles : pas de « Supprimer », un membre se suspend pour garder la trace de ses actions ; on ne se suspend pas soi-même.
+- Réglages : le bloc Qualité intercale trois réglages du moteur entre ceux de la démo.
+- Journal : une ligne de détail sous l'action, et une recherche que la démo n'a pas.
+
+**Tranché le 9 décembre 2026**
+- Traduction anglaise d'une question publiée : servie dès sa saisie, sans seconde relecture. Seuls le valideur culturel et l'administrateur ont le module Traductions, et la saisie est signée (`reviewed_by`) : l'accord du valideur exigé par la règle 4 est déjà là. Une relecture à deux (statut « à relire » sur `question_translations`) se décidera avant de livrer l'anglais, pas avant.
+- Lot attribué dont le gagnant a supprimé son compte : il ne peut plus être marqué remis (le numéro est effacé, le lot ne peut plus lui parvenir). « Marquer remis » disparaît et `Rewards::deliver` refuse ; l'administrateur retire l'attribution, et « Attribuer au 1er » donne le lot au suivant du classement figé.

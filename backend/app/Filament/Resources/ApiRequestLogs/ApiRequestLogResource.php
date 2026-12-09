@@ -10,6 +10,7 @@ use Filament\Tables\Columns\TextColumn;
 use Filament\Tables\Filters\SelectFilter;
 use Filament\Tables\Table;
 use Illuminate\Database\Eloquent\Builder;
+use Illuminate\Support\Number;
 
 /**
  * Module « Journal des appels » de demo/admin/index.html : lecture seule (ApiRequestLogPolicy).
@@ -22,7 +23,9 @@ class ApiRequestLogResource extends Resource
 
     protected static ?string $slug = 'api-request-logs';
 
-    protected static ?int $navigationSort = -1;
+    protected static ?int $navigationSort = 0; // Clés, Points d'accès, Webhooks, Intégrations, Journal des appels, État du système, Équipe et rôles, Réglages : l'ordre de la démo
+
+    protected static bool $hasTitleCaseModelLabel = false; // « Journal des appels », pas « Journal Des Appels »
 
     public static function getNavigationGroup(): ?string
     {
@@ -60,13 +63,13 @@ class ApiRequestLogResource extends Resource
                     ->searchable(),
                 TextColumn::make('duration_ms')
                     ->label(__('admin.api_log.duration'))
-                    ->formatStateUsing(fn (int $state): string => __('admin.api_log.duration_ms', ['ms' => $state]))
+                    ->formatStateUsing(fn (int $state): string => __('admin.api_log.duration_ms', ['ms' => Number::format($state)]))
                     ->alignEnd(),
                 TextColumn::make('status_code')
                     ->label(__('admin.api_log.code'))
                     ->badge()
                     ->color(fn (int $state): string => match (true) {
-                        $state >= 500 => 'danger',
+                        $state >= 500, in_array($state, [401, 403], true) => 'danger', // 401 en rouge, comme la démo
                         $state >= 400 => 'warning',
                         default => 'success',
                     }),

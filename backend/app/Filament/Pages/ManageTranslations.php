@@ -18,6 +18,7 @@ use Filament\Tables\Columns\TextColumn;
 use Filament\Tables\Concerns\InteractsWithTable;
 use Filament\Tables\Contracts\HasTable;
 use Filament\Tables\Table;
+use Illuminate\Support\HtmlString;
 
 /**
  * Module « Traductions » de demo/admin/index.html : couverture par langue des questions publiées ou à valider, et
@@ -31,7 +32,7 @@ class ManageTranslations extends Page implements HasTable
 
     protected static ?string $slug = 'translations';
 
-    protected static ?int $navigationSort = 5; // après Import en lot (4), comme la démo
+    protected static ?int $navigationSort = 3; // Questions, Import en lot, Traductions, Saisons, Tournois, Signalements : l'ordre de la démo
 
     private const ACTIVE = ['pending', 'published'];
 
@@ -64,14 +65,16 @@ class ManageTranslations extends Page implements HasTable
     {
         $active = Question::whereIn('status', self::ACTIVE)->count();
         $english = Question::whereIn('status', self::ACTIVE)->whereHas('en')->count();
-        $percent = $active ? (int) round(100 * $english / $active) : 100;
+        $percent = $active ? (int) round(100 * $english / $active) : 0; // comme la démo : 0 % sans question
 
         return $schema->components([
             Grid::make(2)->schema([
                 Section::make(__('admin.translations.locales.fr'))
                     ->description(__('admin.translations.coverage_fr', ['count' => $active])),
                 Section::make(__('admin.translations.locales.en'))
-                    ->description(__('admin.translations.coverage_en', ['percent' => $percent, 'done' => $english, 'missing' => $active - $english])),
+                    // En rouge sous 80 %, en vert au-delà, comme la démo.
+                    ->description(new HtmlString('<span style="color: var(--'.($percent < 80 ? 'danger' : 'success').'-600)">'
+                        .e(__('admin.translations.coverage_en', ['percent' => $percent, 'done' => $english, 'missing' => $active - $english])).'</span>')),
             ]),
             EmbeddedTable::make(),
         ]);

@@ -11,7 +11,9 @@ const player = {
   streak_days: 0,
   phone_verified: false,
 }
-const season = { name: 'Vodun', starts_on: '2026-12-28', ends_on: '2027-01-17' }
+const season = { name: 'Vodun', starts_on: '2026-12-28', ends_on: '2027-01-17', sponsor: null }
+// Champs exigés par le schéma de GET /me : sans eux, l'accueil lirait des valeurs absentes.
+const notifications = { opt_in: false, push_key: null }
 const unauthenticated = { error: { code: 'unauthenticated', message: 'Connexion requise.', details: null } }
 const daily = { date: '2026-12-28', questions_count: 5, played: false, duel_id: null, streak_days: 0, joker_available: true, me: null, leaderboard: [] }
 
@@ -23,11 +25,15 @@ async function mockApi(page: Page): Promise<{ created: Record<string, unknown>[]
     await route.fulfill({ status: 201, json: { data: { player, token: 'jeton-de-test' } } })
   })
   await page.route('**/api/v1/daily-challenge', (route) => route.fulfill({ status: 200, json: { data: daily } }))
+  // Tournois coupés dans les réglages : l'état de lancement. Sans cette route, la requête partirait vers le proxy de Vite.
+  await page.route('**/api/v1/tournaments', (route) =>
+    route.fulfill({ status: 503, json: { error: { code: 'endpoint_disabled', message: "Ce point d'accès est désactivé.", details: null } } }),
+  )
   await page.route('**/api/v1/me', async (route) => {
     const authorized = route.request().headers().authorization === 'Bearer jeton-de-test'
     await route.fulfill(
       authorized
-        ? { status: 200, json: { data: { player, cards_count: 0, season, features: [] } } }
+        ? { status: 200, json: { data: { player, cards_count: 0, season, features: [], notifications } } }
         : { status: 401, json: unauthenticated },
     )
   })
@@ -52,7 +58,7 @@ test('arrivée, création du joueur, accueil au niveau 1200, changement de langu
   await expect(page.getByRole('heading', { name: 'Saison Vodun' })).toBeVisible()
   await expect(page.getByText('28 déc. – 17 janv.')).toBeVisible()
   await expect(page.getByText('0 jour', { exact: true })).toBeVisible()
-  await expect(page.getByText('0/12')).toBeVisible()
+  await expect(page.getByText('0/14')).toBeVisible()
 
   // L'identifiant d'appareil est aléatoire, créé par le navigateur, et part avec l'inscription.
   expect(calls.created).toHaveLength(1)

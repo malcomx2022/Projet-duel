@@ -170,7 +170,7 @@ const prize = computed(() => {
       <p class="mt-1 text-sm text-kaolin/80">{{ t('tournament.entries', tournament.entries_count) }}</p>
       <p v-if="needsPhone" class="mt-3 text-sm">
         {{ t('tournament.needsPhone') }}
-        <RouterLink :to="{ name: 'telephone' }" class="inline-block underline font-bold py-2">{{ t('phone.title') }}</RouterLink>
+        <RouterLink :to="{ name: 'telephone' }" class="inline-flex items-center min-h-11 underline font-bold">{{ t('phone.title') }}</RouterLink>
       </p>
       <button v-else type="button" class="btn bg-mais text-nuit w-full py-3 mt-3 disabled:opacity-60" :disabled="registering" @click="register">
         {{ registering ? t('tournament.registering') : t('tournament.register') }}

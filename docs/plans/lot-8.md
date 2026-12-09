@@ -231,7 +231,7 @@ WhatsApp (robot de défi et campagnes), une application ou un compte pour le com
 
 - **La lecture ligne par ligne vit dans `App\Services\QuestionBatchImporter`**, et non dans deux options de `QuestionImporter` : celui-ci rend seulement publiques ses règles (`check`) et sa création (`store`), que l'import en lot réutilise. La commande `questions:import` ne change pas.
 - **Le module est une liste des imports** avec un bouton « Contrôler et importer en brouillon » qui ouvre le formulaire, au lieu de la page à formulaire de la démo : chaque import garde sa ligne (date, auteur, thème, événement, difficulté, lignes, créées, rejetées), « Voir le rapport » et « Voir les brouillons ».
-- **Place dans le menu** : après Signalements, et non juste après Questions comme dans la démo, pour ne pas renuméroter les modules existants.
+- **Place dans le menu** : après Signalements, et non juste après Questions comme dans la démo, pour ne pas renuméroter les modules existants. Rattrapé le 8 décembre 2026 : le menu suit maintenant l'ordre de la démo (voir lot-3, revue des écrans).
 - **Motifs de rejet** : ceux de la démo, plus trois : plus de cinq parties, deux réponses identiques, énoncé déjà présent (plus haut dans le texte collé, ou dans la banque, sans tenir compte de la casse ni des espaces, insécables comprises depuis le groupe K). L'énoncé s'enregistre normalisé : espaces insécables et multiples ramenées à une espace.
 - **« À compléter »** saisi comme source, avec ou sans accents (groupe K), vaut source vide : le brouillon naît sans source et ne se soumet pas ainsi.
 - **Le texte d'une ligne rejetée** est gardé au rapport, coupé à 200 caractères.
@@ -249,7 +249,7 @@ WhatsApp (robot de défi et campagnes), une application ou un compte pour le com
 - **Fermeture par défaut** : `POST /api/v1/qr/{code}/scan` rejoint `Endpoints::CLOSED_BY_DEFAULT`. L'avertissement « bonne réponse » du lot 7 a disparu le 1er décembre 2026, avec `GET /partner/questions` : rouvrir un point d'accès fermé se confirme sans avertissement propre.
 - **Limite d'appels** : 20 scans par minute et par joueur, en plus de la limite générale du jeu, sur un compteur propre à la route depuis le groupe K.
 - **« Commerçants actifs »** des revenus additionne les formules des commerces actifs, sans borne de saison, comme la démo.
-- **Place dans le menu** : après Paiements, et non entre Sponsors et Coupons, pour ne pas renuméroter les modules existants.
+- **Place dans le menu** : après Paiements, et non entre Sponsors et Coupons, pour ne pas renuméroter les modules existants. Rattrapé le 8 décembre 2026 : le menu suit maintenant l'ordre de la démo (voir lot-3, revue des écrans).
 - **Un compte de l'équipe qui scanne** est compté comme un joueur.
 
 ### Groupe D (coupons)
@@ -287,7 +287,7 @@ WhatsApp (robot de défi et campagnes), une application ou un compte pour le com
 - **Module « Tournois »** : début et fin saisis à l'heure de Cotonou, gardés en UTC. Un tournoi naît « Programmé », dans l'édition du jeu (`duel.country`, posé à la création depuis le groupe K) ; ouvert, il ne se modifie plus. « Lancer » et « Clore » sont réservés à l'administrateur, en secours de la tâche planifiée ; le commercial crée, modifie et supprime un tournoi programmé sans inscrit.
 - **Le lot** ne se saisit pas sur la fiche du tournoi : il se crée dans le module Lots, qui gagne un champ « Tournoi ». La colonne « Lot » du module Tournois le relit.
 - **« Classement »** d'un tournoi terminé : les vingt premiers, dans une fenêtre du module. Un joueur suspendu, supprimé ou passé dans l'équipe après la clôture n'y figure plus, ni dans `top` (groupe K) : le rang qu'il occupait manque alors dans la liste.
-- **Place dans le menu** : après Import en lot, pour ne pas renuméroter les modules existants.
+- **Place dans le menu** : après Import en lot, pour ne pas renuméroter les modules existants. Rattrapé le 8 décembre 2026 : le menu suit maintenant l'ordre de la démo (voir lot-3, revue des écrans).
 - **Bloc de la PWA** : un seul bloc sur l'accueil, sous le défi du jour, dans les quatre états de la maquette validée le 30 novembre 2026. Il n'apparaît pas tant que les tournois sont coupés ou qu'aucun n'existe.
 
 ### Groupe G (emplacement du sponsor)

@@ -34,7 +34,10 @@ class AuditLog extends Model
             ->select('audit_logs.*', 'admin_users.name as actor_name', 'audit_player.nickname as player_name');
     }
 
-    /** Résumé lisible : « clé : avant → après », ou « clé : valeur » à la création. */
+    /** Colonnes dont la valeur est un code traduit par admin.audit.values. */
+    private const CODED = ['status', 'role', 'channel', 'target', 'type', 'tier', 'disabled_reason'];
+
+    /** Résumé lisible : « colonne : avant → après », ou « colonne : valeur » à la création, en français. */
     public function summary(): string
     {
         $before = $this->before ?? [];
@@ -49,16 +52,18 @@ class AuditLog extends Model
             }
         }
 
-        $show = fn (mixed $value): string => match (true) {
+        $show = fn (mixed $value, string $key): string => match (true) {
             is_bool($value) => $value ? 'oui' : 'non',
+            is_string($value) && in_array($key, self::CODED, true) && trans()->has("admin.audit.values.{$value}") => __("admin.audit.values.{$value}"),
             is_scalar($value) => (string) $value,
             default => json_encode($value, JSON_UNESCAPED_UNICODE),
         };
+        $label = fn (string $key): string => trans()->has("admin.audit.fields.{$key}") ? __("admin.audit.fields.{$key}") : $key;
 
         return collect($values)
             ->map(fn ($value, $key) => array_key_exists($key, $before) && $this->after !== null
-                ? "{$key} : {$show($before[$key])} → {$show($value)}"
-                : "{$key} : {$show($value)}")
+                ? "{$label($key)} : {$show($before[$key], $key)} → {$show($value, $key)}"
+                : "{$label($key)} : {$show($value, $key)}")
             ->implode(' · ');
     }
 }

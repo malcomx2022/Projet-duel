@@ -38,7 +38,7 @@ class NotificationCampaignResource extends Resource
 
     protected static ?string $recordTitleAttribute = 'title';
 
-    protected static ?int $navigationSort = 3; // après Joueurs et Duels
+    protected static ?int $navigationSort = 4; // Joueurs, Duels, Ligues, Notifications : l'ordre de la démo
 
     protected static bool $hasTitleCaseModelLabel = false;
 
@@ -169,6 +169,7 @@ class NotificationCampaignResource extends Resource
                     ->dateTime('d/m/Y H:i', config('duel.timezone')),
                 TextColumn::make('sent_count')
                     ->label(__('admin.notifications.sent'))
+                    ->numeric() // « 8 420 », comme la démo
                     ->description(fn (NotificationCampaign $record): ?string => $record->skipped_count > 0
                         ? __('admin.notifications.skipped', ['count' => $record->skipped_count])
                         : null)
@@ -179,7 +180,7 @@ class NotificationCampaignResource extends Resource
                     ->formatStateUsing(fn (string $state): string => __("admin.notifications.statuses.{$state}"))
                     ->color(fn (string $state): string => match ($state) {
                         'sent' => 'success',
-                        'scheduled' => 'warning',
+                        'scheduled' => 'info', // couleurs de la démo (ST)
                         default => 'gray',
                     }),
             ])

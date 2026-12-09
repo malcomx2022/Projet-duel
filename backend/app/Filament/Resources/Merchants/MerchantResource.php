@@ -36,7 +36,7 @@ class MerchantResource extends Resource
     protected static ?string $recordTitleAttribute = 'name';
 
     // Après les modules existants du groupe : l'ordre de la démo (Sponsors, Commerçants, …) demanderait de les renuméroter.
-    protected static ?int $navigationSort = 4;
+    protected static ?int $navigationSort = 2; // Sponsors, Commerçants, Coupons, Lots, Parcours, Paiements : l'ordre de la démo
 
     protected static bool $hasTitleCaseModelLabel = false;
 
@@ -121,16 +121,18 @@ class MerchantResource extends Resource
                     ->fontFamily('mono'),
                 TextColumn::make('scans_count')
                     ->label(__('admin.merchants.scans'))
+                    ->numeric() // « 8 420 », comme la démo
                     ->alignEnd(),
                 TextColumn::make('coupons_sum_uses_count')
                     ->label(__('admin.merchants.coupons'))
+                    ->numeric() // « 8 420 », comme la démo
                     ->default(0)
                     ->alignEnd(),
                 TextColumn::make('status')
                     ->label(__('admin.merchants.status'))
                     ->badge()
                     ->formatStateUsing(fn (string $state): string => __("admin.merchants.statuses.{$state}"))
-                    ->color(fn (string $state): string => $state === 'active' ? 'success' : 'gray'),
+                    ->color(fn (string $state): string => $state === 'active' ? 'success' : 'warning'), // En attente en jaune, comme la démo
             ])
             ->filters([
                 SelectFilter::make('status')
