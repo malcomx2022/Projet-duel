@@ -22,7 +22,7 @@ it('lit les réglages de départ, avec une valeur de repli pour une clé absente
     $settings = app(Settings::class);
 
     expect($settings->get('duel.questions'))->toBe(7)
-        ->and($settings->get('locales'))->toBe(['fr', 'en'])
+        ->and($settings->get('locales'))->toBe(['fr'])
         ->and($settings->get('maintenance'))->toBeFalse()
         ->and($settings->get('features'))->toMatchArray(['trails' => false])
         ->and($settings->get('inconnu', 'repli'))->toBe('repli')
@@ -64,7 +64,7 @@ it('écrit la modification au journal avec la clé, l\'avant, l\'après et l\'au
 
 it('n\'écrit rien au journal quand la valeur ne change pas', function () {
     app(Settings::class)->set('duel.seconds', 8);
-    app(Settings::class)->set('locales', ['fr', 'en']);
+    app(Settings::class)->set('locales', ['fr']);
 
     expect(AuditLog::where('action', 'setting.updated')->count())->toBe(0);
 });
@@ -101,7 +101,7 @@ it('charge les valeurs en base dans le formulaire', function () {
         'duel.questions' => 7,
         'duel.seconds' => 8,
         'quality.rate_high' => 95,
-        'locales' => ['fr', 'en'],
+        'locales' => ['fr'],
         'features.trails' => false,
         'maintenance' => false,
     ]);
@@ -111,7 +111,7 @@ it('enregistre les réglages modifiés, et seulement ceux-là au journal', funct
     $this->actingAs($admin = settingsAdmin(), 'admin');
 
     Livewire::test(ManageSettings::class)
-        ->fillForm(['duel.seconds' => 10, 'maintenance' => true, 'features.tournaments' => true, 'locales' => ['fr']])
+        ->fillForm(['duel.seconds' => 10, 'maintenance' => true, 'features.tournaments' => true, 'locales' => ['fr', 'en']])
         ->call('save')
         ->assertHasNoFormErrors()
         ->assertNotified();
@@ -120,7 +120,7 @@ it('enregistre les réglages modifiés, et seulement ceux-là au journal', funct
     expect($settings->get('duel.seconds'))->toBe(10)
         ->and($settings->get('maintenance'))->toBeTrue()
         ->and($settings->get('features'))->toEqual(['trails' => false, 'purchases' => false, 'tournaments' => true, 'whatsapp_bot' => false])
-        ->and($settings->get('locales'))->toBe(['fr'])
+        ->and($settings->get('locales'))->toBe(['fr', 'en'])
         ->and($settings->get('duel.questions'))->toBe(7)
         ->and(AuditLog::where('action', 'setting.updated')->where('actor_id', (string) $admin->id)->count())->toBe(4);
 });

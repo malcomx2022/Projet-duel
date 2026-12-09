@@ -41,8 +41,8 @@ class ActivateDueSeasons extends Command
             // L'activation passe par le même service que le bouton de l'administration ; le modèle l'écrit au journal.
             $seasons->activate($season);
         } catch (DomainException $e) {
-            // Une autre saison est encore active : quelqu'un doit la clore. On le dit, sans rien forcer.
-            Log::warning("Saison « {$season->name} » non activée : {$e->getMessage()}");
+            // Une autre saison est encore active : quelqu'un doit la clore. On le dit à l'équipe (niveau erreur), sans rien forcer.
+            Log::error("Saison « {$season->name} » non activée : {$e->getMessage()}");
             $this->warn($e->getMessage());
 
             return self::SUCCESS;

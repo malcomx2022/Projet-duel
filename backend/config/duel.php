@@ -36,8 +36,6 @@ return [
     // Les quatre derniers : saisons 2027 sans fête attitrée (docs/contexte-projet.md, « Saisons 2027 »).
     'events' => ['vodun_days', 'masks_festival', 'gaani', 'national_day', 'nonvitcha', 'kingdoms', 'languages_proverbs', 'back_to_school', 'music_diaspora'],
 
-    // Créations de comptes par adresse IP et par heure. Large exprès : les opérateurs mobiles
-    // font sortir beaucoup de joueurs par la même adresse.
     // Signalements de questions par joueur et par jour.
     'reports_per_day' => (int) env('DUEL_REPORTS_PER_DAY', 5),
 
@@ -45,7 +43,10 @@ return [
     // les deux secondes ; la limite arrête un script, pas un joueur.
     'requests_per_minute' => (int) env('DUEL_REQUESTS_PER_MINUTE', 240),
 
-    'player_creation_per_hour' => (int) env('DUEL_PLAYER_CREATION_PER_HOUR', 30),
+    // Créations de comptes par adresse IP et par heure. Large exprès : un opérateur mobile fait sortir des milliers
+    // de joueurs par la même adresse, et un lien de défi partagé sur WhatsApp en amène beaucoup d'un coup
+    // (revue du 9 décembre ; 30 auparavant). La limite arrête un script qui crée des comptes à la chaîne.
+    'player_creation_per_hour' => (int) env('DUEL_PLAYER_CREATION_PER_HOUR', 300),
 
     // Jours de conservation du journal des appels des partenaires et des envois des webhooks (lot 7).
     'api_log_keep_days' => 90,

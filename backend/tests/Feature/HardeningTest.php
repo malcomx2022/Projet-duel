@@ -8,6 +8,7 @@ use App\Services\Audit;
 use Illuminate\Console\Scheduling\Schedule;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\Cache;
+use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Facades\Queue;
 use Illuminate\Support\Facades\Route;
 
@@ -187,7 +188,8 @@ it('rattrape une saison commencée si le serveur était arrêté à minuit', fun
     expect($season->refresh()->status)->toBe('active');
 });
 
-it('ne fait rien si une autre saison est encore active', function () {
+it('ne fait rien si une autre saison est encore active, et le dit à l\'équipe', function () {
+    Log::spy();
     $running = hSeason('active', '2026-11-01', '2026-12-27', 'Précédente');
     $season = hSeason('scheduled');
 
@@ -197,6 +199,8 @@ it('ne fait rien si une autre saison est encore active', function () {
     expect($season->refresh()->status)->toBe('scheduled')
         ->and($running->refresh()->status)->toBe('active')
         ->and(AuditLog::where('action', 'season.updated')->count())->toBe(0);
+    // Niveau erreur : le canal « team » le transmet sur Telegram et Discord.
+    Log::shouldHaveReceived('error')->once()->withArgs(fn (string $message) => str_contains($message, '« Vodun » non activée'));
 });
 
 it('n\'active ni un brouillon, ni une saison dont la période est passée', function () {
