@@ -156,7 +156,7 @@ it('charge les données de départ sans doublon', function () {
         ->and($setting('duel.min_ms'))->toBe(400)
         ->and($setting('quality.rate_high'))->toBe(95)
         ->and($setting('quality.rate_low'))->toBe(10)
-        ->and($setting('locales'))->toBe(['fr', 'en'])
+        ->and($setting('locales'))->toBe(['fr']) // français seul au lancement (revue du 9 décembre)
         ->and($setting('maintenance'))->toBeFalse()
         ->and(array_filter($setting('features')))->toBe([]);
 

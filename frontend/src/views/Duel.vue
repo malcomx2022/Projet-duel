@@ -97,15 +97,25 @@ function enter(state: DuelState): void {
   else void loadQuestion()
 }
 
-/** Rappelle une étape toutes les deux secondes jusqu'à ce qu'elle réponde vrai. Une erreur de réseau ne l'arrête pas. */
+/**
+ * Rappelle une étape toutes les deux secondes jusqu'à ce qu'elle réponde vrai. Le réseau coupé, une réponse sans erreur
+ * de l'API (proxy pendant un déploiement) ou une limite de débit ne l'arrêtent pas. Un refus expliqué par l'API
+ * (maintenance, banque de questions vide, duel introuvable) l'arrête : sinon l'écran resterait sur « Recherche… ».
+ */
 function poll(step: () => Promise<boolean>): void {
   clearTimeout(poller)
   poller = window.setTimeout(async () => {
     let done = false
     try {
       done = await step()
-    } catch {
-      // hors connexion : on réessaie au tour suivant
+    } catch (e) {
+      if (e instanceof ApiError && e.status >= 400 && e.status !== 429 && e.code !== 'http_error') {
+        if (alive) {
+          error.value = errorMessage(e)
+          phase.value = 'lobby'
+        }
+        return
+      }
     }
     if (alive && !done) poll(step)
   }, POLL_MS)

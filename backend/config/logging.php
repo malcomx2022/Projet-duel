@@ -83,11 +83,12 @@ return [
             'replace_placeholders' => true,
         ],
 
-        // Alerte à l'équipe : Log::alert et au-dessus, sur Telegram et Discord. À mettre dans LOG_STACK
+        // Alerte à l'équipe : Log::error et au-dessus, sur Telegram et Discord. Une exception non rattrapée, une tâche
+        // en échec et une sauvegarde ratée sont journalisées à ce niveau. À mettre dans LOG_STACK
         // (par exemple LOG_CHANNEL=stack et LOG_STACK=stderr,team). Une cible sans identifiants est ignorée.
         'team' => [
             'driver' => 'monolog',
-            'level' => 'alert',
+            'level' => 'error',
             'handler' => TeamAlertHandler::class,
             'handler_with' => [
                 'telegramToken' => (string) env('TEAM_ALERT_TELEGRAM_TOKEN', ''),

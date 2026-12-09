@@ -130,6 +130,7 @@ it('rouvre les points d\'accès dès que la fonctionnalité est activée', funct
 })->with(FEATURES);
 
 it('répond dans la langue du client et garde le code de maintenance distinct', function () {
+    app(Settings::class)->set('locales', ['fr', 'en']); // français seul au départ : l'anglais se coche dans Réglages
     fsRoutes();
     $this->actingAs(Player::factory()->create(), 'sanctum');
 

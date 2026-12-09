@@ -11,8 +11,9 @@ use Monolog\LogRecord;
 use Throwable;
 
 /**
- * Canal « team » (config/logging.php) : chaque Log::alert (et au-dessus) part aussi sur Telegram et Discord.
- * Une cible sans identifiants est ignorée. Une panne de Telegram ou de Discord ne casse jamais la requête.
+ * Canal « team » (config/logging.php) : chaque Log::error (et au-dessus), donc chaque exception non rattrapée,
+ * part aussi sur Telegram et Discord. Une cible sans identifiants est ignorée. Une panne de Telegram ou de Discord
+ * ne casse jamais la requête.
  */
 class TeamAlertHandler extends AbstractProcessingHandler
 {
@@ -21,16 +22,17 @@ class TeamAlertHandler extends AbstractProcessingHandler
         private readonly string $telegramChatId = '',
         private readonly string $discordWebhookUrl = '',
         private readonly string $label = '',
-        int|string|Level $level = Level::Alert,
+        int|string|Level $level = Level::Error,
     ) {
         parent::__construct($level);
     }
 
     protected function write(LogRecord $record): void
     {
-        // Une même alerte une fois par 10 minutes : celle de QuestionDraw se répète à chaque tirage.
-        // ponytail: verrou de cache par message, compteur des alertes tues si l'équipe veut le volume.
-        if (! Cache::add('team-alert:'.sha1($record->message), true, now()->addMinutes(10))) {
+        // Une même alerte une fois par 10 minutes : celle de QuestionDraw se répète à chaque tirage. La clé ne prend
+        // que le début du message : une base en panne donne une exception par requête, chacune avec sa propre requête SQL.
+        // ponytail: verrou de cache par début de message, compteur des alertes tues si l'équipe veut le volume.
+        if (! Cache::add('team-alert:'.sha1(mb_substr($record->message, 0, 100)), true, now()->addMinutes(10))) {
             return;
         }
 

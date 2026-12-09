@@ -2,6 +2,7 @@
 
 use App\Models\Player;
 use App\Services\Settings;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Testing\TestResponse;
 
 // Lot 2, tâche F7 : PATCH /me, changer de ville ou de langue.
@@ -23,7 +24,27 @@ it('change la ville du joueur, et son pays avec elle', function () {
         ->and($player->refresh()->only(['city', 'country']))->toBe(['city' => 'Paris', 'country' => 'FR']);
 });
 
-it('change la langue du joueur', function () {
+it('ne propose que le français au lancement, et la migration le règle sans toucher un choix de l\'équipe', function () {
+    // Données de départ : français seul (revue du 9 décembre).
+    expect(app(Settings::class)->get('locales'))->toBe(['fr']);
+    updateMe(gamer(), ['locale' => 'en'])->assertStatus(422)->assertJsonStructure(['error' => ['details' => ['locale']]]);
+
+    $migration = require database_path('migrations/2026_12_09_000001_launch_in_french_only.php');
+    $locales = fn () => json_decode(DB::table('settings')->where('key', 'locales')->value('value'), true);
+
+    // Une base remplie avant la revue : l'anglais coché par défaut est retiré.
+    DB::table('settings')->where('key', 'locales')->update(['value' => json_encode(['fr', 'en'])]);
+    $migration->up();
+    expect($locales())->toBe(['fr']);
+
+    // Un réglage changé par l'équipe n'est pas touché.
+    DB::table('settings')->where('key', 'locales')->update(['value' => json_encode(['en', 'fr'])]);
+    $migration->up();
+    expect($locales())->toBe(['en', 'fr']);
+});
+
+it('change la langue du joueur, une fois l\'anglais coché dans Réglages', function () {
+    app(Settings::class)->set('locales', ['fr', 'en']);
     $player = gamer();
 
     updateMe($player, ['locale' => 'en'])->assertOk()->assertJsonPath('data.player.locale', 'en');

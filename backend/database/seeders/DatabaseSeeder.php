@@ -34,7 +34,9 @@ class DatabaseSeeder extends Seeder
             'sms.per_player_per_day' => 5,
             'sms.per_ip_per_day' => 200, // une adresse d'opérateur mobile est partagée par des milliers de joueurs (décision du 7 décembre)
             'sms.global_per_day' => 2000,  // atteint, plus aucun code ne part et l'équipe est alertée
-            'locales' => ['fr', 'en'],
+            // Français seul au lancement : un joueur passé en anglais n'aurait aucune question traduite à jouer.
+            // L'anglais se coche dans Réglages le jour où il est livré (revue du 9 décembre).
+            'locales' => ['fr'],
             'maintenance' => false,
             'analytics.enabled' => true,   // sans clé PostHog dans l'environnement, rien ne part de toute façon
             'payments.pending_minutes' => 30, // paiement en attente : revérifié auprès de l'agrégateur, puis abandonné (lot 5)

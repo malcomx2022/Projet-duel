@@ -97,6 +97,23 @@ test('pas assez de questions (503) : l\'avant-duel affiche le refus du serveur',
   await expect(page.getByRole('button', { name: 'Lancer un duel' })).toBeEnabled()
 })
 
+test('maintenance pendant la recherche : retour à l\'avant-duel avec le message, sans boucle', async ({ page }) => {
+  await signedIn(page)
+  await mockGame(page, { searchingPolls: 1 })
+  let polls = 0
+  await page.route(`**/api/v1${duelPath}`, (route) => {
+    polls++
+    return route.fulfill({ status: 503, json: { error: { code: 'maintenance', message: 'Le jeu est en maintenance.', details: null } } })
+  })
+  await page.goto('/#/duel')
+  await page.getByRole('button', { name: 'Lancer un duel' }).click()
+
+  await expect(page.getByRole('alert')).toHaveText('Le jeu est en maintenance.')
+  await expect(page.getByRole('button', { name: 'Lancer un duel' })).toBeEnabled()
+  await page.waitForTimeout(2500) // un tour de boucle de plus : il n'a pas lieu
+  expect(polls).toBe(1)
+})
+
 test('la question suivante ne se charge pas : l\'erreur est visible, et Réessayer reprend', async ({ page }) => {
   await signedIn(page)
   await mockGame(page, { failQuestionAt: 2 })

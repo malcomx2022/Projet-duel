@@ -23,6 +23,7 @@ it('sert le règlement et les données personnelles sans compte, en français', 
 ]);
 
 it('sert l\'anglais quand il existe, le français sinon', function () {
+    app(Settings::class)->set('locales', ['fr', 'en']); // français seul au départ : l'anglais se coche dans Réglages
     app(Settings::class)->set('legal.rules', ['fr' => 'Texte', 'en' => 'Text']);
 
     $this->getJson('/api/v1/legal/rules', ['Accept-Language' => 'en'])->assertJsonPath('data.body', 'Text')->assertJsonPath('data.locale', 'en');

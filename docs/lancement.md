@@ -75,7 +75,7 @@ Le point 3 a avancé côté rédaction, mais tout dépend maintenant du valideur
 | Sauvegarde quotidienne | Fait | — | Planifiée à 3 h, heure de Cotonou ; 30 jours de conservation |
 | Copie des sauvegardes hors du serveur | À faire | Oui | Code prêt (S3). Aucun stockage choisi ; un compartiment par environnement, chez un autre fournisseur que le VPS (§ 2.2) |
 | Restauration | Faite sur le poste | Non | 71 Mo en 4,8 s. À refaire sur le VPS |
-| Surveillance et alerte | En partie | Oui | Fait : `Log::alert` part sur Telegram ou Discord (`TEAM_ALERT_*`). Manque : un service extérieur qui interroge `/api/v1/health`, seul moyen de savoir que le serveur entier est tombé |
+| Surveillance et alerte | En partie | Oui | Fait : toute erreur (`Log::error` et au-dessus, exceptions non rattrapées, sauvegarde ratée, saison non activée) part sur Telegram ou Discord (`TEAM_ALERT_*`), depuis le 9 décembre ; avant, seul `Log::alert` partait. Manque : un service extérieur qui interroge `/api/v1/health`, seul moyen de savoir que le serveur entier est tombé |
 | Journaux consultables après coup | À faire | Non | Les journaux restent dans Docker, sans durée de conservation réglée |
 | Secrets hors du dépôt | Fait | — | Git ne suit que `backend/.env.example` et `infra/recette.env.example` |
 | Revue de sécurité | Faite | Non | Lot 4, groupe C ; relectures indépendantes des lots 5 à 8 ; revue complète par module le 6 décembre (45 corrections) |

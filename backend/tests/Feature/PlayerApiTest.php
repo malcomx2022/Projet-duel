@@ -130,6 +130,14 @@ it('n\'ouvre pas l\'API du jeu à un membre de l\'équipe connecté au panneau',
 
 // --- C3 : limite de création par adresse IP ---
 
+it('laisse s\'inscrire plus de trente joueurs par heure derrière la même adresse d\'opérateur mobile', function () {
+    foreach (range(1, 31) as $n) {
+        $this->postJson('/api/v1/players', newPlayer())->assertCreated();
+    }
+
+    expect(config('duel.player_creation_per_hour'))->toBeGreaterThanOrEqual(300);
+});
+
 it('répond 429 rate_limited au-delà de la limite, pour cette adresse seulement', function () {
     config(['duel.player_creation_per_hour' => 2]);
 

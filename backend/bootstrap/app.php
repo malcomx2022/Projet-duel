@@ -1,6 +1,7 @@
 <?php
 
 use App\Exceptions\ApiExceptionRenderer;
+use App\Exceptions\CouponRefused;
 use App\Http\Middleware\AuthenticatePartner;
 use App\Http\Middleware\CheckMaintenance;
 use App\Http\Middleware\EnforceEndpointSetting;
@@ -43,6 +44,9 @@ return Application::configure(basePath: dirname(__DIR__))
         $middleware->redirectGuestsTo(fn (Request $request) => $request->is('api/*') ? null : '/admin/login');
     })
     ->withExceptions(function (Exceptions $exceptions) {
+        // Un coupon refusé est une réponse normale au joueur, pas une erreur : elle n'irait qu'encombrer l'alerte d'équipe.
+        $exceptions->dontReport(CouponRefused::class);
+
         // L'API ne répond qu'en JSON, au format d'erreur du projet.
         $exceptions->render(fn (Throwable $e, Request $request) => $request->is('api/*')
             ? ApiExceptionRenderer::render($e)
