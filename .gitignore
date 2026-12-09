@@ -4,6 +4,8 @@
 # Fichiers d'environnement des serveurs (recette, production) : seuls leurs modèles sont suivis.
 *.env
 vendor/
+# Traductions surchargées des paquets (Filament…) : du code du projet, pas des dépendances.
+!backend/lang/vendor/
 node_modules/
 /backend/storage/*.key
 /frontend/dist/
