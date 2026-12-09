@@ -31,9 +31,10 @@ class Reward extends Model
         return $this->belongsTo(Tournament::class);
     }
 
+    /** Avec les comptes supprimés : la colonne Gagnant montre alors le pseudo neutre du compte effacé. */
     public function winner(): BelongsTo
     {
-        return $this->belongsTo(Player::class, 'winner_id');
+        return $this->belongsTo(Player::class, 'winner_id')->withTrashed();
     }
 
     public function auditIdentity(): array

@@ -35,7 +35,7 @@ class SeasonResource extends Resource
 
     protected static ?string $recordTitleAttribute = 'name';
 
-    protected static ?int $navigationSort = 2; // Questions, Saisons, Signalements : l'ordre de la démo
+    protected static ?int $navigationSort = 4; // Questions, Import en lot, Traductions, Saisons, Tournois, Signalements : l'ordre de la démo
 
     public static function getNavigationGroup(): ?string
     {
@@ -65,10 +65,6 @@ class SeasonResource extends Resource
                     ->label(__('admin.seasons.name'))
                     ->required()
                     ->maxLength(100),
-                Select::make('event')
-                    ->label(__('admin.seasons.event_field'))
-                    ->options(collect(config('duel.events'))->mapWithKeys(fn (string $event) => [$event => __("admin.events.{$event}")])->all())
-                    ->placeholder(__('admin.seasons.no_event')),
                 DatePicker::make('starts_on')
                     ->label(__('admin.seasons.starts_on'))
                     ->required(),
@@ -82,6 +78,10 @@ class SeasonResource extends Resource
                             $fail(__('admin.seasons.overlap'));
                         }
                     }]),
+                Select::make('event') // Nom, Début, Fin, Événement : l'ordre de la démo
+                    ->label(__('admin.seasons.event_field'))
+                    ->options(collect(config('duel.events'))->mapWithKeys(fn (string $event) => [$event => __("admin.events.{$event}")])->all())
+                    ->placeholder(__('admin.seasons.no_event')),
                 Select::make('sponsor_id')
                     ->label(__('admin.seasons.sponsor'))
                     ->relationship('sponsor', 'name')
@@ -134,7 +134,7 @@ class SeasonResource extends Resource
                     ->formatStateUsing(fn (string $state): string => __("admin.seasons.statuses.{$state}"))
                     ->color(fn (string $state): string => match ($state) {
                         'active' => 'success',
-                        'scheduled' => 'warning',
+                        'scheduled' => 'info', // couleurs de la démo (ST)
                         default => 'gray',
                     }),
             ])

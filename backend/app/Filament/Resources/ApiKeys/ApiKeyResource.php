@@ -34,7 +34,7 @@ class ApiKeyResource extends Resource
 
     protected static ?string $recordTitleAttribute = 'name';
 
-    protected static ?int $navigationSort = -4; // en tête du groupe Technique, comme la démo
+    protected static ?int $navigationSort = -4; // Clés, Points d'accès, Webhooks, Intégrations, Journal des appels, État du système, Équipe et rôles, Réglages : l'ordre de la démo
 
     protected static bool $hasTitleCaseModelLabel = false;
 
@@ -134,7 +134,7 @@ class ApiKeyResource extends Resource
                     ->state(fn (ApiKey $record): string => $record->isRevoked() ? 'revoked' : 'active')
                     ->badge()
                     ->formatStateUsing(fn (string $state): string => __("admin.api_keys.statuses.{$state}"))
-                    ->color(fn (string $state): string => $state === 'active' ? 'success' : 'gray'),
+                    ->color(fn (string $state): string => $state === 'active' ? 'success' : 'danger'), // Révoquée en rouge, comme la démo
             ])
             ->filters([
                 SelectFilter::make('status')

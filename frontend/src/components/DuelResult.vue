@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed } from 'vue'
+import { computed, onMounted, ref } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { cardColors, type DuelState } from '../game'
 import Icone from './Icone.vue'
@@ -9,6 +9,10 @@ const props = defineProps<{ duel: DuelState }>()
 defineEmits<{ again: [] }>()
 
 const { t } = useI18n()
+
+// Le résultat remplace l'écran du duel : le focus va sur son titre, qu'un lecteur d'écran annonce aussitôt.
+const heading = ref<HTMLElement | null>(null)
+onMounted(() => heading.value?.focus())
 
 // Sans adversaire : défi du jour, ou partie enregistrée pour le prochain joueur.
 // Partie de tournoi : jouée seul, classée à la clôture ; elle ne sert à aucun autre joueur.
@@ -31,7 +35,7 @@ const shareUrl = computed(() =>
 
 <template>
   <section class="cousu dents text-kaolin rounded-2xl px-5 pt-6 text-center pose" :class="banner">
-    <h2 class="font-titre text-4xl">{{ title === 'tournament' ? t('tournament.result') : t(`result.${title}`) }}</h2>
+    <h2 ref="heading" tabindex="-1" class="font-titre text-4xl outline-none">{{ title === 'tournament' ? t('tournament.result') : t(`result.${title}`) }}</h2>
     <div class="font-titre text-5xl num mt-2 text-mais" data-testid="final-score">{{ duel.me.score }}</div>
     <div class="text-sm">
       {{ t('result.points') }}<template v-if="duel.opponent"> · {{ duel.opponent.nickname }} {{ duel.opponent.score }}</template>
@@ -85,7 +89,7 @@ const shareUrl = computed(() =>
       </h3>
     </div>
     <p class="text-sm mt-2">{{ t('offer.hint', { name: duel.trail_offer.name }) }}</p>
-    <RouterLink :to="{ name: 'parcours', query: { offre: duel.trail_offer.trail_id } }" class="btn inline-block bg-rouge text-kaolin px-5 py-2 mt-3">
+    <RouterLink :to="{ name: 'parcours', query: { offre: duel.trail_offer.trail_id } }" class="btn inline-flex items-center min-h-11 bg-rouge text-kaolin px-5 py-2 mt-3">
       {{ t('offer.cta') }}
     </RouterLink>
   </section>

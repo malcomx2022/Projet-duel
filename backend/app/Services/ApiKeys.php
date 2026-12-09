@@ -35,6 +35,8 @@ class ApiKeys
     /** Remplace la valeur de la clé : l'ancienne cesse de marcher aussitôt. Une clé révoquée le reste. */
     public function regenerate(ApiKey $key): string
     {
+        $key->forceFill(['last_used_at' => null]); // la nouvelle valeur n'a encore servi à rien : « Jamais », comme la démo
+
         return $this->issue($key);
     }
 

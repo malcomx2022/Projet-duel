@@ -33,7 +33,7 @@ class SponsorResource extends Resource
 
     protected static ?string $recordTitleAttribute = 'name';
 
-    protected static ?int $navigationSort = 1; // Sponsors puis Lots, comme la démo
+    protected static ?int $navigationSort = 1; // Sponsors, Commerçants, Coupons, Lots, Parcours, Paiements : l'ordre de la démo
 
     private const TIERS = ['bronze', 'silver', 'gold'];
 
@@ -155,7 +155,7 @@ class SponsorResource extends Resource
                     ->formatStateUsing(fn (string $state): string => __("admin.sponsors.statuses.{$state}"))
                     ->color(fn (string $state): string => match ($state) {
                         'paid' => 'success',
-                        'signed' => 'warning',
+                        'signed' => 'info', // couleurs de la démo (ST)
                         default => 'gray',
                     }),
             ])

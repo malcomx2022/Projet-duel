@@ -10,21 +10,34 @@ import TournoiAccueil from '../components/TournoiAccueil.vue'
 import { getDaily, type DailyState } from '../game'
 import { useSession } from '../stores/session'
 
-// ponytail: total écrit ici ; GET /cards le donnerait, au prix d'une requête de plus sur l'accueil.
-const TOTAL_CARDS = 12
+// ponytail: total écrit ici (les 14 cartes semées par backend/database/seeders/DatabaseSeeder.php, exclusives comprises) ;
+// GET /cards le donnerait, au prix d'une requête de plus sur l'accueil. À changer avec le catalogue des cartes.
+const TOTAL_CARDS = 14
 
 const { t, locale } = useI18n()
 const session = useSession()
 const daily = ref<DailyState | null>(null)
 const error = ref('')
+// Échec du seul défi du jour : signalé à sa place, avec son propre « Réessayer », sans masquer le reste de l'accueil.
+const dailyError = ref('')
+
+async function loadDaily(): Promise<void> {
+  dailyError.value = ''
+  try {
+    daily.value = await getDaily()
+  } catch (e) {
+    dailyError.value = errorMessage(e)
+  }
+}
 
 async function load(): Promise<void> {
   error.value = ''
-  try {
-    ;[, daily.value] = await Promise.all([session.loadMe(), getDaily()])
-  } catch (e) {
-    error.value = errorMessage(e)
-  }
+  await Promise.all([
+    session.loadMe().catch((e) => {
+      error.value = errorMessage(e)
+    }),
+    loadDaily(),
+  ])
 }
 
 onMounted(load)
@@ -89,7 +102,8 @@ const dailyText = computed(() => {
       </div>
     </section>
 
-    <RouterLink :to="{ name: 'duel' }" class="btn cousu w-full mt-4 bg-mais text-nuit py-5 px-5 flex items-center gap-4 text-left">
+    <!-- Comme dans la démo, l'appui lance le duel : l'avant-duel reste l'écran de l'onglet Duel. -->
+    <RouterLink :to="{ name: 'duel', query: { start: '1' } }" class="btn cousu w-full mt-4 bg-mais text-nuit py-5 px-5 flex items-center gap-4 text-left">
       <Icone nom="recade" class="w-12 h-12 flex-none" />
       <span class="text-2xl leading-none">{{ t('home.play') }}</span>
     </RouterLink>
@@ -108,6 +122,11 @@ const dailyText = computed(() => {
         <span class="block text-sm mt-1">{{ dailyText }}</span>
       </span>
     </component>
+    <div v-else-if="dailyError" class="mt-3 bg-lagune text-kaolin rounded-2xl py-4 px-5" role="alert" data-testid="daily">
+      <p class="font-titre text-lg leading-none">{{ t('home.daily') }}</p>
+      <p class="text-sm mt-1">{{ dailyError }}</p>
+      <button type="button" class="btn bg-mais text-nuit min-h-11 px-5 mt-3" @click="loadDaily">{{ t('common.retry') }}</button>
+    </div>
 
     <TournoiAccueil />
 

@@ -6,6 +6,7 @@ use App\Filament\Resources\Coupons\Pages\ManageCoupons;
 use App\Models\Coupon;
 use App\Models\CouponRedemption;
 use App\Services\Coupons;
+use DomainException;
 use Filament\Actions\Action;
 use Filament\Actions\DeleteAction;
 use Filament\Actions\EditAction;
@@ -35,7 +36,7 @@ class CouponResource extends Resource
 
     protected static ?string $recordTitleAttribute = 'code';
 
-    protected static ?int $navigationSort = 5; // après Commerçants et QR
+    protected static ?int $navigationSort = 3; // Sponsors, Commerçants, Coupons, Lots, Parcours, Paiements : l'ordre de la démo
 
     protected static bool $hasTitleCaseModelLabel = false;
 
@@ -114,9 +115,11 @@ class CouponResource extends Resource
                     ->label(__('admin.coupons.discount')),
                 TextColumn::make('uses_count')
                     ->label(__('admin.coupons.uses'))
+                    ->numeric() // « 8 420 », comme la démo
                     ->alignEnd(),
                 TextColumn::make('max_uses')
                     ->label(__('admin.coupons.max_uses'))
+                    ->numeric() // « 8 420 », comme la démo
                     ->alignEnd(),
                 TextColumn::make('expires_on')
                     ->label(__('admin.coupons.expires_on'))
@@ -128,7 +131,7 @@ class CouponResource extends Resource
                     ->formatStateUsing(fn (string $state): string => __("admin.coupons.statuses.{$state}"))
                     ->color(fn (string $state): string => match ($state) {
                         'active' => 'success',
-                        'suspended' => 'warning',
+                        'suspended' => 'danger', // couleurs de la démo (ST)
                         default => 'gray',
                     }),
             ])
@@ -165,17 +168,26 @@ class CouponResource extends Resource
                         ])).'</li>')->implode('').'</ul>'))
                     ->modalSubmitAction(false)
                     ->modalCancelActionLabel(__('admin.merchants.close')),
-                Action::make('toggle')
-                    ->label(fn (Coupon $record): string => __('admin.coupons.'.($record->status === 'active' ? 'suspend' : 'reactivate')))
-                    ->color(fn (Coupon $record): string => $record->status === 'active' ? 'danger' : 'success')
-                    ->visible($can)
+                // Deux actions et non une bascule : chacune part d'un statut précis, relu sous verrou (Coupons::move).
+                // Un coupon expiré n'en a aucune, comme dans la démo.
+                ...array_map(fn (array $move): Action => Action::make($move[0])
+                    ->label(__("admin.coupons.{$move[0]}"))
+                    ->color($move[2] === 'suspended' ? 'danger' : 'success')
+                    ->visible(fn (Coupon $record): bool => $can($record) && $record->state() === $move[1])
                     ->requiresConfirmation()
-                    ->action(function (Coupon $record) use ($can): void {
+                    ->action(function (Coupon $record) use ($can, $move): void {
                         abort_unless($can($record), 403);
-                        $record->update(['status' => $record->status === 'active' ? 'suspended' : 'active']);
 
-                        Notification::make()->title(__('admin.coupons.'.($record->status === 'active' ? 'reactivated' : 'suspended')))->success()->send();
-                    }),
+                        try {
+                            app(Coupons::class)->move($record, $move[1], $move[2]);
+                        } catch (DomainException $refused) {
+                            Notification::make()->title($refused->getMessage())->danger()->send();
+
+                            return;
+                        }
+
+                        Notification::make()->title(__('admin.coupons.'.($move[2] === 'active' ? 'reactivated' : 'suspended')))->success()->send();
+                    }), [['suspend', 'active', 'suspended'], ['reactivate', 'suspended', 'active']]),
                 DeleteAction::make(),
             ]);
     }

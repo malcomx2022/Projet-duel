@@ -111,28 +111,34 @@ class Dashboard
 
     /**
      * Revenus de la saison en cours, en FCFA : les sponsors au statut Payé, et les paiements des joueurs réussis
-     * (donc non remboursés) pendant la saison, comptée en jours de Cotonou.
+     * (donc non remboursés) pendant la saison, comptée en jours de Cotonou, séparés comme la démo en parcours vendus
+     * et achats dans le jeu ; plus les commerçants actifs, et le total des quatre.
      *
-     * @return array{season: ?string, sponsors: int, payments: int, merchants: int}
+     * @return array{season: ?string, sponsors: int, trails: int, game: int, merchants: int, total: int}
      */
     public function revenue(): array
     {
         $season = Season::current();
+        $merchants = $this->merchants();
         if ($season === null) {
-            return ['season' => null, 'sponsors' => 0, 'payments' => 0, 'merchants' => $this->merchants()];
+            return ['season' => null, 'sponsors' => 0, 'trails' => 0, 'game' => 0, 'merchants' => $merchants, 'total' => $merchants];
         }
 
         $zone = config('duel.timezone');
-
-        return [
+        $paid = DB::table('payments')->where('status', 'succeeded')->where('currency', 'XOF')
+            ->where('paid_at', '>=', Carbon::parse($season->starts_on->toDateString(), $zone)->utc())
+            ->where('paid_at', '<', Carbon::parse($season->ends_on->toDateString(), $zone)->addDay()->utc())
+            ->selectRaw("COALESCE(SUM(amount) FILTER (WHERE product LIKE 'trail:%'), 0) AS trails, COALESCE(SUM(amount) FILTER (WHERE product NOT LIKE 'trail:%'), 0) AS game")
+            ->first();
+        $revenue = [
             'season' => $season->name,
             'sponsors' => (int) DB::table('sponsors')->where('season_id', $season->id)->where('status', 'paid')->sum('amount'),
-            'payments' => (int) DB::table('payments')->where('status', 'succeeded')->where('currency', 'XOF')
-                ->where('paid_at', '>=', Carbon::parse($season->starts_on->toDateString(), $zone)->utc())
-                ->where('paid_at', '<', Carbon::parse($season->ends_on->toDateString(), $zone)->addDay()->utc())
-                ->sum('amount'),
-            'merchants' => $this->merchants(),
+            'trails' => (int) $paid->trails,
+            'game' => (int) $paid->game,
+            'merchants' => $merchants,
         ];
+
+        return $revenue + ['total' => $revenue['sponsors'] + $revenue['trails'] + $revenue['game'] + $merchants];
     }
 
     /** Commerçants actifs (lot 8) : la somme de leurs formules, réglées hors du jeu. Comme la démo, sans borne de saison. */

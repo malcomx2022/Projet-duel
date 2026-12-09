@@ -30,7 +30,7 @@ class PaymentResource extends Resource
 
     protected static ?string $slug = 'payments';
 
-    protected static ?int $navigationSort = 3; // après Sponsors et Lots, comme la démo
+    protected static ?int $navigationSort = 6; // Sponsors, Commerçants, Coupons, Lots, Parcours, Paiements : l'ordre de la démo
 
     protected static bool $hasTitleCaseModelLabel = false;
 
@@ -118,10 +118,15 @@ class PaymentResource extends Resource
                     }),
                 TextColumn::make('amount')
                     ->label(__('admin.payments.amount'))
-                    ->formatStateUsing(fn (int $state): string => __('admin.fcfa', ['amount' => number_format($state, 0, ',', ' ')]))
+                    // La devise est lue : tout part en XOF aujourd'hui, mais la colonne existe (montants entiers avec devise).
+                    ->formatStateUsing(fn (int $state, Payment $record): string => $record->currency === 'XOF'
+                        ? __('admin.fcfa', ['amount' => number_format($state, 0, ',', ' ')])
+                        : number_format($state, 0, ',', ' ').' '.$record->currency)
                     ->sortable(),
                 TextColumn::make('method')
                     ->label(__('admin.payments.method'))
+                    // ponytail: codes de FedaPay jamais observés en réel (lot 5) ; un code inconnu s'affiche tel quel.
+                    ->formatStateUsing(fn (string $state): string => trans()->has("admin.payments.methods.{$state}") ? __("admin.payments.methods.{$state}") : $state)
                     ->placeholder(__('admin.none')),
                 TextColumn::make('provider_reference')
                     ->label(__('admin.payments.reference'))

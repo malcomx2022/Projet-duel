@@ -19,7 +19,7 @@ use Filament\Tables\Table;
 
 /**
  * Module « État du système » de demo/admin/index.html : Service, État, Mesure, et « Lancer une sauvegarde ».
- * Réservé au rôle admin. La ligne « Agrégateur de paiement » de la démo arrive avec le lot 5.
+ * Réservé au rôle admin.
  */
 class SystemStatus extends Page implements HasTable
 {
@@ -27,7 +27,7 @@ class SystemStatus extends Page implements HasTable
 
     protected static ?string $slug = 'system-status';
 
-    protected static ?int $navigationSort = 3; // après Réglages
+    protected static ?int $navigationSort = 1; // Clés, Points d'accès, Webhooks, Intégrations, Journal des appels, État du système, Équipe et rôles, Réglages : l'ordre de la démo
 
     public static function canAccess(): bool
     {

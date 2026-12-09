@@ -33,7 +33,7 @@ class WebhookResource extends Resource
 
     protected static ?string $recordTitleAttribute = 'url';
 
-    protected static ?int $navigationSort = -2;
+    protected static ?int $navigationSort = -2; // Clés, Points d'accès, Webhooks, Intégrations, Journal des appels, État du système, Équipe et rôles, Réglages : l'ordre de la démo
 
     protected static bool $hasTitleCaseModelLabel = false;
 

@@ -150,8 +150,8 @@ it('résume une ligne du journal en clair', function () {
     $updated = new AuditLog(['before' => ['value' => 8], 'after' => ['key' => 'duel.seconds', 'value' => 10]]);
     $created = new AuditLog(['after' => ['email' => 'a@example.test', 'maintenance' => false]]);
 
-    expect($updated->summary())->toBe('key : duel.seconds · value : 8 → 10')
-        ->and($created->summary())->toBe('email : a@example.test · maintenance : non');
+    expect($updated->summary())->toBe('réglage : duel.seconds · valeur : 8 → 10')
+        ->and($created->summary())->toBe('adresse électronique : a@example.test · maintenance : non');
 });
 
 it('garde le statut du compte dans le résumé d\'une suspension', function () {
@@ -159,5 +159,5 @@ it('garde le statut du compte dans le résumé d\'une suspension', function () {
     $member->update(['status' => AdminStatus::Suspended]);
 
     expect(AuditLog::where('action', 'admin_user.updated')->sole()->summary())
-        ->toBe('email : membre@example.test · status : active → suspended');
+        ->toBe('adresse électronique : membre@example.test · statut : actif → suspendu');
 });

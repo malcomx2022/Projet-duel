@@ -45,6 +45,7 @@ use Illuminate\Cache\RateLimiting\Limit;
 use Illuminate\Database\Eloquent\Relations\Relation;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\RateLimiter;
+use Illuminate\Support\Number;
 use Illuminate\Support\ServiceProvider;
 use Laravel\Sanctum\Sanctum;
 use LogicException;
@@ -83,6 +84,9 @@ class AppServiceProvider extends ServiceProvider
 
     public function boot(): void
     {
+        // « 8 420 » et non « 8,420 » : Number::format écrit en anglais si on ne lui donne pas la langue.
+        Number::useLocale(config('app.locale'));
+
         // Jeton qui n'écrit pas en base à chaque requête (voir PlayerToken).
         Sanctum::usePersonalAccessTokenModel(PlayerToken::class);
 

@@ -576,3 +576,40 @@ Reste ouvert : le facteur K de l'Elo (32) et la fenêtre d'appariement (200 poin
 - `backend/openapi.yaml` décrit tous les points d'accès du lot ; le test de contrat passe.
 - La liste des écarts avec `demo/jeu/index.html` est écrite.
 - Le compte rendu liste ce qui est testé, ce qui ne l'est pas, les décisions prises seul et les questions ouvertes.
+
+## Écarts avec `demo/jeu/index.html`
+
+Liste exigée par la définition de terminé, écrite le 8 décembre 2026 après la revue des écrans du joueur. Elle couvre les six écrans de la démo tels que la PWA les montre au lancement (lots 1 à 4 et 8), pas seulement ceux du lot 2. La démo reste le cahier des charges : tout ce qui n'est pas listé ici est voulu identique (ordre, libellés, couleurs, icônes).
+
+### Écarts voulus, déjà décidés ailleurs
+
+- **Coquille** : pas de panneau de présentation ni de badge « Démo » (lot 1). Le bouton de langue n'apparaît que si la construction propose plusieurs langues (`VITE_LOCALES`) : au lancement, le français seul. Son nom pour les lecteurs d'écran commence par le code affiché (« EN, changer de langue »), là où la démo ne disait que « Changer de langue ». La navigation basse est cachée sur l'arrivée, le règlement, les données personnelles et l'écran « Stop ».
+- **Accueil, saison** : « Saison {nom} » et ses dates, sans la mention de l'événement « Vodun Days, Ouidah » (lot 1, règle 8 du projet).
+- **Accueil, ajouts** : bloc Tournoi sous le défi du jour (lot 8, groupe F), vérification du numéro sous « Ma ville » (lot 4, constat 2), réglages des notifications (lot 8, groupe J). Le défi commencé et pas fini propose « reprends-le ».
+- **Accueil, sponsor** : « Saison offerte par » avec le logo et le nom, seulement quand la saison a un sponsor (lot 8, constat 24) ; la démo montrait un emplacement vide.
+- **Duel** : pas de mention « adversaire simulé » ; sans adversaire, la partie est enregistrée pour le prochain joueur (décision 1 ci-dessus, constat 8). Question décisive en cas d'égalité (constat 2). Les deux premières règles de l'avant-duel n'ont plus de chiffres (voir plus bas).
+- **Résultat** : « Partie enregistrée » sans adversaire et « Partie jouée » en tournoi (décision 1, lot 8). Les tuiles Niveau et Ville se masquent quand le serveur ne les donne pas (défi du jour, défi par lien, tournoi). L'offre de parcours, décidée par le serveur, remplace l'offre fixe de la démo (lot 6, constat 8). Le lien WhatsApp n'apparaît que si le serveur donne un lien de défi.
+- **Ligues** : ouverture sur la ligue du joueur ; sponsor compact sous le classement (lot 8, groupe G).
+- **Parcours** : « Bientôt disponible » tant que la fonction est coupée (décision 4) ; parcours possédé avec son avancement et « Continuer » vers les étapes (lot 6, groupe E) ; cadeau par champ de pseudo (lot 6, constat 3) ; prix en euros indicatif et « Paiement en francs CFA » (lot 6, constat 2).
+- **Carnet** : liens « Règlement du jeu » et « Données personnelles » en bas (lancement, volet légal). Quatorze cartes au lieu des douze de la démo : les parcours « Retour à Ouidah » et « Racines » ajoutent « Arbre du Retour » et « Récade royale ».
+- **Écrans sans équivalent dans la démo** : arrivée, téléphone, étapes d'un parcours, paiement, commerce (QR), « Stop ». Ils reprennent les composants de la démo (`cousu`, `btn`, fonds indigo, titres maïs).
+
+### Écarts relevés par la revue, gardés
+
+- **Sous-titre de « Lancer un duel »** : la démo écrit « 7 questions · 8 secondes chacune ». Le nombre de questions et la durée sont des réglages (`settings`) que `/me` ne donne pas ; un texte figé mentirait dès qu'ils changent. À rétablir si `/me` les sert un jour.
+- **Règles de l'avant-duel** : « 100 points par bonne réponse » et « Jusqu'à 50 points de bonus de rapidité » deviennent « Des points pour chaque bonne réponse » et « Un bonus pour les réponses rapides », pour la même raison (barème réglable). La troisième règle dit « Chaque duel fait gagner des points à ta ville » : le serveur crédite la ville à chaque duel, victoire ou défaite (constat 1).
+- **Phrase sous le classement des Ligues** : « Classement d'exemple… » devient « Chaque duel ajoute des points à ta ville, victoire ou défaite » : le classement est réel (constat 1).
+- **Thème dans l'en-tête de question** : « Question 3/7 · Histoire ». Ajout mineur, utile au joueur et à l'offre de parcours, qui porte sur un thème.
+- **Formats** : nombres, dates et prix suivent la langue de l'interface (`Intl` avec la langue courante), là où la démo écrivait tout en `fr-FR`.
+
+### Écarts corrigés par la revue du 8 décembre 2026
+
+- « Lancer un duel » de l'accueil lance le duel en un appui, comme la démo ; l'avant-duel reste l'écran de l'onglet Duel.
+- Total des cartes de l'accueil porté à 14, le nombre semé par le serveur (la démo comptait ses propres cartes).
+- En-tête du défi du jour en titre maïs, comme la démo, au lieu d'un petit texte gris.
+- `aria-current="page"` sur l'onglet actif aussi en `/defi` et `/parcours/:id`, comme la démo le posait sur chaque onglet actif.
+
+### Non vérifié
+
+- Le rendu au pixel, les animations et les contrastes réels : la comparaison s'est faite sur le code et les libellés, pas sur des captures côte à côte.
+- Le texte clair sur fonds rouge, feuille et lagune, hérité de la démo, n'a pas un contraste suffisant ; la décision de charte est en attente (groupe I).

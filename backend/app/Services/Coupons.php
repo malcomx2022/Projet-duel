@@ -23,6 +23,23 @@ class Coupons
     private const CONTROL_ALPHABET = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
 
     /**
+     * Suspend ou réactive un coupon après avoir relu son statut sous verrou : le bouton a pu être affiché
+     * avant qu'un autre membre n'agisse.
+     *
+     * @throws \DomainException Le coupon a changé de statut entre-temps
+     */
+    public function move(Coupon $coupon, string $from, string $to): void
+    {
+        DB::transaction(function () use ($coupon, $from, $to) {
+            if (Coupon::whereKey($coupon->id)->lockForUpdate()->value('status') !== $from) {
+                throw new \DomainException(__('admin.coupons.stale'));
+            }
+
+            $coupon->update(['status' => $to]); // tracé par le trait Auditable
+        });
+    }
+
+    /**
      * Crée ou modifie un coupon et le texte français de sa remise.
      *
      * @param  array{code?: string, merchant_id: int, max_uses: int, expires_on: string, discount: string}  $data

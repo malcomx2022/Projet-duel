@@ -90,8 +90,10 @@ class ViewSponsorReports extends Page
             Action::make('copy')
                 ->label(__('admin.sponsor_reports.copy'))
                 ->visible(fn (): bool => $this->sponsor() !== null)
-                ->alpineClickHandler(fn (): string => 'window.navigator.clipboard.writeText('.Js::from($this->text()).')'
-                    .'.then(() => $tooltip('.Js::from(__('admin.sponsor_reports.copied')).', { timeout: 2000 }))'),
+                ->alpineClickHandler(fn (): string => '(window.navigator.clipboard ? window.navigator.clipboard.writeText('.Js::from($this->text()).') : Promise.reject())'
+                    .'.then(() => $tooltip('.Js::from(__('admin.sponsor_reports.copied')).', { timeout: 2000 }))'
+                    // Comme la démo : sans presse-papiers (page non sécurisée, refus du navigateur), on le dit.
+                    .'.catch(() => $tooltip('.Js::from(__('admin.sponsor_reports.copy_failed')).', { timeout: 4000 }))'),
             // Seul un bilan figé sort de l'administration.
             Action::make('download')
                 ->label(__('admin.sponsor_reports.download'))
