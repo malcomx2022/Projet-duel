@@ -1,12 +1,21 @@
 # Liste de contrôle du lancement
 
-Lancement : lundi 28 décembre 2026. Liste dressée le 28 novembre 2026, à trente jours ; mise à jour le 6 décembre, puis **le 7 décembre 2026, à vingt et un jours** (dix-sept avant le gel des déploiements du 24 décembre).
+Lancement : lundi 28 décembre 2026. Liste dressée le 28 novembre 2026, à trente jours ; mise à jour le 6 et le 7 décembre, puis **le 9 décembre 2026, à dix-neuf jours** (quinze avant le gel des déploiements du 24 décembre).
 
 Chaque ligne dit son état, si elle bloque le lancement, et sur quoi l'état repose. « Vérifié » veut dire lu ou lancé ce jour-là dans le dépôt ou sur GitHub. Ce qui ne se voit pas depuis le dépôt est rangé à part, en fin de document : je ne peux pas le constater, seulement le signaler.
 
 Les procédures sont dans `infra/README.md` (recette, production, déploiement, sauvegardes, charge) et dans `docs/mise-en-application.md` (VPS, clés des services, questions, juriste) : cette liste ne les répète pas, elle dit où on en est.
 
-## Ce qui a changé depuis le 6 décembre
+## Ce qui a changé depuis le 7 décembre
+
+- Revue complète des écrans (administration et PWA) comparés aux démos : trois défauts sérieux corrigés (PR #11, fusionnée le 8 décembre), puis tous les défauts mineurs (PR #14, fusionnée le 9 décembre). Les écarts gardés et leurs raisons sont dans `docs/plans/lot-2.md` et `docs/plans/lot-3.md`.
+- Suppression du compte à la demande du joueur (8 décembre) ; le journal d'audit ne garde plus le pseudo des joueurs, l'écran le lit dans la table des joueurs (9 décembre).
+- Deux décisions du 9 décembre (`docs/plans/lot-3.md`) : un lot dont le gagnant a supprimé son compte ne peut plus être marqué remis, il se reprend et repart au suivant ; une traduction anglaise saisie par le valideur reste servie sans seconde relecture, à revoir avant de livrer l'anglais.
+- Vérifié le 9 décembre : sur `9cea4e9`, Pest, Pint, Playwright, la PWA et les deux images sont verts sur GitHub. En local, le 8 décembre : 1 586 tests du backend et 103 de la PWA.
+- Les tests d'un autre dossier de travail du dépôt partageaient la base `duel_benin_test` et faisaient échouer ceux-ci en plein passage. `backend/phpunit.xml` reste sur `duel_benin_test` ; un second dossier doit lancer ses tests avec la variable `DB_DATABASE=duel_journal_test`.
+- Rien n'a bougé sur les huit points bloquants : flux `deploy` toujours en échec, aucune question publiée, aucun valideur désigné, aucun avis juridique.
+
+## Ce qui a changé du 6 au 7 décembre
 
 - Revue complète du code, module par module (duel, joueurs et SMS, paiements, administration, contenu et exploitation, PWA) : 45 bugs corrigés, chacun avec son test (commit `147df4e`, dans `main`). Les plus lourds : un adversaire supprimé bloquait le joueur dans son duel ; le joueur qui avait fini le premier perdait la question décisive ; une alerte anti-triche levée à la clôture d'un tournoi était effacée ; un valideur pouvait publier une question qu'il venait de modifier ; l'écran de duel restait figé si une question ne se chargeait pas.
 - Vérifié le 7 décembre : sur `7fe318c`, Pest, Pint, Playwright, la PWA et les deux images sont verts sur GitHub. En local : 1 560 tests du backend et 92 de la PWA.
@@ -43,18 +52,18 @@ Le code est prêt. Le lancement tient aujourd'hui à huit points, dont aucun n'e
 | 7 | Personne n'est prévenu si le serveur tombe | Gislain, puis réglage | En partie : l'équipe est alertée des erreurs de l'application, pas d'une panne du serveur |
 | 8 | SMS : 50 par jour avec le compte textbee actuel | Gislain | **Nouveau** |
 
-Le point 3 a avancé côté rédaction, mais tout dépend maintenant du valideur, qui n'est pas désigné : 300 questions publiées en dix-huit jours, c'est environ 17 validées par jour à partir de demain. Et les questions de la saison (environ 120 visées) restent à écrire. Le point 2 commande tous les essais restants : sans serveur, rien de ce qui suit n'est vérifiable.
+Le point 3 a avancé côté rédaction, mais tout dépend maintenant du valideur, qui n'est pas désigné : 300 questions publiées avant le 25 décembre, c'est environ 19 validées par jour à partir de demain, 10 décembre. Et les questions de la saison (environ 120 visées) restent à écrire. Le point 2 commande tous les essais restants : sans serveur, rien de ce qui suit n'est vérifiable.
 
 ## Technique
 
 | Ligne | État | Bloquant | Preuve, ou ce qui reste |
 | --- | --- | --- | --- |
-| Tests du backend | Fait | — | Vérifié sur GitHub : tâche `backend / tests` (Pint, Pest sur PostgreSQL 16) verte sur `7fe318c` ; 1 560 tests en local le 6 décembre |
-| Tests de la PWA | Fait | — | Vérifié sur GitHub : tâche `frontend / build` (types, construction, Playwright) verte sur `7fe318c` ; 92 tests en local |
+| Tests du backend | Fait | — | Vérifié sur GitHub : tâche `backend / tests` (Pint, Pest sur PostgreSQL 16) verte sur `9cea4e9` le 9 décembre ; 1 586 tests en local le 8 décembre |
+| Tests de la PWA | Fait | — | Vérifié sur GitHub : tâche `frontend / build` (types, construction, Playwright) verte sur `9cea4e9` ; 103 tests en local le 8 décembre |
 | Copie du code hors du poste | Fait | — | Vérifié : dépôt `malcomx2022/Projet-duel` sur GitHub |
 | Lot 4 dans `main` | Fait | — | Vérifié : toutes les branches `lot-4/*` sont contenues dans `main` |
-| Images Docker | Publiées par le flux | — | Tâches `images` vertes sur `main` le 5 décembre (publication sur `ghcr.io`). Le registre lui-même n'a pas été consulté |
-| Flux `deploy` | En échec | Oui | Vérifié le 6 décembre : aucune des 21 exécutions sur `main` depuis le 28 novembre n'a abouti ; celles qui atteignent le déploiement échouent à « Fichiers de déploiement ». Il manque les secrets `DEPLOY_HOST`, `DEPLOY_USER`, `DEPLOY_SSH_KEY`, `DEPLOY_KNOWN_HOSTS` et les environnements `recette`, `production` (`docs/mise-en-application.md`, § 1.4) |
+| Images Docker | Publiées par le flux | — | Tâches `images` vertes sur `main` le 9 décembre (publication sur `ghcr.io`). Le registre lui-même n'a pas été consulté |
+| Flux `deploy` | En échec | Oui | Vérifié le 9 décembre : aucune des 30 exécutions sur `main` depuis le 28 novembre n'a abouti (25 échecs, 5 annulées) ; la dernière, sur `9cea4e9`, échoue encore à « Fichiers de déploiement », toutes les autres tâches étant vertes. Il manque les secrets `DEPLOY_HOST`, `DEPLOY_USER`, `DEPLOY_SSH_KEY`, `DEPLOY_KNOWN_HOSTS` et les environnements `recette`, `production` (`docs/mise-en-application.md`, § 1.4) |
 | VPS, nom de domaine, DNS, certificat | Inconnu vu d'ici | Oui | Rien dans le dépôt ni sur GitHub ne montre un serveur. Caractéristiques : 4 vCPU, 8 Go, 80 Go NVMe au minimum pour les deux piles (§ 1.1) |
 | Environnement de recette | Écrit, pas en service | Oui | Procédure dans `infra/README.md`. Le guide de mise en application dit qu'un vrai SMS textbee a été reçu « en recette » : je ne sais pas sur quelle machine |
 | Environnement de production | Décrit | Oui | Même VPS que la recette, dossier `/srv/duel-benin/production/`, déploiement à la main seulement. Reste à créer : `production.env` (secrets distincts de la recette), le DNS du domaine, l'environnement GitHub `production` |
@@ -70,6 +79,7 @@ Le point 3 a avancé côté rédaction, mais tout dépend maintenant du valideur
 | Journaux consultables après coup | À faire | Non | Les journaux restent dans Docker, sans durée de conservation réglée |
 | Secrets hors du dépôt | Fait | — | Git ne suit que `backend/.env.example` et `infra/recette.env.example` |
 | Revue de sécurité | Faite | Non | Lot 4, groupe C ; relectures indépendantes des lots 5 à 8 ; revue complète par module le 6 décembre (45 corrections) |
+| Revue des écrans contre les démos | Faite | Non | 8 et 9 décembre, administration et PWA : défauts sérieux et mineurs corrigés (PR #11 et #14) ; écarts gardés justifiés dans les plans des lots 2 et 3 |
 | Paiements en production | Fermés par le code | Non | Depuis le 6 décembre, rien ne se vend en production tant que FedaPay est en bac à sable ; le mode « live » est à coder avant février |
 | Avis de sécurité des paquets PHP | À suivre | Non | Non revérifié le 6 décembre |
 | Adresse du joueur derrière Traefik | À contrôler | Non | Les limites de débit en dépendent ; jamais contrôlé dans la pile réelle |
@@ -92,7 +102,7 @@ Le point 3 a avancé côté rédaction, mais tout dépend maintenant du valideur
 | Outil de rédaction | Fait | — | Canevas Excel et `questions:import` : une source exigée, un auteur distinct du valideur, rien n'est publié à l'import |
 | Saison Vodun programmée | Fait | — | Du 28 décembre 2026 au 17 janvier 2027 |
 | Dates des Vodun Days citées dans une question | À faire valider | Non | « Du 2 au 9 janvier 2027 » : à confirmer à l'annonce officielle |
-| 12 cartes | Fait côté données | Non | Illustrations non contrôlées |
+| 14 cartes | Fait côté données | Non | Dix à gagner en duel, quatre exclusives aux parcours (`DatabaseSeeder`) ; le carnet de la PWA en compte quatorze depuis le 9 décembre. Illustrations non contrôlées |
 | Langues | Français seul au lancement | — | Décision du projet |
 
 ## Légal
@@ -132,6 +142,8 @@ Le point 3 a avancé côté rédaction, mais tout dépend maintenant du valideur
 | Lancer avec moins de 300 questions | À trancher vers le 18 décembre selon l'avancement ; le jeu se ferme seul (`maintenance`) si la banque est insuffisante |
 | ~~Plafond de codes SMS par adresse~~ | **Décidé le 7 décembre : 200 par jour** (au lieu de 10) |
 | ~~Question traduite : retour en brouillon ou non~~ | **Décidé le 7 décembre : non**, le traducteur ne peut simplement plus la valider |
+| ~~Lot dont le gagnant a supprimé son compte~~ | **Décidé le 9 décembre** : plus de remise possible, l'administrateur reprend le lot et l'attribue au suivant |
+| ~~Traduction anglaise sans seconde relecture~~ | **Décidé le 9 décembre** : gardée en l'état jusqu'à la livraison de l'anglais |
 
 ## Reste à coder
 
@@ -147,6 +159,8 @@ Peu de choses, et rien ne bloque le lancement :
 ## Calendrier, du 6 au 28 décembre
 
 L'ancien calendrier plaçait la recette en service au 7 décembre ; elle ne l'est pas. Ce qui suit rattrape le retard sans toucher au gel du 24.
+
+Au 9 décembre, vu du dépôt et de GitHub, rien de l'étape du 8 décembre n'est constaté : le flux `deploy` échoue toujours faute de secrets, aucune question de la saison Vodun n'est entrée dans `contenu/questions/`. Le valideur et le juriste ne se voient pas d'ici. L'étape du 11 décembre en dépend entièrement.
 
 | Avant le | À faire |
 | --- | --- |
