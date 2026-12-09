@@ -62,7 +62,7 @@ Votre pseudo, votre ville et votre langue, choisis à l'inscription. Vos duels, 
 Il est facultatif. Si vous le donnez, il sert à vérifier votre compte (un code par SMS), à retrouver votre compte sur un autre appareil, à recevoir un lot ou à utiliser un coupon. Il n'est jamais affiché en entier, ni aux autres joueurs ni aux partenaires. Les SMS passent par un prestataire d'envoi.
 
 ## Mesure de l'audience
-Le jeu mesure son audience avec PostHog, hébergé en Europe. Les événements partent avec un identifiant technique, sans votre pseudo, votre numéro ni votre adresse de connexion.
+Le jeu mesure son audience avec PostHog, hébergé en Europe. Les événements partent avec un identifiant technique, sans votre pseudo, votre numéro ni votre adresse de connexion. Si vous supprimez votre compte, cet identifiant ne renvoie plus ni à votre pseudo ni à votre numéro.
 
 ## Notifications
 Si vous les acceptez, le jeu peut vous envoyer des notifications. Vous pouvez les refuser dans le navigateur, et vous désabonner des SMS par le lien qui les termine.

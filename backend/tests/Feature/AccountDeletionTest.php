@@ -62,6 +62,21 @@ it('libère le numéro vérifié pour un nouveau compte', function () {
     expect($other->fresh()->phone_verified_at)->not->toBeNull();
 });
 
+it('ne laisse pas le pseudo au journal, qui ne s\'efface pas', function () {
+    $player = deletablePlayer();
+    $player->forceFill(['nickname' => 'Koffi_229'])->save();
+    app(Players::class)->suspend($player);
+    app(Players::class)->setStaff($player, true);
+    expect(AuditLog::withActorName()->where('action', 'player.suspended')->sole()->summary())->toContain('Koffi_229');
+
+    app(Players::class)->deleteAccount($player);
+
+    $logs = AuditLog::withActorName()->where('subject_id', $player->id)->get();
+    expect($logs)->toHaveCount(3)
+        ->and($logs->every(fn (AuditLog $log) => ! str_contains(json_encode([$log->before, $log->after]), 'Koffi')))->toBeTrue()
+        ->and($logs->map->summary()->implode(' '))->not->toContain('Koffi')->toContain(Players::DELETED_NICKNAME);
+});
+
 it('refuse sans jeton', function () {
     $this->deleteJson('/api/v1/me')->assertUnauthorized();
 });

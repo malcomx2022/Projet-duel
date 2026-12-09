@@ -73,7 +73,7 @@ class Rewards
 
             // Une ligne qui dit pourquoi ce joueur : son rang et son niveau au classement figé.
             Audit::record('reward.assigned', $reward, ['status' => 'to_assign'], [
-                'label' => $reward->label, 'status' => 'assigned', 'winner_id' => $winner->id, 'nickname' => $winner->nickname,
+                'label' => $reward->label, 'status' => 'assigned', 'winner_id' => $winner->id,
                 'rank' => (int) $winner->standing_rank, ($tournament ? 'score' : 'elo') => (int) $winner->standing_elo,
             ]);
 

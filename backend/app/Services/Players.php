@@ -75,7 +75,7 @@ class Players
         $player->forceFill(['is_staff' => $staff])->save();
         $this->leaderboards->rebuild();
 
-        Audit::record('player.staff_changed', $player, ['is_staff' => ! $staff], ['nickname' => $player->nickname, 'is_staff' => $staff]);
+        Audit::record('player.staff_changed', $player, ['is_staff' => ! $staff], ['is_staff' => $staff]);
     }
 
     private function setStatus(Player $player, string $status): void
@@ -88,6 +88,7 @@ class Players
         $player->forceFill(['status' => $status])->save();
         $this->leaderboards->rebuild();
 
-        Audit::record("player.{$status}", $player, ['status' => $before], ['nickname' => $player->nickname, 'status' => $status]);
+        // Pas de pseudo au journal, qui ne s'efface pas : l'écran du journal le lit dans la table des joueurs.
+        Audit::record("player.{$status}", $player, ['status' => $before], ['status' => $status]);
     }
 }

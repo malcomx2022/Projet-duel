@@ -177,7 +177,7 @@ it('attribue le lot au mieux placé du classement figé dont le téléphone est 
         ->and($log->actor_id)->toBe((string) $member->id)
         // Le journal dit pourquoi ce joueur : son rang et son niveau au classement figé.
         ->and($log->after)->toEqual([
-            'label' => $reward->label, 'status' => 'assigned', 'winner_id' => $first->id, 'nickname' => 'Koffi_229', 'rank' => 6, 'elo' => 1550,
+            'label' => $reward->label, 'status' => 'assigned', 'winner_id' => $first->id, 'rank' => 6, 'elo' => 1550,
         ])
         ->and(AuditLog::where('action', 'reward.updated')->count())->toBe(0); // une seule ligne, pas deux
 });
