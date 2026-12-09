@@ -452,7 +452,7 @@ return [
             'import_id' => 'import', 'key' => 'réglage', 'key_hash' => 'empreinte de la clé', 'label' => 'libellé',
             'last_checked_at' => 'dernière vérification', 'last_delivery_at' => 'dernier envoi', 'last_used_at' => 'dernier usage',
             'limit_per_minute' => 'limite par minute', 'locale' => 'langue', 'logo_path' => 'logo', 'max_uses' => 'plafond',
-            'merchant_id' => 'commerce', 'message' => 'message', 'method' => 'moyen', 'name' => 'nom', 'paid_at' => 'payé le',
+            'merchant_id' => 'commerce', 'message' => 'message', 'method' => 'moyen', 'name' => 'nom', 'nickname' => 'pseudo', 'paid_at' => 'payé le',
             'password' => 'mot de passe', 'password_changed_at' => 'mot de passe changé le', 'path' => 'chemin',
             'payment_id' => 'paiement', 'payout_contact' => 'contact de reversement', 'player_id' => 'joueur',
             'plays_count' => 'parties', 'position' => 'position', 'prefix' => 'préfixe', 'price' => 'prix', 'price_eur' => 'prix en euros',

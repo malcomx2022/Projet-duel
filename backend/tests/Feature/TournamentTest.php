@@ -349,7 +349,7 @@ it('attribue le lot d\'un tournoi au premier classé éligible, une fois le tour
 
     expect($winner->id)->toBe($verified->id)
         ->and($reward->refresh())->status->toBe('assigned')->winner_id->toBe($verified->id)
-        ->and(AuditLog::where('action', 'reward.assigned')->sole()->after)->toMatchArray(['rank' => 2, 'nickname' => 'Avec_tel'])->toHaveKey('score');
+        ->and(AuditLog::where('action', 'reward.assigned')->sole()->after)->toMatchArray(['rank' => 2, 'winner_id' => $verified->id])->toHaveKey('score')->not->toHaveKey('nickname');
 });
 
 // --- Relecture indépendante (groupe K) ---

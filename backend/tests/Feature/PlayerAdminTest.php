@@ -119,7 +119,7 @@ it('suspend un joueur : déconnecté, hors classement, tracé', function () {
         ->and($log->actor_id)->toBe((string) $member->id)
         ->and($log->subject_id)->toBe($player->id)
         ->and($log->before)->toBe(['status' => 'active'])
-        ->and($log->after)->toEqual(['nickname' => 'Koffi_229', 'status' => 'suspended']); // jsonb range les clés à sa façon
+        ->and($log->after)->toBe(['status' => 'suspended']); // pas de pseudo : le journal ne s'efface pas
 
     auth()->forgetGuards();
     $this->withToken($token)->getJson('/api/v1/me')->assertUnauthorized();
