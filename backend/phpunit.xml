@@ -25,7 +25,7 @@
         <env name="BCRYPT_ROUNDS" value="4"/>
         <env name="CACHE_STORE" value="array"/>
         <!-- Les tests tournent sur PostgreSQL, dans une base séparée de celle de développement. -->
-        <env name="DB_DATABASE" value="duel_journal_test"/>
+        <env name="DB_DATABASE" value="duel_benin_test"/>
         <env name="BROADCAST_CONNECTION" value="null"/>
         <env name="MAIL_MAILER" value="array"/>
         <env name="PULSE_ENABLED" value="false"/>
