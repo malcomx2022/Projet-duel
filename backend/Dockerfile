@@ -22,7 +22,9 @@ RUN composer config extra.aws/aws-sdk-php --json '["S3"]' \
     && find vendor -mindepth 3 -maxdepth 3 -type d \( -iname tests -o -name docs -o -name doc -o -name examples -o -name .github \) \
     -exec rm -rf {} +
 
-FROM dunglas/frankenphp:1-php8.4-alpine AS base
+# Version fixée : depuis 1.14.1 (12 décembre 2026), l'image part d'Alpine 3.25, qui n'a plus postgresql16-client.
+# À relever avec le passage du serveur à PostgreSQL 17 ou plus.
+FROM dunglas/frankenphp:1.14.0-php8.4-alpine AS base
 # pcntl et posix : Horizon. redis : l'extension, plus rapide que predis.
 RUN install-php-extensions pdo_pgsql intl zip pcntl opcache bcmath redis \
     && mv "$PHP_INI_DIR/php.ini-production" "$PHP_INI_DIR/php.ini"

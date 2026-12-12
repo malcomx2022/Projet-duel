@@ -99,9 +99,15 @@ function enter(state: DuelState): void {
 
 /**
  * Rappelle une étape toutes les deux secondes jusqu'à ce qu'elle réponde vrai. Le réseau coupé, une réponse sans erreur
- * de l'API (proxy pendant un déploiement) ou une limite de débit ne l'arrêtent pas. Un refus expliqué par l'API
- * (maintenance, banque de questions vide, duel introuvable) l'arrête : sinon l'écran resterait sur « Recherche… ».
+ * de l'API (proxy pendant un déploiement), une limite de débit ou une panne du serveur (500, base saturée) ne
+ * l'arrêtent pas : tous les joueurs relanceraient leur duel au pire moment. Un refus expliqué par l'API (4xx,
+ * maintenance, banque de questions vide, fonction fermée) l'arrête : sinon l'écran resterait sur « Recherche… ».
  */
+function isRefusal(e: unknown): boolean {
+  if (!(e instanceof ApiError) || e.code === 'http_error') return false
+  return (e.status >= 400 && e.status < 500 && e.status !== 429) || e.status === 503
+}
+
 function poll(step: () => Promise<boolean>): void {
   clearTimeout(poller)
   poller = window.setTimeout(async () => {
@@ -109,7 +115,7 @@ function poll(step: () => Promise<boolean>): void {
     try {
       done = await step()
     } catch (e) {
-      if (e instanceof ApiError && e.status >= 400 && e.status !== 429 && e.code !== 'http_error') {
+      if (isRefusal(e)) {
         if (alive) {
           error.value = errorMessage(e)
           phase.value = 'lobby'

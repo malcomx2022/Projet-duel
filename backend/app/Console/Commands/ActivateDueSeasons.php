@@ -6,6 +6,7 @@ use App\Models\Season;
 use App\Services\Seasons;
 use DomainException;
 use Illuminate\Console\Command;
+use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\Log;
 
 /**
@@ -41,8 +42,12 @@ class ActivateDueSeasons extends Command
             // L'activation passe par le même service que le bouton de l'administration ; le modèle l'écrit au journal.
             $seasons->activate($season);
         } catch (DomainException $e) {
-            // Une autre saison est encore active : quelqu'un doit la clore. On le dit à l'équipe (niveau erreur), sans rien forcer.
-            Log::error("Saison « {$season->name} » non activée : {$e->getMessage()}");
+            // Une autre saison est encore active : quelqu'un doit la clore. On le dit à l'équipe (niveau erreur) une fois
+            // par jour, sans rien forcer : la commande repasse toutes les 15 minutes, l'alerte n'en regroupe que 10.
+            $message = "Saison « {$season->name} » non activée : {$e->getMessage()}";
+            Cache::add("season-not-activated:{$season->id}:{$today}", true, now()->addDay())
+                ? Log::error($message)
+                : Log::warning($message);
             $this->warn($e->getMessage());
 
             return self::SUCCESS;

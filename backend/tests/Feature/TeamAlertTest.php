@@ -2,8 +2,10 @@
 
 use App\Exceptions\CouponRefused;
 use Illuminate\Contracts\Debug\ExceptionHandler;
+use Illuminate\Database\QueryException;
 use Illuminate\Http\Client\ConnectionException;
 use Illuminate\Http\Client\Request;
+use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Facades\Log;
 
@@ -53,6 +55,41 @@ it('regroupe les erreurs qui ne diffèrent qu\'après le centième caractère (u
     $outage = 'SQLSTATE[08006] [7] connection to server at "postgres" (172.18.0.3), port 5432 failed: Connection refused (SQL: ';
     teamChannel()->error($outage.'select * from "players" where "id" = 1)');
     teamChannel()->error($outage.'select * from "duels" where "id" = 2)');
+
+    Http::assertSentCount(2); // une seule alerte, vers Telegram et Discord
+});
+
+it('regroupe les délais dépassés, qui ne diffèrent que par leurs millisecondes', function () {
+    Http::fake();
+
+    teamChannel()->error('cURL error 28: Operation timed out after 5001 milliseconds with 0 bytes received for https://eu.i.posthog.com/batch/');
+    teamChannel()->error('cURL error 28: Operation timed out after 5003 milliseconds with 0 bytes received for https://eu.i.posthog.com/batch/');
+
+    Http::assertSentCount(2); // une seule alerte, vers Telegram et Discord
+});
+
+it('n\'envoie ni la requête SQL, ni la valeur fautive, ni l\'identifiant du joueur', function () {
+    Http::fake();
+    $e = new QueryException('pgsql', 'insert into "players" ("phone") values (?)', ['+22990000001'], new PDOException(
+        "SQLSTATE[23505]: Unique violation: 7 ERROR:  duplicate key value violates unique constraint \"players_phone_unique\"\nDETAIL:  Key (phone)=(+22990000001) already exists."
+    ));
+
+    teamChannel()->error($e->getMessage(), ['userId' => 42, 'exception' => $e]);
+
+    Http::assertSent(fn (Request $r) => isset($r['text'])
+        && str_contains($r['text'], 'players_phone_unique')
+        && str_contains($r['text'], 'SQL masquée')
+        && str_contains($r['text'], 'Illuminate\\\\Database\\\\QueryException · TeamAlertTest.php:')
+        && ! str_contains($r['text'], '22990000001')
+        && ! str_contains($r['text'], 'userId'));
+});
+
+it('alerte quand même, une seule fois, et ne casse pas la journalisation quand le cache (Redis) est en panne', function () {
+    Http::fake();
+    Cache::shouldReceive('add')->andThrow(new RuntimeException('Connection refused [tcp://redis:6379]'));
+
+    teamChannel()->error('Redis injoignable : alerte de secours.');
+    teamChannel()->error('Redis injoignable : alerte de secours.');
 
     Http::assertSentCount(2); // une seule alerte, vers Telegram et Discord
 });

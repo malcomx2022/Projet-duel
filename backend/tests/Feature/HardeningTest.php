@@ -201,6 +201,16 @@ it('ne fait rien si une autre saison est encore active, et le dit à l\'équipe'
         ->and(AuditLog::where('action', 'season.updated')->count())->toBe(0);
     // Niveau erreur : le canal « team » le transmet sur Telegram et Discord.
     Log::shouldHaveReceived('error')->once()->withArgs(fn (string $message) => str_contains($message, '« Vodun » non activée'));
+
+    // Le passage suivant (15 minutes plus tard) ne le redit qu'au journal du serveur ; le lendemain, l'équipe est relancée.
+    $this->travel(15)->minutes();
+    $this->artisan('seasons:activate-due')->assertSuccessful();
+    Log::shouldHaveReceived('error')->once();
+    Log::shouldHaveReceived('warning')->once()->withArgs(fn (string $message) => str_contains($message, '« Vodun » non activée'));
+
+    $this->travelTo(Carbon::parse('2026-12-29 00:00', 'Africa/Porto-Novo'));
+    $this->artisan('seasons:activate-due')->assertSuccessful();
+    Log::shouldHaveReceived('error')->twice();
 });
 
 it('n\'active ni un brouillon, ni une saison dont la période est passée', function () {
