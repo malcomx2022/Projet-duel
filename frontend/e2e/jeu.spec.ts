@@ -114,6 +114,22 @@ test('maintenance pendant la recherche : retour à l\'avant-duel avec le message
   expect(polls).toBe(1)
 })
 
+test('panne du serveur (500) pendant la recherche : la recherche continue, puis le duel commence', async ({ page }) => {
+  await signedIn(page)
+  await mockGame(page, { searchingPolls: 1 })
+  let polls = 0
+  await page.route(`**/api/v1${duelPath}`, (route) => {
+    if (polls++ < 2) return route.fulfill({ status: 500, json: { error: { code: 'server_error', message: 'Erreur du serveur.', details: null } } })
+    return route.fallback()
+  })
+  await page.goto('/#/duel')
+  await page.getByRole('button', { name: 'Lancer un duel' }).click()
+
+  await expect(page.getByText('Question 1/7 · Histoire')).toBeVisible({ timeout: 15_000 })
+  expect(polls).toBeGreaterThanOrEqual(3)
+  await expect(page.getByRole('alert')).toHaveCount(0)
+})
+
 test('la question suivante ne se charge pas : l\'erreur est visible, et Réessayer reprend', async ({ page }) => {
   await signedIn(page)
   await mockGame(page, { failQuestionAt: 2 })
