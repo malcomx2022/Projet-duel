@@ -2,6 +2,7 @@
 
 namespace App\Filament\Pages;
 
+use App\Filament\Resources\Questions\QuestionResource;
 use App\Models\Question;
 use App\Models\QuestionTranslation;
 use Filament\Actions\Action;
@@ -113,7 +114,8 @@ class ManageTranslations extends Page implements HasTable
                             ->label(__('admin.questions.answer', ['number' => $index + 1]))
                             ->helperText($record->fr?->answers[$index] ?? null)
                             ->required()
-                            ->maxLength(120), range(0, 3)),
+                            ->maxLength(120)
+                            ->rule(QuestionResource::distinctAnswer('answers', $index)), range(0, 3)),
                         Textarea::make('explanation')->label(__('admin.questions.explanation'))->maxLength(500),
                     ])
                     ->action(function (Question $record, array $data): void {

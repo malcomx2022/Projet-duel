@@ -136,6 +136,8 @@ test('temps écoulé : la question se ferme seule et le serveur en est informé'
 
   await expect(page.getByText('Temps écoulé')).toBeVisible()
   await expect(page.getByRole('button', rightAnswer)).toBeDisabled()
+  // La couleur seule ne dit rien à un lecteur d'écran : la bonne réponse est écrite pour lui (revue du 12 décembre).
+  await expect(page.getByText('La bonne réponse était : Réponse juste')).toBeAttached()
   expect(game.to(`${duelPath}/answers`)[0].body).toEqual({ position: 1, answer_index: null })
 })
 
@@ -277,6 +279,21 @@ test('ligues : la ville du joueur est mise en avant, et on bascule vers la diasp
   await expect(rows.first()).toContainText('Lagos')
   await expect(page.getByRole('listitem').filter({ hasText: 'Paris' })).toBeVisible()
   expect(game.calls.map((call) => call.path)).toContain('/leaderboards/cities?kind=diaspora')
+})
+
+test('changer d\'écran repart du haut, comme la démo', async ({ page }) => {
+  await signedIn(page)
+  await mockGame(page)
+  await page.goto('/')
+  await expect(page.getByRole('link', { name: 'Lancer un duel' })).toBeVisible()
+
+  const main = page.locator('main')
+  await main.evaluate((element) => element.scrollTo(0, element.scrollHeight))
+  expect(await main.evaluate((element) => element.scrollTop)).toBeGreaterThan(0)
+
+  await page.getByRole('navigation').getByRole('link', { name: 'Ligues' }).click()
+  await expect(page.getByRole('tab', { name: 'Villes' })).toBeVisible()
+  expect(await main.evaluate((element) => element.scrollTop)).toBe(0)
 })
 
 test('ligues : un joueur de la diaspora arrive sur sa ligue', async ({ page }) => {

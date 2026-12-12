@@ -11,16 +11,16 @@ Repères : **[vérifié]** relu dans le code le 9 décembre ; **[relu]** constat
 | Écran | Adresse | Fonctionnalités |
 | --- | --- | --- |
 | Arrivée | `#/bienvenue` | Inscription sans compte (pseudo, ville) ; un lien de défi ou un QR ouvert sans compte est gardé, puis repris après l'inscription |
-| Accueil | `#/` | Défi du jour et série de jours, sponsor de la saison, bloc tournoi, entrée vers la vérification du téléphone |
+| Accueil | `#/` | Défi du jour et série de jours, sponsor de la saison, bloc tournoi, changement de ville, notifications, entrée vers la vérification du téléphone |
 | Duel | `#/duel`, `#/defi/:id` | Recherche d'un adversaire (10 s), duel direct ou différé, 7 questions de 8 s, question décisive, résultat, partage du défi par WhatsApp, reprise d'un duel interrompu |
 | Ligues | `#/ligues` | Classement des villes de la saison |
 | Parcours, étapes | `#/parcours`, `#/parcours/:id` | Catalogue, achat ou cadeau, étapes validées par QR. « Bientôt disponible » tant que `trails` est coupé |
-| Carnet | `#/carnet` | 14 cartes, ville, notifications, liens vers le règlement et les données, suppression du compte |
+| Carnet | `#/carnet` | 14 cartes, liens vers le règlement et les données (ville et notifications sont sur l'accueil, la suppression du compte sur `#/donnees` : corrigé le 12 décembre) |
 | Téléphone | `#/telephone` | Vérification du numéro par SMS |
 | Paiement | `#/paiement/:id` | Retour de la page de l'agrégateur, suivi du statut |
 | Commerce | `#/qr/:code` | Scan du QR d'un commerçant, coupons |
 | Désabonnement | `#/stop` | Arrêt des campagnes, sans compte |
-| Règlement, données | `#/reglement`, `#/donnees` | Textes saisis dans Réglages, lus sans compte |
+| Règlement, données | `#/reglement`, `#/donnees` | Textes saisis dans Réglages, lus sans compte ; suppression du compte depuis `#/donnees` |
 
 ### 1.2 L'API (`/api/v1`, 36 routes)
 

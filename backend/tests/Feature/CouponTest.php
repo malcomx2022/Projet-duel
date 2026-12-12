@@ -96,6 +96,25 @@ it('affiche les colonnes et les statuts de la démo, « Expiré » déduit de la
         ->assertSee(['VODUN-REPAS', 'Commerce exemple 1', '10 % sur l\'addition', 'Une boisson offerte', '17/01/2027', 'Actif', 'Suspendu', 'Expiré', 'Suspendre', 'Réactiver']);
 });
 
+it('montre « Épuisé » quand le plafond est atteint, et le filtre le sépare des actifs', function () {
+    $this->actingAs(cpMember(), 'admin');
+    $active = cpCoupon();
+    $exhausted = cpCoupon(['code' => 'OUIDAH-BOISSON', 'max_uses' => 2], discount: 'Une boisson offerte');
+    $exhausted->forceFill(['uses_count' => 2])->saveQuietly();
+
+    Livewire::test(ManageCoupons::class)
+        ->assertTableColumnFormattedStateSet('state', 'Épuisé', $exhausted)
+        ->assertTableColumnFormattedStateSet('state', 'Actif', $active)
+        // Le scan le refuse déjà (Coupons::redeem) ; le suspendre reste possible, comme avant.
+        ->assertActionVisible(TestAction::make('suspend')->table($exhausted))
+        ->filterTable('status', 'exhausted')
+        ->assertCanSeeTableRecords([$exhausted])
+        ->assertCanNotSeeTableRecords([$active])
+        ->filterTable('status', 'active')
+        ->assertCanSeeTableRecords([$active])
+        ->assertCanNotSeeTableRecords([$exhausted]);
+});
+
 it('crée un coupon actif, avec sa remise en français', function () {
     $this->actingAs(cpMember(), 'admin');
     $merchant = mcMerchant();

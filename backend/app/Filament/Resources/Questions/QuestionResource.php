@@ -16,6 +16,7 @@ use Filament\Forms\Components\TextInput;
 use Filament\Notifications\Notification;
 use Filament\Resources\Resource;
 use Filament\Schemas\Components\Section;
+use Filament\Schemas\Components\Utilities\Get;
 use Filament\Schemas\Schema;
 use Filament\Support\Enums\FontWeight;
 use Filament\Tables\Columns\IconColumn;
@@ -23,6 +24,7 @@ use Filament\Tables\Columns\TextColumn;
 use Filament\Tables\Filters\SelectFilter;
 use Filament\Tables\Table;
 use Illuminate\Database\Eloquent\Builder;
+use Illuminate\Support\Arr;
 
 /**
  * Module « Questions » de demo/admin/index.html. Les droits sont dans QuestionPolicy, les statuts dans QuestionWorkflow.
@@ -96,12 +98,28 @@ class QuestionResource extends Resource
         ];
     }
 
+    /**
+     * Règle d'une réponse : différente des trois autres, sans compter la casse ni les espaces, comme les deux imports.
+     * $answers est le chemin des quatre réponses vu du champ : « fr.answers » ici, « answers » dans Traductions.
+     */
+    public static function distinctAnswer(string $answers, int $index): Closure
+    {
+        return fn (Get $get): Closure => function (string $attribute, mixed $value, Closure $fail) use ($get, $answers, $index): void {
+            $normalize = fn (mixed $answer): string => mb_strtolower(trim((string) $answer));
+
+            if (filled($value) && in_array($normalize($value), array_map($normalize, Arr::except((array) $get($answers), $index)), true)) {
+                $fail(__('admin.questions.duplicate_answer'));
+            }
+        };
+    }
+
     public static function form(Schema $schema): Schema
     {
         $answers = fn (string $locale): array => array_map(function (int $index) use ($locale) {
             $field = TextInput::make("{$locale}.answers.{$index}")
                 ->label(__('admin.questions.answer', ['number' => $index + 1]))
-                ->maxLength(120);
+                ->maxLength(120)
+                ->rule(static::distinctAnswer("{$locale}.answers", $index));
 
             // En anglais, les réponses ne sont exigées que si l'énoncé est saisi.
             return $locale === 'fr' ? $field->required() : $field->requiredWith('en.prompt');

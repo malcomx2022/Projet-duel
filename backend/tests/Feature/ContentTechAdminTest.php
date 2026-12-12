@@ -71,6 +71,17 @@ it('ajoute la traduction anglaise d\'une question publiée, notée et journalis�
         ->and(AuditLog::where('action', 'question_translation.created')->where('actor_id', $member->id)->exists())->toBeTrue();
 });
 
+it('refuse deux réponses identiques, comme les imports', function () {
+    $question = Question::factory()->published()->translated('fr')->create();
+    $this->actingAs(ctMember(), 'admin');
+
+    Livewire::test(ManageTranslations::class)
+        ->callAction(TestAction::make('translate')->table($question), ['prompt' => 'Which?', 'answers' => ['Lake', 'River', 'lake ', 'Sea']])
+        ->assertHasFormErrors(['answers.2']);
+
+    expect($question->fresh()->en)->toBeNull();
+});
+
 it('exige l\'énoncé et les quatre réponses', function () {
     $question = Question::factory()->published()->translated('fr')->create();
     $this->actingAs(ctMember(), 'admin');

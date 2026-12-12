@@ -49,6 +49,7 @@ return [
         'prompt_fr' => 'Énoncé (français)',
         'prompt_en' => 'Énoncé en anglais (facultatif)',
         'answer' => 'Réponse :number',
+        'duplicate_answer' => 'Deux réponses identiques : chaque réponse doit être différente des trois autres.',
         'correct_number' => 'Numéro de la bonne réponse',
         'explanation' => 'Explication affichée après la réponse',
         'theme' => 'Thème',
@@ -471,8 +472,18 @@ return [
             'type' => 'type', 'updated_by' => 'modifié par', 'url' => 'adresse', 'uses_count' => 'utilisations',
             'valid_from' => 'valable du', 'valid_until' => "valable jusqu'au", 'validated_at' => 'validé le',
             'validated_by' => 'validé par', 'value' => 'valeur', 'winner_id' => 'gagnant',
+            // Clés écrites par les services (revue des écrans du 12 décembre ; AuditLabelsTest exige un libellé pour chacune).
+            'author' => 'auteur', 'cards' => 'cartes', 'city_points_a' => 'points de ville du joueur A',
+            'city_points_b' => 'points de ville du joueur B', 'count' => 'nombre', 'created' => 'créées', 'decision' => 'décision',
+            'elo' => 'niveau', 'elo_a' => 'niveau du joueur A', 'elo_b' => 'niveau du joueur B', 'error' => 'erreur', 'file' => 'fichier',
+            'flags' => 'alertes', 'import' => 'import', 'is_staff' => "compte de l'équipe", 'last_edited_by' => 'dernier éditeur',
+            'ms' => 'seuil (ms)', 'offsite' => 'copie hors du serveur', 'ok' => 'réussi', 'open_reports' => 'signalements ouverts',
+            'over_budget' => 'hors budget', 'players' => 'joueurs', 'rank' => 'rang', 'recipients' => 'destinataires',
+            'rejected' => 'rejetées', 'reports' => 'signalements', 'rule' => 'règle', 'score' => 'score', 'season' => 'saison',
+            'service' => 'service', 'size' => 'taille (octets)', 'skipped' => 'ignorées', 'state' => 'état',
+            'status_code' => 'code de réponse', 'steps' => 'étapes',
         ],
-        // Valeurs codées des colonnes statut, rôle, canal, cible, type, formule et motif de coupure.
+        // Valeurs codées des colonnes statut, rôle, canal, cible, type, formule, motif de coupure, état, règle, décision et service.
         'values' => [
             'active' => 'actif', 'assigned' => 'attribué', 'cancelled' => 'annulé', 'closed' => 'clos', 'delivered' => 'remis',
             'draft' => 'brouillon', 'expired' => 'expiré', 'failed' => 'échoué', 'finished' => 'terminé', 'handled' => 'traité',
@@ -487,16 +498,58 @@ return [
             'remote_kids' => 'à distance, 8 à 14 ans', 'bronze' => 'bronze', 'silver' => 'argent', 'gold' => 'or',
             'partner' => 'QR partenaire', 'featured' => 'QR vedette',
             'manual' => 'à la main', 'failures' => 'échecs répétés', 'key_revoked' => 'clé révoquée',
+            'loop' => 'comptes en boucle', 'fast_answers' => 'réponses trop rapides', 'dismissed' => 'classé sans suite',
+            'payments' => 'paiement', 'analytics' => "mesure d'audience", 'storage' => 'stockage', 'mail' => 'courriel',
         ],
         // Le code d'action « admin_user.updated » se lit actions.admin_user.updated : un niveau par point.
         'actions' => [
             'api_key' => [
                 'created' => "Clé d'API créée",
                 'updated' => "Clé d'API modifiée, régénérée ou révoquée",
+                'deleted' => "Clé d'API supprimée",
             ],
             'api_endpoint_setting' => [
                 'created' => "Point d'accès ajouté",
                 'updated' => "Point d'accès réglé",
+                'deleted' => "Point d'accès retiré",
+            ],
+            'notification_campaign' => [
+                'created' => 'Campagne créée',
+                'updated' => 'Campagne modifiée',
+                'deleted' => 'Campagne supprimée',
+                'scheduled' => 'Campagne programmée',
+                'sent' => 'Campagne envoyée',
+            ],
+            'creator' => [
+                'created' => 'Créateur de parcours créé',
+                'updated' => 'Créateur de parcours modifié',
+                'deleted' => 'Créateur de parcours supprimé',
+            ],
+            'trail' => [
+                'created' => 'Parcours créé',
+                'updated' => 'Parcours modifié ou publié',
+                'deleted' => 'Parcours supprimé',
+                'steps_reordered' => 'Étapes du parcours réordonnées',
+            ],
+            'trail_translation' => [
+                'created' => "Texte d'un parcours créé",
+                'updated' => "Texte d'un parcours modifié",
+                'deleted' => "Texte d'un parcours supprimé",
+            ],
+            'trail_step' => [
+                'created' => 'Étape de parcours créée',
+                'updated' => 'Étape de parcours modifiée',
+                'deleted' => 'Étape de parcours supprimée',
+            ],
+            'trail_step_translation' => [
+                'created' => "Texte d'une étape créé",
+                'updated' => "Texte d'une étape modifié",
+                'deleted' => "Texte d'une étape supprimé",
+            ],
+            'trail_purchase' => [
+                'created' => 'Parcours acheté ou offert',
+                'updated' => 'Achat de parcours mis à jour',
+                'deleted' => 'Achat de parcours supprimé',
             ],
             'tournament' => [
                 'created' => 'Tournoi créé',
@@ -571,6 +624,7 @@ return [
             'payment' => [
                 'created' => 'Paiement ouvert',
                 'updated' => 'Paiement mis à jour',
+                'deleted' => 'Paiement supprimé',
             ],
             'reward' => [
                 'created' => 'Lot créé',
@@ -919,7 +973,7 @@ return [
         'expires_on' => 'Expire le',
         'expires_on_field' => "Date d'expiration",
         'status' => 'Statut',
-        'statuses' => ['active' => 'Actif', 'suspended' => 'Suspendu', 'expired' => 'Expiré'],
+        'statuses' => ['active' => 'Actif', 'exhausted' => 'Épuisé', 'suspended' => 'Suspendu', 'expired' => 'Expiré'],
         'suspend' => 'Suspendre',
         'reactivate' => 'Réactiver',
         'suspended' => 'Coupon suspendu',

@@ -75,6 +75,7 @@
     "timeUp": "Temps écoulé",
     "good": "Bonne réponse · +{points}",
     "bad": "Mauvaise réponse",
+    "correctWas": "La bonne réponse était : {answer}",
     "next": "Question suivante",
     "seeResult": "Voir le résultat",
     "lost": "Connexion perdue. Ta partie continue sur le serveur.",

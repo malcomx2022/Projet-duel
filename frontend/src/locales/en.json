@@ -75,6 +75,7 @@
     "timeUp": "Time is up",
     "good": "Correct · +{points}",
     "bad": "Wrong answer",
+    "correctWas": "The correct answer was: {answer}",
     "next": "Next question",
     "seeResult": "See the result",
     "lost": "Connection lost. Your game goes on on the server.",

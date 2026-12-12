@@ -35,7 +35,7 @@ class AuditLog extends Model
     }
 
     /** Colonnes dont la valeur est un code traduit par admin.audit.values. */
-    private const CODED = ['status', 'role', 'channel', 'target', 'type', 'tier', 'disabled_reason'];
+    private const CODED = ['status', 'role', 'channel', 'target', 'type', 'tier', 'disabled_reason', 'state', 'rule', 'decision', 'service'];
 
     /** Résumé lisible : « colonne : avant → après », ou « colonne : valeur » à la création, en français. */
     public function summary(): string

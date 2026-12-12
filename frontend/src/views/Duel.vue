@@ -341,6 +341,8 @@ function answerClass(index: number): string {
         <Icone :nom="result.is_correct ? 'ok' : 'ko'" class="w-6 h-6" />
         <span>{{ result.timed_out ? t('duel.timeUp') : result.is_correct ? t('duel.good', { points: result.points }) : t('duel.bad') }}</span>
       </div>
+      <!-- La bonne réponse n'est marquée que par la couleur : on la dit aux lecteurs d'écran. -->
+      <p v-if="!result.is_correct" class="sr-only">{{ t('duel.correctWas', { answer: question.answers[result.correct_index] }) }}</p>
       <p v-if="result.explanation" class="text-sm mt-2 text-kaolin/90">{{ result.explanation }}</p>
       <button ref="nextButton" type="button" class="btn bg-mais text-nuit w-full py-3 mt-3" @click="next">
         {{ result.finished || question.position >= question.total ? t('duel.seeResult') : t('duel.next') }}

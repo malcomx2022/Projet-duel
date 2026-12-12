@@ -135,6 +135,9 @@ it('refuse une saisie invalide', function (array $overrides, string $field) {
     'thème inconnu' => [['theme' => 'sorcellerie'], 'theme'],
     'événement inconnu' => [['event' => 'inconnu'], 'event'],
     'énoncé anglais sans ses réponses' => [['en.prompt' => 'What?'], 'en.answers.0'],
+    // Comme les deux imports : la casse et les espaces ne rendent pas deux réponses différentes (revue du 12 décembre).
+    'deux réponses identiques' => [['fr.answers.3' => ' cotonou '], 'fr.answers.3'],
+    'deux réponses anglaises identiques' => [['en.prompt' => 'What?', 'en.answers' => ['A', 'B', 'C', 'b']], 'en.answers.3'],
 ]);
 
 it('modifie les textes et retire l\'anglais quand son énoncé est vidé', function () {
