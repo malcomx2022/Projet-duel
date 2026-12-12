@@ -100,7 +100,8 @@
   "leagues": {
     "home": "Cities",
     "diaspora": "Diaspora",
-    "hint": "Every duel adds points to your city, win or lose."
+    "hint": "Every duel adds points to your city, win or lose.",
+    "noSeason": "No season is running: duels don't earn points for cities for now."
   },
   "cards": {
     "title": "Card book",

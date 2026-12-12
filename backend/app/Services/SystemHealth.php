@@ -76,7 +76,8 @@ class SystemHealth
             Cache::put('system-health', 'ok', 10);
             throw_unless(Cache::get('system-health') === 'ok');
 
-            $pending = Queue::size();
+            // Revue fonctionnelle du 12 décembre : les campagnes ont leur propre file (SendCampaignNotification).
+            $pending = Queue::size() + Queue::size('campaigns');
             $failed = DB::table('failed_jobs')->where('failed_at', '>=', now()->subDay())->count();
         } catch (Throwable) {
             return $this->row('queue', 'down', 'unreachable');

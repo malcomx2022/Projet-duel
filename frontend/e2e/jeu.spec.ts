@@ -296,6 +296,14 @@ test('changer d\'écran repart du haut, comme la démo', async ({ page }) => {
   expect(await main.evaluate((element) => element.scrollTop)).toBe(0)
 })
 
+test('ligues hors saison : le joueur sait pourquoi les villes sont à zéro', async ({ page }) => {
+  await signedIn(page)
+  await mockGame(page, { noSeason: true })
+  await page.goto('/#/ligues')
+
+  await expect(page.getByText("Aucune saison en cours : les duels ne rapportent pas de points aux villes pour l'instant.")).toBeVisible()
+})
+
 test('ligues : un joueur de la diaspora arrive sur sa ligue', async ({ page }) => {
   await signedIn(page)
   await mockGame(page, { city: 'Paris' })

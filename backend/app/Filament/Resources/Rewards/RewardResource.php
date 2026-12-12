@@ -4,7 +4,9 @@ namespace App\Filament\Resources\Rewards;
 
 use App\Filament\Resources\Rewards\Pages\ManageRewards;
 use App\Models\Reward;
+use App\Services\Audit;
 use App\Services\Rewards;
+use App\Services\Tournaments;
 use DomainException;
 use Filament\Actions\Action;
 use Filament\Actions\EditAction;
@@ -71,10 +73,12 @@ class RewardResource extends Resource
                     ->relationship('sponsor', 'name')
                     ->placeholder(__('admin.rewards.house')),
                 // Lot d'un tournoi (lot 8) : il s'attribue alors d'après le classement du tournoi, pas celui de la saison.
+                // Aucun tournoi doté avant l'avis juridique (décision du 30 novembre) : le champ n'apparaît qu'avec l'interrupteur de Réglages.
                 Select::make('tournament_id')
                     ->label(__('admin.rewards.tournament'))
                     ->relationship('tournament', 'name')
-                    ->placeholder(__('admin.none')),
+                    ->placeholder(__('admin.none'))
+                    ->visible(fn (): bool => app(Tournaments::class)->endowedAllowed()),
                 TextInput::make('condition')
                     ->label(__('admin.rewards.condition_field'))
                     ->maxLength(150)
@@ -137,6 +141,22 @@ class RewardResource extends Resource
 
                         Notification::make()->title(__('admin.rewards.assign_done', ['nickname' => $winner->nickname]))->success()->send();
                     }),
+                // Revue fonctionnelle du 12 décembre : sans numéro, personne ne pouvait joindre le gagnant pour lui remettre son lot.
+                // Le numéro n'apparaît qu'à la demande, et chaque consultation est écrite au journal.
+                Action::make('contact')
+                    ->label(__('admin.rewards.contact'))
+                    ->color('gray')
+                    ->visible(fn (Reward $record): bool => auth('admin')->user()->can('deliver', $record) && $record->winner !== null && ! $record->winner->trashed())
+                    ->mountUsing(function (Reward $record): void {
+                        Audit::record('reward.contact_viewed', $record, null, ['label' => $record->label, 'winner_id' => $record->winner_id]);
+                    })
+                    ->modalHeading(__('admin.rewards.contact'))
+                    ->modalDescription(fn (Reward $record): string => __('admin.rewards.contact_body', [
+                        'nickname' => $record->winner->nickname,
+                        'phone' => $record->winner->phone_verified_at ? $record->winner->phone : __('admin.rewards.no_phone'),
+                    ]))
+                    ->modalSubmitAction(false)
+                    ->modalCancelActionLabel(__('admin.close')),
                 Action::make('deliver')
                     ->label(__('admin.rewards.deliver'))
                     ->color('success')

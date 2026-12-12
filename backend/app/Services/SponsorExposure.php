@@ -29,7 +29,8 @@ class SponsorExposure
         // programmée, dont le logo serait servi et compté avant son début.
         $sponsor = Season::active()?->sponsor;
 
-        if ($sponsor === null) {
+        // Revue fonctionnelle du 12 décembre : un prospect n'a pas d'emplacement, et n'aurait jamais de bilan.
+        if ($sponsor === null || ! in_array($sponsor->status, SponsorReports::STATUSES, true)) {
             return null;
         }
 

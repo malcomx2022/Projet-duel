@@ -119,7 +119,7 @@ it('enregistre les réglages modifiés, et seulement ceux-là au journal', funct
     $settings = app(Settings::class);
     expect($settings->get('duel.seconds'))->toBe(10)
         ->and($settings->get('maintenance'))->toBeTrue()
-        ->and($settings->get('features'))->toEqual(['trails' => false, 'purchases' => false, 'tournaments' => true, 'whatsapp_bot' => false])
+        ->and($settings->get('features'))->toEqual(['trails' => false, 'purchases' => false, 'tournaments' => true, 'endowed_tournaments' => false, 'whatsapp_bot' => false])
         ->and($settings->get('locales'))->toBe(['fr', 'en'])
         ->and($settings->get('duel.questions'))->toBe(7)
         ->and(AuditLog::where('action', 'setting.updated')->where('actor_id', (string) $admin->id)->count())->toBe(4);

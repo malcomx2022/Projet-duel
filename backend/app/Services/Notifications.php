@@ -11,6 +11,7 @@ use App\Sms\SmsSender;
 use DomainException;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Log;
 use Throwable;
 
 /**
@@ -62,9 +63,14 @@ class Notifications
         };
     }
 
-    /** @throws DomainException La campagne n'est plus un brouillon */
+    /** @throws DomainException La campagne n'est plus un brouillon, ou c'est une campagne push sans clés VAPID */
     public function schedule(NotificationCampaign $campaign): void
     {
+        // Revue fonctionnelle du 12 décembre : programmée sans clés, elle restait « Programmée » sans que personne le sache.
+        if ($campaign->channel === 'push' && $this->pushKey() === null) {
+            throw new DomainException(__('admin.notifications.refusals.push_not_configured'));
+        }
+
         if (NotificationCampaign::whereKey($campaign->id)->where('status', 'draft')->update(['status' => 'scheduled']) === 0) {
             throw new DomainException(__('admin.notifications.refusals.not_draft'));
         }
@@ -141,7 +147,9 @@ class Notifications
                 $sent = $this->send($campaign, manual: false);
                 $done[] = __('admin.notifications.tick_sent', ['title' => $sent->title, 'count' => $sent->recipients_count]);
             } catch (DomainException $refusal) {
-                $done[] = __('admin.notifications.tick_refused', ['title' => $campaign->title, 'reason' => $refusal->getMessage()]);
+                $done[] = $message = __('admin.notifications.tick_refused', ['title' => $campaign->title, 'reason' => $refusal->getMessage()]);
+                // La sortie de la commande se perd dans le planificateur : niveau erreur, pour que l'équipe le sache.
+                Log::error("Campagne {$message}");
             } catch (Throwable $failure) {
                 // Une panne (file injoignable…) n'arrête pas les campagnes suivantes : celle-ci reste programmée et repart.
                 report($failure);

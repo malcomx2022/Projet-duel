@@ -75,7 +75,8 @@ it('affiche les colonnes et les libellés de la démo', function () {
 
 it('crée une saison au statut Brouillon', function () {
     $this->actingAs(snMember(AdminRole::Sales), 'admin');
-    $sponsor = Sponsor::create(['name' => 'Marque', 'tier' => 'gold']);
+    // Signé : un prospect ne se lie pas à une saison (revue fonctionnelle du 12 décembre).
+    $sponsor = Sponsor::create(['name' => 'Marque', 'tier' => 'gold', 'status' => 'signed']);
 
     Livewire::test(ManageSeasons::class)
         ->callAction('create', ['name' => 'Royaumes', 'starts_on' => '2027-02-01', 'ends_on' => '2027-03-28', 'event' => 'gaani', 'sponsor_id' => $sponsor->id])

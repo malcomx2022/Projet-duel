@@ -24,6 +24,9 @@ class Webhooks
      */
     public const STALE_AFTER = 900;
 
+    /** Événements qui ne partent qu'aux webhooks du sponsor concerné, ou à ceux sans sponsor. */
+    private const SPONSOR_SCOPED = ['reward.assigned'];
+
     /**
      * Webhook déclaré par un partenaire : il naît désactivé, un administrateur le relit et l'active.
      * Sans clé, c'est l'équipe qui le crée dans l'administration : il naît activé, sans plafond.
@@ -85,14 +88,17 @@ class Webhooks
      *
      * @param  array<string, mixed>  $data  Aucune donnée de joueur (voir docs/plans/lot-7.md, « Webhooks sortants »)
      */
-    public function dispatch(string $event, array $data): void
+    public function dispatch(string $event, array $data, ?int $sponsorId = null): void
     {
         $payload = ['id' => (string) Str::ulid(), 'event' => $event, 'created_at' => now()->utc()->toIso8601ZuluString(), 'data' => $data];
 
-        DB::afterCommit(fn () => rescue(function () use ($event, $payload) {
+        DB::afterCommit(fn () => rescue(function () use ($event, $payload, $sponsorId) {
             // Jamais vers un webhook dont la clé est révoquée, même réactivé : le partenaire est parti (revue des écrans).
             $targets = Webhook::where('enabled', true)->whereJsonContains('events', $event)
                 ->whereDoesntHave('apiKey', fn (Builder $key) => $key->whereNotNull('revoked_at'))
+                // Revue fonctionnelle du 12 décembre : le partenaire d'un sponsor ne voit pas les lots des autres sponsors.
+                ->when(in_array($event, self::SPONSOR_SCOPED, true), fn (Builder $query) => $query->whereDoesntHave('apiKey', fn (Builder $key) => $key
+                    ->whereNotNull('sponsor_id')->when($sponsorId, fn (Builder $key) => $key->where('sponsor_id', '!=', $sponsorId))))
                 ->pluck('id');
 
             foreach ($targets as $id) {

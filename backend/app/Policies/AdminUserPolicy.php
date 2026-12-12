@@ -40,6 +40,12 @@ class AdminUserPolicy
         return $user->role === AdminRole::Admin && $member->status === AdminStatus::Active && $member->isNot($user);
     }
 
+    // Pour soi-même, le profil suffit ; et un administrateur ne se coupe pas l'accès par erreur.
+    public function resetAccess(AdminUser $user, AdminUser $member): bool
+    {
+        return $user->role === AdminRole::Admin && $member->status === AdminStatus::Active && $member->isNot($user);
+    }
+
     public function delete(AdminUser $user, AdminUser $member): bool
     {
         return false;

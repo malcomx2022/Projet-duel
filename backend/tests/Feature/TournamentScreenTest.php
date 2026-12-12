@@ -10,6 +10,7 @@ use App\Models\Season;
 use App\Models\Sponsor;
 use App\Models\Tournament;
 use App\Models\TournamentEntry;
+use App\Services\Settings;
 use App\Services\Tournaments;
 use Database\Factories\QuestionFactory;
 use Filament\Actions\Testing\TestAction;
@@ -29,6 +30,13 @@ beforeEach(function () {
 function tsMember(AdminRole $role = AdminRole::Sales): AdminUser
 {
     return AdminUser::factory()->role($role)->withTwoFactor()->create();
+}
+
+/** Tournois dotés ouverts, comme après l'avis juridique (revue fonctionnelle du 12 décembre) : un lot peut s'y lier. */
+function tsEndowed(): void
+{
+    $settings = app(Settings::class);
+    $settings->set('features', ['endowed_tournaments' => true] + $settings->get('features', []));
 }
 
 // --- GET /tournaments ---
@@ -54,6 +62,7 @@ it('liste les tournois à venir et en cours, puis le dernier terminé avec son c
     tnPlay($me, $done, ms: 5000);
     $this->travelTo('2027-01-09 17:30:00');
     app(Tournaments::class)->close($done);
+    tsEndowed();
 
     $sponsor = Sponsor::create(['name' => 'Sponsor exemple A', 'tier' => 'gold', 'amount' => 750000, 'status' => 'signed']);
     $next = tnTournament(['name' => 'Tournoi du dimanche', 'sponsor_id' => $sponsor->id, 'starts_at' => '2027-01-10 17:00:00', 'ends_at' => '2027-01-10 17:30:00']);
@@ -231,6 +240,7 @@ it('ne supprime qu\'un tournoi programmé sans inscrit', function () {
 
 it('rattache un lot à un tournoi depuis le module Lots', function () {
     $this->actingAs(tsMember(), 'admin');
+    tsEndowed();
     $tournament = tnTournament();
 
     Livewire::test(ManageRewards::class)

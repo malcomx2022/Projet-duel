@@ -56,6 +56,8 @@ export interface GameOptions {
   /** Notifications (lot 8, groupe J) : accord pour les SMS, et clé publique VAPID. Clé nulle par défaut : serveur non configuré. */
   optIn: boolean
   pushKey: string | null
+  /** Aucune saison active : le classement des villes rend meta.season nul (revue fonctionnelle du 12 décembre). */
+  noSeason: boolean
 }
 
 export interface MockTournament {
@@ -102,7 +104,7 @@ export async function mockGame(page: Page, options: Partial<GameOptions> = {}): 
     loseAnswerOnce: false, failQuestionOnce: false, failQuestionAt: null as number | null, startStatus: null as number | null, opponentPoints: 100, alone: false,
     cancelled: false, opponentPlaying: false,
     paymentStatus: 'succeeded' as const, paymentPolls: 0, failPurchaseOnce: false, gift: false, offer: false, merchantClosed: false, failScanOnce: false, redeemRefusal: null as GameOptions['redeemRefusal'],
-    tournaments: null as GameOptions['tournaments'], sponsor: null as GameOptions['sponsor'], optIn: false, pushKey: null as string | null,
+    tournaments: null as GameOptions['tournaments'], sponsor: null as GameOptions['sponsor'], optIn: false, pushKey: null as string | null, noSeason: false,
     ...options, answered: 0, score: 0, opponent: 0, usedCoupons: ['VODUN-CAFE'], inTournament: false, inDaily: false,
     /** Réponses closes du joueur (me.answers), et question décisive ajoutée par le serveur. */
     log: [] as boolean[], decisive: false }
@@ -230,7 +232,7 @@ export async function mockGame(page: Page, options: Partial<GameOptions> = {}): 
     }
     if (path === '/cards') return ok(cards())
     if (path === '/leaderboards/cities') {
-      return route.fulfill({ json: { data: cities(url.searchParams.get('kind') ?? 'home'), meta: { season: { name: 'Vodun' }, sponsor: state.sponsor, next_cursor: null } } })
+      return route.fulfill({ json: { data: cities(url.searchParams.get('kind') ?? 'home'), meta: { season: state.noSeason ? null : { name: 'Vodun' }, sponsor: state.sponsor, next_cursor: null } } })
     }
     if (path === '/players') return ok({ player: me().player, token: 'jeton-de-test' }, 201)
     if (path === '/players/verify-phone') return ok({ phone: '+229 •••• ••00', expires_in: 600 }, 202)

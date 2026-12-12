@@ -207,7 +207,8 @@ class QuestionImporter
             'theme' => ['required', Rule::in($themes)],
             'difficulte' => ['required', 'integer', 'between:1,3'],
             // Identifiant de l'événement de la saison (seasons.event), par exemple « vodun_days »
-            'evenement' => ['nullable', 'string', 'regex:/^[a-z0-9_]+$/'],
+            // Revue fonctionnelle du 12 décembre : une coquille ne comptait jamais dans la part d'événement.
+            'evenement' => ['nullable', 'string', Rule::in(config('duel.events'))],
             // « À compléter » n'est pas une source
             'source' => $requireSource ? ['required', 'string', 'not_regex:/^\s*[àa] compl[ée]ter/iu'] : ['nullable', 'string'],
             'fr' => ['required', 'array'],

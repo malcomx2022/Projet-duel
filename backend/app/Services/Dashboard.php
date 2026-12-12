@@ -20,6 +20,8 @@ class Dashboard
     /** Les chiffres d'activité balaient les duels et les réponses : gardés cinq minutes. */
     private const TTL = 300;
 
+    public function __construct(private readonly Settings $settings) {}
+
     /**
      * @return array{active_players: int, duels_yesterday: int, retention: ?int, challenges: int, days: list<array{day: string, duels: int}>}
      */
@@ -63,7 +65,9 @@ class Dashboard
                 ->count('player_id');
 
             return [
-                'active_players' => DB::table('duel_answers')->where('served_at', '>=', now()->subDays(7))->distinct()->count('player_id'),
+                // Sans les comptes de l'équipe, qui enregistrent des parties avant le lancement.
+                'active_players' => DB::table('duel_answers')->where('served_at', '>=', now()->subDays(7))
+                    ->whereNotIn('player_id', DB::table('players')->select('id')->where('is_staff', true))->distinct()->count('player_id'),
                 'duels_yesterday' => end($days)['duels'],
                 'retention' => $cohort->isEmpty() ? null : (int) round(100 * $returned / $cohort->count()),
                 'challenges' => DB::table('duels')->where('mode', 'challenge')->where('created_at', '>=', now()->subDays(7))->whereNull('deleted_at')->count(),
@@ -77,7 +81,7 @@ class Dashboard
      * un compteur doit baisser dès que le membre a traité la ligne.
      *
      * @return array<string, int> Nombre par module (questions, reports, duels, rewards, sponsors, api_keys, webhooks,
-     *                            translations, integrations, payments)
+     *                            translations, integrations, payments, seasons, tournaments)
      */
     public function todo(AdminRole $role): array
     {
@@ -98,9 +102,18 @@ class Dashboard
                 ->where(fn ($query) => $query->whereNull('disabled_reason')->orWhere('disabled_reason', 'failures'))->count(),
             // Revue des écrans du 8 décembre : les trois compteurs de la démo que le lot 3 avait reportés faute de module.
             // Questions publiées ou à valider sans anglais : les mêmes que le module Traductions.
-            'translations' => fn (): int => Question::whereIn('status', ['pending', 'published'])->whereDoesntHave('en')->count(),
+            // Revue fonctionnelle du 12 décembre : rien à traduire tant que l'anglais n'est pas ouvert aux joueurs.
+            'translations' => fn (): int => in_array('en', $this->settings->get('locales', config('duel.locales')), true)
+                ? Question::whereIn('status', ['pending', 'published'])->whereDoesntHave('en')->count() : 0,
             'integrations' => fn (): int => collect(app(Integrations::class)->rows())->where('state', 'error')->count(),
             'payments' => fn (): int => DB::table('payments')->where('status', Payment::PENDING)->count(),
+            // Revue fonctionnelle du 12 décembre. La clôture d'une saison reste manuelle : finie, elle crédite encore ses villes.
+            'seasons' => fn (): int => DB::table('seasons')->where('status', 'active')
+                ->whereDate('ends_on', '<', now(config('duel.timezone'))->toDateString())->count(),
+            // Un tournoi que la tâche de la minute n'a pu ouvrir ou clore (banque insuffisante, alerte en attente, lot lié).
+            'tournaments' => fn (): int => DB::table('tournaments')
+                ->where(fn ($query) => $query->where('status', 'scheduled')->where('starts_at', '<', now()->subMinutes(5)))
+                ->orWhere(fn ($query) => $query->where('status', 'live')->where('ends_at', '<', now()->subMinutes(5)))->count(),
         ];
 
         return collect($counts)

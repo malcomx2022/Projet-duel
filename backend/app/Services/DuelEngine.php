@@ -397,9 +397,12 @@ class DuelEngine
             }
         }
 
+        // La ville créditée est retenue : une annulation la débite, même si le joueur a changé de ville depuis.
         $duel->city_points_a = $ranked ? $this->creditCity($duel, $playerA, $duel->score_a) : 0;
+        $duel->city_a = $duel->city_points_a > 0 ? $playerA->city : null;
         if ($duel->mode === 'live') {
             $duel->city_points_b = $this->creditCity($duel, $playerB, $duel->score_b);
+            $duel->city_b = $duel->city_points_b > 0 ? $playerB->city : null;
         }
 
         // Une victoire donne une carte au vainqueur, s'il était là pour jouer.

@@ -10,7 +10,9 @@ use App\Filament\Resources\Payments\PaymentResource;
 use App\Filament\Resources\QuestionReports\QuestionReportResource;
 use App\Filament\Resources\Questions\QuestionResource;
 use App\Filament\Resources\Rewards\RewardResource;
+use App\Filament\Resources\Seasons\SeasonResource;
 use App\Filament\Resources\Sponsors\SponsorResource;
+use App\Filament\Resources\Tournaments\TournamentResource;
 use App\Filament\Resources\Webhooks\WebhookResource;
 use App\Services\Dashboard;
 use Filament\Widgets\StatsOverviewWidget;
@@ -34,6 +36,8 @@ class TodoStats extends StatsOverviewWidget
         'translations' => ManageTranslations::class,
         'integrations' => ManageIntegrations::class,
         'payments' => PaymentResource::class,
+        'seasons' => SeasonResource::class,
+        'tournaments' => TournamentResource::class,
     ];
 
     protected function getHeading(): ?string

@@ -100,7 +100,8 @@
   "leagues": {
     "home": "Villes",
     "diaspora": "Diaspora",
-    "hint": "Chaque duel ajoute des points à ta ville, victoire ou défaite."
+    "hint": "Chaque duel ajoute des points à ta ville, victoire ou défaite.",
+    "noSeason": "Aucune saison en cours : les duels ne rapportent pas de points aux villes pour l'instant."
   },
   "cards": {
     "title": "Carnet",

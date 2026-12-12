@@ -4,6 +4,7 @@
 return [
     // Valeur absente, et montant en francs CFA (XOF) : écrits une fois, pour toute l'administration.
     'none' => '—',
+    'close' => 'Fermer',
     'fcfa' => ':amount FCFA',
     'roles' => [
         'admin' => 'Administrateur',
@@ -58,6 +59,9 @@ return [
         'difficulty_short' => 'Diff.',
         'source' => 'Source (lien ou référence)',
         'source_help' => 'Facultative pour un brouillon, obligatoire pour soumettre.',
+        'valid_from' => 'Jouable à partir du',
+        'valid_until' => "Jouable jusqu'au",
+        'valid_help' => "Facultatif : une question liée à une date (édition d'un festival, résultat récent) sort du tirage après sa période.",
         'source_required' => 'Ajoutez une source avant de soumettre ou de publier cette question.',
         'english' => 'Anglais (facultatif)',
         'english_short' => 'Anglais',
@@ -79,9 +83,11 @@ return [
             'validate' => 'Valider',
             'reject' => 'Rejeter',
             'retire' => 'Retirer',
+            'submit_selected' => 'Soumettre la sélection',
         ],
         'done' => [
             'submit' => 'Question soumise à validation',
+            'submit_selected' => ':done question(s) soumise(s) à validation ; :skipped laissée(s) de côté (sans source, ou pas en brouillon).',
             'validate' => 'Question publiée',
             'reject' => 'Question renvoyée en brouillon',
             'retire' => 'Question retirée du jeu',
@@ -382,6 +388,9 @@ return [
         'unassign_confirm' => 'Le lot est repris à son gagnant et redevient « À attribuer ». Le retrait est noté au journal.',
         'unassign_done' => 'Attribution retirée',
         'assign_done' => 'Lot attribué à :nickname, premier joueur au téléphone vérifié.',
+        'contact' => 'Contacter le gagnant',
+        'contact_body' => ':nickname · :phone. Ce numéro ne sert qu\'à remettre le lot ; la consultation est écrite au journal.',
+        'no_phone' => 'aucun numéro vérifié',
         'no_eligible' => 'Aucun joueur actif au téléphone vérifié.',
         'already_assigned' => 'Ce lot est déjà attribué.',
         'tournament' => 'Tournoi',
@@ -408,6 +417,8 @@ return [
             'translations' => 'question(s) à traduire en anglais',
             'integrations' => 'intégration(s) en erreur',
             'payments' => 'paiement(s) en attente',
+            'seasons' => 'saison(s) finie(s) à clore',
+            'tournaments' => 'tournoi(s) bloqué(s)',
         ],
         'revenue' => 'Revenus de la saison',
         'sponsors_paid' => 'Sponsors encaissés',
@@ -474,7 +485,7 @@ return [
             'validated_by' => 'validé par', 'value' => 'valeur', 'winner_id' => 'gagnant',
             // Clés écrites par les services (revue des écrans du 12 décembre ; AuditLabelsTest exige un libellé pour chacune).
             'author' => 'auteur', 'cards' => 'cartes', 'city_points_a' => 'points de ville du joueur A',
-            'city_points_b' => 'points de ville du joueur B', 'count' => 'nombre', 'created' => 'créées', 'decision' => 'décision',
+            'city_points_b' => 'points de ville du joueur B', 'city_a' => 'ville créditée du joueur A', 'city_b' => 'ville créditée du joueur B', 'count' => 'nombre', 'created' => 'créées', 'decision' => 'décision',
             'elo' => 'niveau', 'elo_a' => 'niveau du joueur A', 'elo_b' => 'niveau du joueur B', 'error' => 'erreur', 'file' => 'fichier',
             'flags' => 'alertes', 'import' => 'import', 'is_staff' => "compte de l'équipe", 'last_edited_by' => 'dernier éditeur',
             'ms' => 'seuil (ms)', 'offsite' => 'copie hors du serveur', 'ok' => 'réussi', 'open_reports' => 'signalements ouverts',
@@ -498,7 +509,7 @@ return [
             'remote_kids' => 'à distance, 8 à 14 ans', 'bronze' => 'bronze', 'silver' => 'argent', 'gold' => 'or',
             'partner' => 'QR partenaire', 'featured' => 'QR vedette',
             'manual' => 'à la main', 'failures' => 'échecs répétés', 'key_revoked' => 'clé révoquée',
-            'loop' => 'comptes en boucle', 'fast_answers' => 'réponses trop rapides', 'dismissed' => 'classé sans suite',
+            'loop' => 'comptes en boucle', 'fast_answers' => 'réponses trop rapides', 'dismissed' => 'classé sans suite', 'republished' => 'question republiée',
             'payments' => 'paiement', 'analytics' => "mesure d'audience", 'storage' => 'stockage', 'mail' => 'courriel',
         ],
         // Le code d'action « admin_user.updated » se lit actions.admin_user.updated : un niveau par point.
@@ -582,6 +593,7 @@ return [
                 'created' => "Membre de l'équipe créé",
                 'updated' => "Membre de l'équipe modifié",
                 'deleted' => "Membre de l'équipe supprimé",
+                'access_reset' => "Accès d'un membre réinitialisé",
             ],
             'question' => [
                 'created' => 'Question créée',
@@ -632,6 +644,7 @@ return [
                 'deleted' => 'Lot supprimé',
                 'assigned' => 'Lot attribué au premier du classement figé',
                 'unassigned' => 'Attribution du lot retirée',
+                'contact_viewed' => 'Numéro du gagnant consulté',
             ],
             'player' => [
                 'suspended' => 'Joueur suspendu',
@@ -795,6 +808,7 @@ return [
             'features_trails' => 'Parcours payants',
             'features_purchases' => 'Achats dans le jeu',
             'features_tournaments' => 'Tournois en direct',
+            'features_endowed_tournaments' => "Tournois dotés d'un lot (seulement après l'avis juridique)",
             'features_whatsapp_bot' => 'Robot de défi WhatsApp',
             'maintenance' => "Mode maintenance : le jeu affiche un message d'attente",
             'analytics_enabled' => "Mesure de l'audience : événements anonymes envoyés à PostHog",
@@ -910,6 +924,7 @@ return [
         'tick_opened' => 'Ouvert : :name',
         'tick_closed' => 'Clos : :name',
         'tick_refused' => 'En attente : :name (:reason)',
+        'endowed_refused' => "un lot y est lié, et les tournois dotés restent fermés tant que l'avis juridique n'est pas reçu (Réglages)",
     ],
     'notifications' => [
         'label' => 'Notifications',
@@ -1147,5 +1162,8 @@ return [
         'password_same' => 'Choisissez un mot de passe différent du mot de passe provisoire.',
         'password_required' => 'Votre mot de passe est provisoire : choisissez-en un nouveau pour ouvrir l\'administration.',
         'suspended' => 'Compte suspendu',
+        'reset_access' => "Réinitialiser l'accès",
+        'reset_access_confirm' => "Mot de passe provisoire affiché une seule fois, et double authentification à refaire. À n'utiliser qu'après avoir vérifié l'identité du membre, de vive voix.",
+        'access_reset' => 'Accès réinitialisé',
     ],
 ];

@@ -6,6 +6,7 @@ use App\Models\Season;
 use App\Services\Seasons;
 use DomainException;
 use Illuminate\Console\Command;
+use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\Log;
 
 /**
@@ -34,6 +35,14 @@ class ActivateDueSeasons extends Command
             ->first();
 
         if (! $season) {
+            // La clôture reste manuelle (elle fige les bilans et ne se défait pas) : une saison échue continue de créditer
+            // ses villes tant que personne ne la clôt. On le dit à l'équipe une fois par jour, au niveau erreur. Quand une
+            // saison attend de démarrer, le refus d'activation plus bas le dit déjà.
+            $overdue = Season::active();
+            if ($overdue !== null && $overdue->ends_on->toDateString() < $today && Cache::add("season-overdue:{$overdue->id}:{$today}", true, now()->addDay())) {
+                Log::error("Saison « {$overdue->name} » finie le {$overdue->ends_on->format('d/m/Y')} et toujours active : ses villes reçoivent encore des points. Clore la saison dans l'administration.");
+            }
+
             return self::SUCCESS;
         }
 

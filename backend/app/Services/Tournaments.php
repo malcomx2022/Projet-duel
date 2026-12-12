@@ -13,6 +13,7 @@ use App\Models\TournamentEntry;
 use DomainException;
 use Illuminate\Database\UniqueConstraintViolationException;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Log;
 use Random\Engine\Xoshiro256StarStar;
 use Random\Randomizer;
 use Symfony\Component\HttpKernel\Exception\ConflictHttpException;
@@ -48,7 +49,8 @@ class Tournaments
         $ids = $list->pluck('id');
         $entries = TournamentEntry::where('player_id', $player->id)->whereIn('tournament_id', $ids)->get()->keyBy('tournament_id');
         $duels = Duel::whereIn('id', $entries->pluck('duel_id')->filter())->get()->keyBy('id');
-        $prizes = Reward::whereIn('tournament_id', $ids)->orderBy('id')->get()->groupBy('tournament_id');
+        // Aucun tournoi doté avant l'avis juridique (décision du 30 novembre) : sans l'interrupteur, aucun lot ne s'affiche.
+        $prizes = $this->endowedAllowed() ? Reward::whereIn('tournament_id', $ids)->orderBy('id')->get()->groupBy('tournament_id') : collect();
 
         return $list->map(function (Tournament $tournament) use ($entries, $duels, $prizes): array {
             $entry = $entries->get($tournament->id);
@@ -135,6 +137,9 @@ class Tournaments
         DB::transaction(function () use ($tournament) {
             if (Tournament::whereKey($tournament->id)->lockForUpdate()->value('status') !== 'scheduled') {
                 throw new DomainException(__('admin.tournaments.not_scheduled'));
+            }
+            if (! $this->endowedAllowed() && Reward::where('tournament_id', $tournament->id)->exists()) {
+                throw new DomainException(__('admin.tournaments.endowed_refused'));
             }
 
             $tournament->forceFill(['question_ids' => $this->drawFor($tournament), 'status' => 'live'])->save();
@@ -299,8 +304,18 @@ class Tournaments
 
             return __("admin.tournaments.tick_{$step}", ['name' => $tournament->name]);
         } catch (DomainException $refusal) {
-            return __('admin.tournaments.tick_refused', ['name' => $tournament->name, 'reason' => $refusal->getMessage()]);
+            $message = __('admin.tournaments.tick_refused', ['name' => $tournament->name, 'reason' => $refusal->getMessage()]);
+            // La sortie de la commande se perd dans le planificateur : niveau erreur, pour que l'équipe le sache.
+            Log::error("Tournoi {$message}");
+
+            return $message;
         }
+    }
+
+    /** Interrupteur de Réglages, à n'ouvrir qu'après l'avis juridique sur les lots. */
+    public function endowedAllowed(): bool
+    {
+        return (bool) ($this->settings->get('features', [])['endowed_tournaments'] ?? false);
     }
 
     /**
