@@ -29,10 +29,14 @@ class Coupon extends Model
         return $this->expires_on->toDateString() < now(config('duel.timezone'))->toDateString();
     }
 
-    /** Statut affiché : « Expiré » se déduit de la date, il n'est pas enregistré. */
+    /** Statut affiché : « Expiré » se déduit de la date, « Épuisé » du plafond atteint ; ni l'un ni l'autre n'est enregistré. */
     public function state(): string
     {
-        return $this->isExpired() ? 'expired' : $this->status;
+        return match (true) {
+            $this->isExpired() => 'expired',
+            $this->status === 'active' && $this->uses_count >= $this->max_uses => 'exhausted',
+            default => $this->status,
+        };
     }
 
     /** Le texte de la remise dans la langue demandée, à défaut en français. */

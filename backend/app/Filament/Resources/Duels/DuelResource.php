@@ -71,6 +71,8 @@ class DuelResource extends Resource
     {
         return parent::getEloquentQuery()
             ->whereIn('state', ['finished', 'cancelled'])
+            // Une recherche abandonnée passe aussi « cancelled », sans avoir été jouée : seule une date de fin dit un duel joué.
+            ->whereNotNull('finished_at')
             ->with(['playerA', 'playerB', 'flags']);
     }
 

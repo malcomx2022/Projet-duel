@@ -93,10 +93,12 @@ it('ne liste que les duels clos, et filtre par statut', function () {
     dlFlag($cleared, decision: 'cleared');
     $cancelled = dlDuel(['state' => 'cancelled']);
     $playing = Duel::factory()->create();
+    // Recherche abandonnée (Matchmaker, compte supprimé) : jamais jouée, pas un duel annulé (revue du 12 décembre).
+    $abandoned = Duel::factory()->create(['state' => 'cancelled', 'finished_at' => null]);
 
     Livewire::test(ManageDuels::class)
         ->assertCanSeeTableRecords([$suspect, $cleared, $cancelled])
-        ->assertCanNotSeeTableRecords([$playing])
+        ->assertCanNotSeeTableRecords([$playing, $abandoned])
         ->filterTable('status', 'suspect')
         ->assertCanSeeTableRecords([$suspect])
         ->assertCanNotSeeTableRecords([$cleared, $cancelled])

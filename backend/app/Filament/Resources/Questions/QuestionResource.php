@@ -9,13 +9,16 @@ use App\Services\QuestionWorkflow;
 use Closure;
 use DomainException;
 use Filament\Actions\Action;
+use Filament\Actions\BulkAction;
 use Filament\Actions\EditAction;
+use Filament\Forms\Components\DatePicker;
 use Filament\Forms\Components\Select;
 use Filament\Forms\Components\Textarea;
 use Filament\Forms\Components\TextInput;
 use Filament\Notifications\Notification;
 use Filament\Resources\Resource;
 use Filament\Schemas\Components\Section;
+use Filament\Schemas\Components\Utilities\Get;
 use Filament\Schemas\Schema;
 use Filament\Support\Enums\FontWeight;
 use Filament\Tables\Columns\IconColumn;
@@ -23,6 +26,8 @@ use Filament\Tables\Columns\TextColumn;
 use Filament\Tables\Filters\SelectFilter;
 use Filament\Tables\Table;
 use Illuminate\Database\Eloquent\Builder;
+use Illuminate\Support\Arr;
+use Illuminate\Support\Collection;
 
 /**
  * Module « Questions » de demo/admin/index.html. Les droits sont dans QuestionPolicy, les statuts dans QuestionWorkflow.
@@ -92,8 +97,25 @@ class QuestionResource extends Resource
             'theme' => $question->theme,
             'event' => $question->event,
             'difficulty' => $question->difficulty,
+            'valid_from' => $question->valid_from?->toDateString(),
+            'valid_until' => $question->valid_until?->toDateString(),
             'source' => $question->source,
         ];
+    }
+
+    /**
+     * Règle d'une réponse : différente des trois autres, sans compter la casse ni les espaces, comme les deux imports.
+     * $answers est le chemin des quatre réponses vu du champ : « fr.answers » ici, « answers » dans Traductions.
+     */
+    public static function distinctAnswer(string $answers, int $index): Closure
+    {
+        return fn (Get $get): Closure => function (string $attribute, mixed $value, Closure $fail) use ($get, $answers, $index): void {
+            $normalize = fn (mixed $answer): string => mb_strtolower(trim((string) $answer));
+
+            if (filled($value) && in_array($normalize($value), array_map($normalize, Arr::except((array) $get($answers), $index)), true)) {
+                $fail(__('admin.questions.duplicate_answer'));
+            }
+        };
     }
 
     public static function form(Schema $schema): Schema
@@ -101,7 +123,8 @@ class QuestionResource extends Resource
         $answers = fn (string $locale): array => array_map(function (int $index) use ($locale) {
             $field = TextInput::make("{$locale}.answers.{$index}")
                 ->label(__('admin.questions.answer', ['number' => $index + 1]))
-                ->maxLength(120);
+                ->maxLength(120)
+                ->rule(static::distinctAnswer("{$locale}.answers", $index));
 
             // En anglais, les réponses ne sont exigées que si l'énoncé est saisi.
             return $locale === 'fr' ? $field->required() : $field->requiredWith('en.prompt');
@@ -136,6 +159,13 @@ class QuestionResource extends Resource
                     ->label(__('admin.questions.difficulty'))
                     ->options([1 => '1', 2 => '2', 3 => '3'])
                     ->required(), // après l'événement, comme la démo
+                // Revue fonctionnelle du 12 décembre : le tirage filtrait déjà sur ces dates, que rien ne permettait de saisir.
+                DatePicker::make('valid_from')
+                    ->label(__('admin.questions.valid_from'))
+                    ->helperText(__('admin.questions.valid_help')),
+                DatePicker::make('valid_until')
+                    ->label(__('admin.questions.valid_until'))
+                    ->afterOrEqual('valid_from'),
                 TextInput::make('source')
                     ->label(__('admin.questions.source'))
                     ->helperText(__('admin.questions.source_help'))
@@ -239,6 +269,29 @@ class QuestionResource extends Resource
                 $step('reject', 'gray', false, fn (QuestionWorkflow $workflow, Question $question) => $workflow->reject($question)),
                 $step('retire', 'danger', true, fn (QuestionWorkflow $workflow, Question $question) => $workflow->retire($question))
                     ->modalDescription(__('admin.questions.retire_confirm')),
+            ])
+            // Revue fonctionnelle du 12 décembre : les brouillons d'un import se soumettaient un par un.
+            ->toolbarActions([
+                BulkAction::make('submit_selected')
+                    ->label(__('admin.questions.actions.submit_selected'))
+                    ->visible(fn (): bool => auth('admin')->user()->role->allows('questions'))
+                    ->deselectRecordsAfterCompletion()
+                    ->action(function (Collection $records): void {
+                        $done = 0;
+                        foreach ($records as $question) {
+                            try {
+                                // Même contrôle que le bouton de la ligne ; sans source, la question reste en brouillon.
+                                if (auth('admin')->user()->can('submit', $question)) {
+                                    app(QuestionWorkflow::class)->submit($question);
+                                    $done++;
+                                }
+                            } catch (DomainException) {
+                            }
+                        }
+
+                        Notification::make()->title(__('admin.questions.done.submit_selected', ['done' => $done, 'skipped' => $records->count() - $done]))
+                            ->color($done === $records->count() ? 'success' : 'warning')->send();
+                    }),
             ]);
     }
 

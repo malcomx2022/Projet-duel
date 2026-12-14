@@ -133,7 +133,8 @@ const prize = computed(() => {
     <div class="flex items-center gap-4">
       <Icone nom="couronne" class="w-9 h-9 flex-none text-mais" />
       <div class="min-w-0">
-        <p class="text-[11px] uppercase tracking-widest font-bold text-mais">{{ label }}</p>
+        <!-- Maïs sur rouge est illisible en petit (2,6:1) : kaolin pendant l'épreuve. -->
+        <p class="text-[11px] uppercase tracking-widest font-bold" :class="tournament.state === 'live' ? 'text-kaolin' : 'text-mais'">{{ label }}</p>
         <h2 id="tournament-name" class="font-titre text-lg leading-tight mt-1">{{ tournament.name }}</h2>
       </div>
     </div>

@@ -6,6 +6,7 @@ use App\Filament\Resources\Questions\QuestionResource;
 use App\Filament\Resources\Seasons\Pages\ManageSeasons;
 use App\Models\Season;
 use App\Services\Seasons;
+use App\Services\SponsorReports;
 use Closure;
 use DomainException;
 use Filament\Actions\Action;
@@ -21,6 +22,7 @@ use Filament\Support\Enums\FontWeight;
 use Filament\Tables\Columns\TextColumn;
 use Filament\Tables\Filters\SelectFilter;
 use Filament\Tables\Table;
+use Illuminate\Database\Eloquent\Builder;
 
 /**
  * Module « Saisons » de demo/admin/index.html. Les droits sont dans SeasonPolicy, les statuts dans Seasons.
@@ -82,9 +84,10 @@ class SeasonResource extends Resource
                     ->label(__('admin.seasons.event_field'))
                     ->options(collect(config('duel.events'))->mapWithKeys(fn (string $event) => [$event => __("admin.events.{$event}")])->all())
                     ->placeholder(__('admin.seasons.no_event')),
+                // Signé ou payé seulement : un prospect n'a ni emplacement dans le jeu ni bilan.
                 Select::make('sponsor_id')
                     ->label(__('admin.seasons.sponsor'))
-                    ->relationship('sponsor', 'name')
+                    ->relationship('sponsor', 'name', fn (Builder $query) => $query->whereIn('status', SponsorReports::STATUSES))
                     ->placeholder(__('admin.none')),
             ]);
     }

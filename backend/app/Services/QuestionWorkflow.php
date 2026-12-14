@@ -18,7 +18,7 @@ class QuestionWorkflow
      * Crée la question (au statut Brouillon) ou la modifie, avec ses textes.
      *
      * @param  array<string, mixed>  $data  Formulaire de QuestionResource : fr, en (prompt, answers, explanation),
-     *                                      correct_number (1 à 4), theme, event, difficulty, source
+     *                                      correct_number (1 à 4), theme, event, difficulty, valid_from, valid_until, source
      */
     public function save(?Question $question, array $data, AdminUser $author): Question
     {
@@ -29,6 +29,8 @@ class QuestionWorkflow
                 'difficulty' => (int) $data['difficulty'],
                 'correct_index' => (int) $data['correct_number'] - 1,
                 'source' => $data['source'] ?? null,
+                'valid_from' => $data['valid_from'] ?? null,
+                'valid_until' => $data['valid_until'] ?? null,
             ];
 
             if ($question) {
@@ -74,6 +76,8 @@ class QuestionWorkflow
     {
         $this->requireSource($question);
         $this->move($question, ['pending'], ['status' => 'published', 'validated_by' => $validator->id, 'validated_at' => now()], $validator);
+        // Relue et republiée : les signalements d'avant sont traités, sinon un seul nouveau la suspendrait de nouveau.
+        $this->closeReports($question, $validator->id, 'republished');
         app(Webhooks::class)->dispatch('question.published', ['id' => $question->id, 'theme' => $question->theme, 'difficulty' => $question->difficulty]);
     }
 
@@ -87,6 +91,20 @@ class QuestionWorkflow
     public function retire(Question $question): void
     {
         $this->move($question, ['published', 'pending'], ['status' => 'retired']);
+        $this->closeReports($question, auth('admin')->id(), 'retired');
+    }
+
+    /** Referme les signalements ouverts de la question, avec une ligne au journal comme le module Signalements. */
+    private function closeReports(Question $question, ?int $by, string $decision): void
+    {
+        $closed = DB::table('question_reports')->where('question_id', $question->id)->where('status', 'open')
+            ->update(['status' => 'handled', 'handled_by' => $by, 'handled_at' => now(), 'updated_at' => now()]);
+
+        if ($closed > 0) {
+            Audit::record('question_report.handled', $question, null, array_filter(['ref' => $question->ref]) + [
+                'reports' => $closed, 'decision' => $decision,
+            ]);
+        }
     }
 
     /**

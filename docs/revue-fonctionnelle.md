@@ -11,16 +11,16 @@ Repères : **[vérifié]** relu dans le code le 9 décembre ; **[relu]** constat
 | Écran | Adresse | Fonctionnalités |
 | --- | --- | --- |
 | Arrivée | `#/bienvenue` | Inscription sans compte (pseudo, ville) ; un lien de défi ou un QR ouvert sans compte est gardé, puis repris après l'inscription |
-| Accueil | `#/` | Défi du jour et série de jours, sponsor de la saison, bloc tournoi, entrée vers la vérification du téléphone |
+| Accueil | `#/` | Défi du jour et série de jours, sponsor de la saison, bloc tournoi, changement de ville, notifications, entrée vers la vérification du téléphone |
 | Duel | `#/duel`, `#/defi/:id` | Recherche d'un adversaire (10 s), duel direct ou différé, 7 questions de 8 s, question décisive, résultat, partage du défi par WhatsApp, reprise d'un duel interrompu |
 | Ligues | `#/ligues` | Classement des villes de la saison |
 | Parcours, étapes | `#/parcours`, `#/parcours/:id` | Catalogue, achat ou cadeau, étapes validées par QR. « Bientôt disponible » tant que `trails` est coupé |
-| Carnet | `#/carnet` | 14 cartes, ville, notifications, liens vers le règlement et les données, suppression du compte |
+| Carnet | `#/carnet` | 14 cartes, liens vers le règlement et les données (ville et notifications sont sur l'accueil, la suppression du compte sur `#/donnees` : corrigé le 12 décembre) |
 | Téléphone | `#/telephone` | Vérification du numéro par SMS |
 | Paiement | `#/paiement/:id` | Retour de la page de l'agrégateur, suivi du statut |
 | Commerce | `#/qr/:code` | Scan du QR d'un commerçant, coupons |
 | Désabonnement | `#/stop` | Arrêt des campagnes, sans compte |
-| Règlement, données | `#/reglement`, `#/donnees` | Textes saisis dans Réglages, lus sans compte |
+| Règlement, données | `#/reglement`, `#/donnees` | Textes saisis dans Réglages, lus sans compte ; suppression du compte depuis `#/donnees` |
 
 ### 1.2 L'API (`/api/v1`, 36 routes)
 
@@ -140,7 +140,7 @@ Serveur relié au dépôt (secrets `DEPLOY_*`) ; valideur culturel et 300 questi
 
 ### 4.2 Code, avant le gel du 24 décembre
 
-Les points 1 à 4 sont faits sur la branche `lot-4/correctifs-revue` (9 décembre), chacun avec son test ; pas encore fusionnés.
+Les points 1 à 4 sont faits sur la branche `lot-4/correctifs-revue` (9 décembre), chacun avec son test ; pas encore fusionnés. Les points 5 à 8 et 10 sont faits le 12 décembre, sur la même branche (voir § 5).
 
 | N° | À faire | Taille | Bloquant |
 | --- | --- | --- | --- |
@@ -148,12 +148,12 @@ Les points 1 à 4 sont faits sur la branche `lot-4/correctifs-revue` (9 décembr
 | 2 | ~~Relever le plafond d'inscriptions par adresse~~ : 300 par heure (choix fait sans décision du projet, réglable) | Fait | — |
 | 3 | ~~Retirer `en` des langues acceptées tant que l'anglais n'est pas livré~~ | Fait | — |
 | 4 | ~~Alerte d'équipe : sauvegarde ratée, saison non activée, exceptions~~ | Fait | — |
-| 5 | Saison échue : clôture automatique, ou au moins une alerte le jour de fin | Petite | Avant le 17 janvier |
-| 6 | Lots : donner au commercial un moyen de joindre le gagnant (numéro vérifié visible sur le lot, journalisé) | Petite | Avant d'annoncer un lot |
-| 7 | Saisie de la période de validité des questions (formulaire et canevas) | Petite | Non |
-| 8 | Republier une question referme ses signalements | Petite | Non |
+| 5 | ~~Saison échue : au moins une alerte le jour de fin~~ : alerte quotidienne et ligne « À traiter » ; la clôture reste manuelle | Fait (12 déc.) | — |
+| 6 | ~~Lots : donner au commercial un moyen de joindre le gagnant~~ : action « Contacter le gagnant », journalisée | Fait (12 déc.) | — |
+| 7 | ~~Saisie de la période de validité des questions~~ : formulaire fait ; le canevas d'import n'a toujours pas les colonnes | Fait en partie | Non |
+| 8 | ~~Republier une question referme ses signalements~~ (le retrait aussi) | Fait (12 déc.) | — |
 | 9 | Écran de signalement dans la PWA (absent de la démo : écart à justifier) | Moyenne | Non |
-| 10 | Programmer une campagne push sans clés VAPID : refuser à la programmation | Petite | Non |
+| 10 | ~~Programmer une campagne push sans clés VAPID : refuser à la programmation~~ | Fait (12 déc.) | — |
 | 11 | Budget des campagnes SMS sous le quota du fournisseur | Réglage | Oui si une campagne part |
 
 ### 4.3 Décisions à prendre
@@ -167,3 +167,81 @@ Les points 1 à 4 sont faits sur la branche `lot-4/correctifs-revue` (9 décembr
 ### 4.4 Avant février (parcours et achats)
 
 Mode « live » de FedaPay ; cadeau de parcours sans révéler si un numéro a un compte ; montants formatés par la langue ; double achat après expiration ; trace des versements aux créateurs.
+
+## 5. Seconde revue, 12 décembre 2026
+
+Faite sur la branche `lot-4/correctifs-revue`, après le commit `d696ff3` (revue des écrans). Trois relectures du code en parallèle (le joueur ; le contenu et la communauté ; les revenus et la technique), puis chaque constat relu dans le code avant d'être corrigé. Les corrections sont sur la même branche, **non committées**. Ce qui engage le projet n'a pas été tranché : c'est au § 5.3.
+
+### 5.1 Constats, module par module
+
+| Module | Constat | Suite |
+| --- | --- | --- |
+| Duel, défi du jour | Score, temps, tirage, forfait, anti-triche : conformes aux règles | Rien à corriger |
+| Ligues (PWA) | Hors saison, dix villes à zéro sans explication | Corrigé : message « Aucune saison en cours » |
+| Saisons | Une saison finie reste active tant que personne ne la clôt, et ses villes gagnent encore des points | Corrigé : alerte d'équipe une fois par jour (sauf si une saison attend de démarrer : le refus d'activation le dit déjà), ligne « À traiter ». La clôture reste manuelle |
+| Tournois | La règle « aucun tournoi doté avant l'avis juridique » (décision du 30 novembre) n'était pas dans le code | Corrigé : interrupteur `features.endowed_tournaments` (coupé), refus d'ouvrir un tournoi doté, lot caché aux joueurs et au formulaire |
+| Tournois | Un tournoi que la tâche de la minute n'ouvre pas restait « Programmé » sans que personne le sache | Corrigé : erreur au journal (alerte d'équipe) et ligne « À traiter » |
+| Questions | Republier ou retirer une question laissait ses signalements ouverts | Corrigé : ils sont traités, avec une ligne au journal |
+| Questions | Période de validité impossible à saisir | Corrigé dans le formulaire ; le canevas d'import n'a toujours pas les colonnes |
+| Questions | 300 brouillons importés se soumettaient un par un | Corrigé : « Soumettre la sélection » |
+| Import | Un code d'événement mal écrit passait, et la question ne comptait jamais dans la part d'événement | Corrigé : liste fermée (`config('duel.events')`) |
+| Traductions | Le compteur « À traiter » ne baissait jamais tant que l'anglais est fermé | Corrigé : 0 tant que l'anglais n'est pas ouvert aux joueurs |
+| Sponsors | Un prospect pouvait être lié à une saison, et son logo servi et compté | Corrigé : seuls les sponsors signés ou payés |
+| Lots | Aucun moyen pour le commercial de joindre le gagnant | Corrigé : action « Contacter le gagnant », numéro vérifié seulement, consultation journalisée |
+| Webhooks | `reward.assigned` partait à tous les partenaires abonnés, y compris les autres sponsors | Corrigé : seulement l'équipe et le sponsor du lot |
+| Notifications | Une campagne push se programmait sans clés VAPID ; le refus de la tâche planifiée ne se voyait pas | Corrigé : refus à la programmation, erreur au journal |
+| Équipe | Un membre qui perdait son mot de passe ou son téléphone ne se réparait qu'en SQL | Corrigé : « Réinitialiser l'accès » (administrateur, journalisé) |
+| Maintenance | Les webhooks entrants (paiement, SMS) recevaient un 503 : l'état d'un paiement ne se rattrapait qu'à son expiration | Corrigé : ils passent |
+| État du système | La file `campaigns` n'était pas comptée | Corrigé |
+| Anti-triche | Annuler un duel débitait la ville **actuelle** du joueur, fausse s'il a déménagé | Corrigé : le duel retient la ville créditée (migration `2026_12_12_000001`) |
+| Tableau de bord | Les joueurs actifs comptaient les comptes de l'équipe | Corrigé |
+
+Constats mineurs, non corrigés : le forfait se compte depuis `updated_at` ; le repli du tirage ne se signale qu'au niveau avertissement ; un défi du jour commencé et pas fini reste ouvert après la journée ; réattribuer un lot peut redonner le même gagnant ; un partenaire ne peut ni lister ni supprimer ses webhooks ; le préfixe `db_live_` sert dans tous les environnements ; la colonne « Joueurs » des Ligues compte les joueurs actuels de la ville ; une saison close peut garder des tournois ; un refus de question ne porte pas de motif ; le compte invité abandonné à la récupération d'un compte garde son pseudo et son empreinte (ligne supprimée en douceur) ; « Tester » le stockage essaie le disque des logos, pas la copie des sauvegardes hors du serveur.
+
+### 5.2 Corrections faites
+
+Chacune a son test dans `backend/tests/Feature/SecondReviewFixesTest.php` (et une vérification de plus dans `DuelEngineTest`) ; le message des Ligues hors saison a son test Playwright dans `frontend/e2e/jeu.spec.ts`.
+
+| Correction | Fichiers |
+| --- | --- |
+| Saison échue : alerte et « À traiter » | `ActivateDueSeasons.php`, `Dashboard.php`, `TodoStats.php` |
+| Tournois dotés fermés ; refus au journal ; « À traiter » | `Tournaments.php`, `ManageSettings.php` (interrupteur, et interrupteurs rangés dans l'ordre du jsonb : sinon un enregistrement sans changement écrivait une ligne au journal), `RewardResource.php`, `DatabaseSeeder.php` |
+| Signalements refermés à la republication et au retrait | `QuestionWorkflow.php` |
+| Période de validité ; soumission groupée | `QuestionResource.php`, `QuestionWorkflow.php` |
+| Code d'événement contrôlé à l'import | `QuestionImporter.php` |
+| Sponsor signé ou payé seulement | `SponsorExposure.php`, `SeasonResource.php` |
+| Contacter le gagnant | `RewardResource.php` |
+| `reward.assigned` limité au sponsor du lot | `Webhooks.php`, `Rewards.php` |
+| Compteurs : traductions, joueurs actifs | `Dashboard.php` |
+| Campagne push sans clés ; refus au journal | `Notifications.php` |
+| Réinitialiser l'accès d'un membre | `AdminUserResource.php`, `AdminUserPolicy.php` |
+| Webhooks entrants pendant la maintenance | `CheckMaintenance.php` |
+| File `campaigns` dans l'état du système | `SystemHealth.php` |
+| Ville créditée retenue sur le duel | migration `2026_12_12_000001_add_credited_cities_to_duels.php`, `DuelEngine.php`, `AntiCheat.php` |
+| Ligues hors saison | `Ligues.vue`, `game.ts`, `fr.json`, `en.json`, `e2e/mock.ts` |
+
+Libellés ajoutés dans `lang/fr/admin.php` (réglage, refus, compteurs, actions, journal).
+
+### 5.3 Décisions à prendre
+
+- **Clôture d'une saison échue** : automatique le lendemain de la fin, ou manuelle avec l'alerte d'aujourd'hui ?
+- **Publication par l'administrateur** (règle 4) : il peut publier, et l'import accepte un `--author` libre. Réserver la publication au valideur culturel ?
+- **Volume de SMS** : budget des campagnes à 500 par jour et des codes à 2 000 par jour, contre un quota textbee d'environ 50 par jour.
+- **Signalement par le joueur** : écran à ajouter (absent de la démo), ou règle des trois signalements abandonnée.
+- **Classement des joueurs** : un écran dans la PWA, ou les villes seulement ?
+- **Défi du jour** : doit-il créditer la ville ?
+- **Limites d'appareil** et plafond de 300 inscriptions par heure et par adresse.
+- **Lot 8** : qui ouvre tournois, scan QR et coupons, et quand.
+- **Sponsors** : un bilan par sponsor pour toujours, ou un par saison ; durée de la formule et désactivation d'un commerçant.
+- **Traductions** : seconde relecture de l'anglais avant de l'ouvrir ; libellé « Revanche ».
+
+### 5.4 Ce qui n'a pas été vérifié
+
+- L'alerte n'a pas été vue arriver sur Telegram ou Discord : les tests simulent le journal.
+- La migration `2026_12_12_000001` n'a tourné que sur une base de test, pas sur la recette.
+- Les nouvelles actions de l'administration (contacter le gagnant, soumettre la sélection, réinitialiser l'accès, interrupteur des tournois dotés) sont vérifiées par les tests Livewire, pas à l'écran.
+- Le message des Ligues hors saison est vérifié par Playwright contre l'API simulée.
+
+Vérifications faites : Pint propre ; `npm run build` réussi ; Playwright 106 tests sur 106 (les 4 tests d'achat ne passent que sur le port 5173, que `e2e/mock.ts` écrit en dur) ; Pest complet en séquentiel : 1 623 tests réussis, aucun échec. Quatre tests existants ont été mis à jour parce que le comportement a changé exprès : sponsor signé dans `SeasonAdminTest`, nouvel interrupteur dans `SettingsTest`, interrupteur levé dans les deux tests de `TournamentScreenTest` qui lient un lot à un tournoi.
+
+Deux constats techniques en passant : `php artisan test --parallel` est inutilisable, car des fichiers de test appellent des aides définies dans d'autres fichiers (`mcMerchant()`, `pvPlayer()`, `gamer()`…), absentes quand le fichier tourne seul ; et deux sessions qui lancent les tests en même temps sur `duel_benin_test` se bloquent l'une l'autre (cette revue a tourné sur une base à part, `duel_benin_test_revue`).

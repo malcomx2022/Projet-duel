@@ -6,7 +6,8 @@
 | `01-dossier-fonctionnel-technique-commercial.pdf` | Synthèse, benchmark, fonctionnel, technique, commercial, parcours, diaspora, rentabilité, risques, planning (29 pages) | Lecture complète, partage |
 | `02-specification-backend-api.pdf` | Rôles, 27 modules, 25 tables, conventions et catalogue d'API, lots (13 pages) | Lecture complète, partage |
 | `plans/lot-1.md` | Plan du lot 1 : tâches, schéma, contrats d'API, calendrier | À valider avant de coder |
-| `revue-fonctionnelle.md` | Modules, intégrations, parcours de bout en bout et reste à faire (9 décembre 2026) | Avant de choisir le prochain correctif |
+| `revue-fonctionnelle.md` | Modules, intégrations, parcours de bout en bout et reste à faire (9 décembre 2026) ; seconde revue et ses corrections (§ 5, 12 décembre 2026) | Avant de choisir le prochain correctif |
+| `revue-ecrans.md` | Chaque écran du jeu et chaque module de l'administration face à sa démo (12 décembre 2026) | Avant de corriger un écran |
 | `prompts.md` | Prompts prêts à copier, classés par étape de travail | Au quotidien, dans Claude Code et Claude Desktop |
 | `outils-claude.md` | Agents, skills, plugins et connecteurs du projet | Mise en place de Claude Code et Claude Desktop |
 

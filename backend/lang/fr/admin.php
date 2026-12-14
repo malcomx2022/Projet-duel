@@ -4,6 +4,7 @@
 return [
     // Valeur absente, et montant en francs CFA (XOF) : écrits une fois, pour toute l'administration.
     'none' => '—',
+    'close' => 'Fermer',
     'fcfa' => ':amount FCFA',
     'roles' => [
         'admin' => 'Administrateur',
@@ -49,6 +50,7 @@ return [
         'prompt_fr' => 'Énoncé (français)',
         'prompt_en' => 'Énoncé en anglais (facultatif)',
         'answer' => 'Réponse :number',
+        'duplicate_answer' => 'Deux réponses identiques : chaque réponse doit être différente des trois autres.',
         'correct_number' => 'Numéro de la bonne réponse',
         'explanation' => 'Explication affichée après la réponse',
         'theme' => 'Thème',
@@ -57,6 +59,9 @@ return [
         'difficulty_short' => 'Diff.',
         'source' => 'Source (lien ou référence)',
         'source_help' => 'Facultative pour un brouillon, obligatoire pour soumettre.',
+        'valid_from' => 'Jouable à partir du',
+        'valid_until' => "Jouable jusqu'au",
+        'valid_help' => "Facultatif : une question liée à une date (édition d'un festival, résultat récent) sort du tirage après sa période.",
         'source_required' => 'Ajoutez une source avant de soumettre ou de publier cette question.',
         'english' => 'Anglais (facultatif)',
         'english_short' => 'Anglais',
@@ -78,9 +83,11 @@ return [
             'validate' => 'Valider',
             'reject' => 'Rejeter',
             'retire' => 'Retirer',
+            'submit_selected' => 'Soumettre la sélection',
         ],
         'done' => [
             'submit' => 'Question soumise à validation',
+            'submit_selected' => ':done question(s) soumise(s) à validation ; :skipped laissée(s) de côté (sans source, ou pas en brouillon).',
             'validate' => 'Question publiée',
             'reject' => 'Question renvoyée en brouillon',
             'retire' => 'Question retirée du jeu',
@@ -381,6 +388,9 @@ return [
         'unassign_confirm' => 'Le lot est repris à son gagnant et redevient « À attribuer ». Le retrait est noté au journal.',
         'unassign_done' => 'Attribution retirée',
         'assign_done' => 'Lot attribué à :nickname, premier joueur au téléphone vérifié.',
+        'contact' => 'Contacter le gagnant',
+        'contact_body' => ':nickname · :phone. Ce numéro ne sert qu\'à remettre le lot ; la consultation est écrite au journal.',
+        'no_phone' => 'aucun numéro vérifié',
         'no_eligible' => 'Aucun joueur actif au téléphone vérifié.',
         'already_assigned' => 'Ce lot est déjà attribué.',
         'tournament' => 'Tournoi',
@@ -407,6 +417,8 @@ return [
             'translations' => 'question(s) à traduire en anglais',
             'integrations' => 'intégration(s) en erreur',
             'payments' => 'paiement(s) en attente',
+            'seasons' => 'saison(s) finie(s) à clore',
+            'tournaments' => 'tournoi(s) bloqué(s)',
         ],
         'revenue' => 'Revenus de la saison',
         'sponsors_paid' => 'Sponsors encaissés',
@@ -471,8 +483,18 @@ return [
             'type' => 'type', 'updated_by' => 'modifié par', 'url' => 'adresse', 'uses_count' => 'utilisations',
             'valid_from' => 'valable du', 'valid_until' => "valable jusqu'au", 'validated_at' => 'validé le',
             'validated_by' => 'validé par', 'value' => 'valeur', 'winner_id' => 'gagnant',
+            // Clés écrites par les services (revue des écrans du 12 décembre ; AuditLabelsTest exige un libellé pour chacune).
+            'author' => 'auteur', 'cards' => 'cartes', 'city_points_a' => 'points de ville du joueur A',
+            'city_points_b' => 'points de ville du joueur B', 'city_a' => 'ville créditée du joueur A', 'city_b' => 'ville créditée du joueur B', 'count' => 'nombre', 'created' => 'créées', 'decision' => 'décision',
+            'elo' => 'niveau', 'elo_a' => 'niveau du joueur A', 'elo_b' => 'niveau du joueur B', 'error' => 'erreur', 'file' => 'fichier',
+            'flags' => 'alertes', 'import' => 'import', 'is_staff' => "compte de l'équipe", 'last_edited_by' => 'dernier éditeur',
+            'ms' => 'seuil (ms)', 'offsite' => 'copie hors du serveur', 'ok' => 'réussi', 'open_reports' => 'signalements ouverts',
+            'over_budget' => 'hors budget', 'players' => 'joueurs', 'rank' => 'rang', 'recipients' => 'destinataires',
+            'rejected' => 'rejetées', 'reports' => 'signalements', 'rule' => 'règle', 'score' => 'score', 'season' => 'saison',
+            'service' => 'service', 'size' => 'taille (octets)', 'skipped' => 'ignorées', 'state' => 'état',
+            'status_code' => 'code de réponse', 'steps' => 'étapes',
         ],
-        // Valeurs codées des colonnes statut, rôle, canal, cible, type, formule et motif de coupure.
+        // Valeurs codées des colonnes statut, rôle, canal, cible, type, formule, motif de coupure, état, règle, décision et service.
         'values' => [
             'active' => 'actif', 'assigned' => 'attribué', 'cancelled' => 'annulé', 'closed' => 'clos', 'delivered' => 'remis',
             'draft' => 'brouillon', 'expired' => 'expiré', 'failed' => 'échoué', 'finished' => 'terminé', 'handled' => 'traité',
@@ -487,16 +509,58 @@ return [
             'remote_kids' => 'à distance, 8 à 14 ans', 'bronze' => 'bronze', 'silver' => 'argent', 'gold' => 'or',
             'partner' => 'QR partenaire', 'featured' => 'QR vedette',
             'manual' => 'à la main', 'failures' => 'échecs répétés', 'key_revoked' => 'clé révoquée',
+            'loop' => 'comptes en boucle', 'fast_answers' => 'réponses trop rapides', 'dismissed' => 'classé sans suite', 'republished' => 'question republiée',
+            'payments' => 'paiement', 'analytics' => "mesure d'audience", 'storage' => 'stockage', 'mail' => 'courriel',
         ],
         // Le code d'action « admin_user.updated » se lit actions.admin_user.updated : un niveau par point.
         'actions' => [
             'api_key' => [
                 'created' => "Clé d'API créée",
                 'updated' => "Clé d'API modifiée, régénérée ou révoquée",
+                'deleted' => "Clé d'API supprimée",
             ],
             'api_endpoint_setting' => [
                 'created' => "Point d'accès ajouté",
                 'updated' => "Point d'accès réglé",
+                'deleted' => "Point d'accès retiré",
+            ],
+            'notification_campaign' => [
+                'created' => 'Campagne créée',
+                'updated' => 'Campagne modifiée',
+                'deleted' => 'Campagne supprimée',
+                'scheduled' => 'Campagne programmée',
+                'sent' => 'Campagne envoyée',
+            ],
+            'creator' => [
+                'created' => 'Créateur de parcours créé',
+                'updated' => 'Créateur de parcours modifié',
+                'deleted' => 'Créateur de parcours supprimé',
+            ],
+            'trail' => [
+                'created' => 'Parcours créé',
+                'updated' => 'Parcours modifié ou publié',
+                'deleted' => 'Parcours supprimé',
+                'steps_reordered' => 'Étapes du parcours réordonnées',
+            ],
+            'trail_translation' => [
+                'created' => "Texte d'un parcours créé",
+                'updated' => "Texte d'un parcours modifié",
+                'deleted' => "Texte d'un parcours supprimé",
+            ],
+            'trail_step' => [
+                'created' => 'Étape de parcours créée',
+                'updated' => 'Étape de parcours modifiée',
+                'deleted' => 'Étape de parcours supprimée',
+            ],
+            'trail_step_translation' => [
+                'created' => "Texte d'une étape créé",
+                'updated' => "Texte d'une étape modifié",
+                'deleted' => "Texte d'une étape supprimé",
+            ],
+            'trail_purchase' => [
+                'created' => 'Parcours acheté ou offert',
+                'updated' => 'Achat de parcours mis à jour',
+                'deleted' => 'Achat de parcours supprimé',
             ],
             'tournament' => [
                 'created' => 'Tournoi créé',
@@ -529,6 +593,7 @@ return [
                 'created' => "Membre de l'équipe créé",
                 'updated' => "Membre de l'équipe modifié",
                 'deleted' => "Membre de l'équipe supprimé",
+                'access_reset' => "Accès d'un membre réinitialisé",
             ],
             'question' => [
                 'created' => 'Question créée',
@@ -571,6 +636,7 @@ return [
             'payment' => [
                 'created' => 'Paiement ouvert',
                 'updated' => 'Paiement mis à jour',
+                'deleted' => 'Paiement supprimé',
             ],
             'reward' => [
                 'created' => 'Lot créé',
@@ -578,6 +644,7 @@ return [
                 'deleted' => 'Lot supprimé',
                 'assigned' => 'Lot attribué au premier du classement figé',
                 'unassigned' => 'Attribution du lot retirée',
+                'contact_viewed' => 'Numéro du gagnant consulté',
             ],
             'player' => [
                 'suspended' => 'Joueur suspendu',
@@ -741,6 +808,7 @@ return [
             'features_trails' => 'Parcours payants',
             'features_purchases' => 'Achats dans le jeu',
             'features_tournaments' => 'Tournois en direct',
+            'features_endowed_tournaments' => "Tournois dotés d'un lot (seulement après l'avis juridique)",
             'features_whatsapp_bot' => 'Robot de défi WhatsApp',
             'maintenance' => "Mode maintenance : le jeu affiche un message d'attente",
             'analytics_enabled' => "Mesure de l'audience : événements anonymes envoyés à PostHog",
@@ -856,6 +924,7 @@ return [
         'tick_opened' => 'Ouvert : :name',
         'tick_closed' => 'Clos : :name',
         'tick_refused' => 'En attente : :name (:reason)',
+        'endowed_refused' => "un lot y est lié, et les tournois dotés restent fermés tant que l'avis juridique n'est pas reçu (Réglages)",
     ],
     'notifications' => [
         'label' => 'Notifications',
@@ -919,7 +988,7 @@ return [
         'expires_on' => 'Expire le',
         'expires_on_field' => "Date d'expiration",
         'status' => 'Statut',
-        'statuses' => ['active' => 'Actif', 'suspended' => 'Suspendu', 'expired' => 'Expiré'],
+        'statuses' => ['active' => 'Actif', 'exhausted' => 'Épuisé', 'suspended' => 'Suspendu', 'expired' => 'Expiré'],
         'suspend' => 'Suspendre',
         'reactivate' => 'Réactiver',
         'suspended' => 'Coupon suspendu',
@@ -1093,5 +1162,8 @@ return [
         'password_same' => 'Choisissez un mot de passe différent du mot de passe provisoire.',
         'password_required' => 'Votre mot de passe est provisoire : choisissez-en un nouveau pour ouvrir l\'administration.',
         'suspended' => 'Compte suspendu',
+        'reset_access' => "Réinitialiser l'accès",
+        'reset_access_confirm' => "Mot de passe provisoire affiché une seule fois, et double authentification à refaire. À n'utiliser qu'après avoir vérifié l'identité du membre, de vive voix.",
+        'access_reset' => 'Accès réinitialisé',
     ],
 ];

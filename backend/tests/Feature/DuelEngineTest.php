@@ -448,8 +448,9 @@ it('crédite la ville de chaque joueur de son score divisé par 10, victoire ou 
     playAll($duel, $duel->playerB, correct: false, count: 6);
 
     $duel->refresh();
-    expect($duel->only(['winner_id', 'city_points_a', 'city_points_b']))
-        ->toBe(['winner_id' => $duel->player_a_id, 'city_points_a' => 100, 'city_points_b' => 14])
+    // Le duel retient la ville créditée : une annulation la débitera, même après un déménagement (revue du 12 décembre).
+    expect($duel->only(['winner_id', 'city_points_a', 'city_points_b', 'city_a', 'city_b']))
+        ->toBe(['winner_id' => $duel->player_a_id, 'city_points_a' => 100, 'city_points_b' => 14, 'city_a' => 'Ouidah', 'city_b' => 'Paris'])
         ->and(DB::table('city_scores')->where('season_id', $season)->orderBy('city')->get(['city', 'country', 'kind', 'points'])->map(fn ($row) => (array) $row)->all())
         ->toBe([
             ['city' => 'Ouidah', 'country' => 'BJ', 'kind' => 'home', 'points' => 150],

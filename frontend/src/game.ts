@@ -92,7 +92,7 @@ export const getDaily = () => api<DailyState>('/daily-challenge')
 
 /** Le classement et sa meta : le sponsor de la saison y figure (meta.sponsor), ou nul. */
 export const getCities = (kind: 'home' | 'diaspora') =>
-  apiWithMeta<CityRank[], { sponsor?: SeasonSponsor | null }>(`/leaderboards/cities?kind=${kind}`)
+  apiWithMeta<CityRank[], { season?: { name: string } | null; sponsor?: SeasonSponsor | null }>(`/leaderboards/cities?kind=${kind}`)
 
 export const getCards = () => api<Card[]>('/cards')
 

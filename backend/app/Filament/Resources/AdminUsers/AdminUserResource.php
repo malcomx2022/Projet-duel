@@ -6,6 +6,7 @@ use App\Enums\AdminRole;
 use App\Enums\AdminStatus;
 use App\Filament\Resources\AdminUsers\Pages\ManageAdminUsers;
 use App\Models\AdminUser;
+use App\Services\Audit;
 use Filament\Actions\Action;
 use Filament\Actions\EditAction;
 use Filament\Forms\Components\Select;
@@ -121,6 +122,25 @@ class AdminUserResource extends Resource
                         }
 
                         $notification->send();
+                    }),
+                // Revue fonctionnelle du 12 décembre : un membre qui perdait son mot de passe ou son téléphone ne se réparait
+                // qu'en SQL sur le serveur. Nouveau mot de passe provisoire, second facteur à refaire à la connexion suivante.
+                Action::make('reset_access')
+                    ->label(__('admin.team.reset_access'))
+                    ->color('warning')
+                    ->visible(fn (AdminUser $record): bool => auth('admin')->user()->can('resetAccess', $record))
+                    ->requiresConfirmation()
+                    ->modalDescription(__('admin.team.reset_access_confirm'))
+                    ->action(function (AdminUser $record): void {
+                        $password = Str::password(16, symbols: false);
+                        $record->forceFill([
+                            'password' => $password, 'password_changed_at' => null,
+                            'app_authentication_secret' => null, 'app_authentication_recovery_codes' => null,
+                        ])->saveQuietly();
+                        Audit::record('admin_user.access_reset', $record, null, ['name' => $record->name]);
+
+                        Notification::make()->title(__('admin.team.access_reset'))
+                            ->body(__('admin.team.temporary_password', ['password' => $password]))->persistent()->success()->send();
                     }),
                 Action::make('suspend')
                     ->label(__('admin.team.suspend'))

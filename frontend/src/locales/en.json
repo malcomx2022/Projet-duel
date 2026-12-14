@@ -75,6 +75,7 @@
     "timeUp": "Time is up",
     "good": "Correct · +{points}",
     "bad": "Wrong answer",
+    "correctWas": "The correct answer was: {answer}",
     "next": "Next question",
     "seeResult": "See the result",
     "lost": "Connection lost. Your game goes on on the server.",
@@ -99,7 +100,8 @@
   "leagues": {
     "home": "Cities",
     "diaspora": "Diaspora",
-    "hint": "Every duel adds points to your city, win or lose."
+    "hint": "Every duel adds points to your city, win or lose.",
+    "noSeason": "No season is running: duels don't earn points for cities for now."
   },
   "cards": {
     "title": "Card book",

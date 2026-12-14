@@ -58,12 +58,11 @@ class AntiCheat
                     $restored["elo_{$side}"] = -$elo;
                 }
 
-                // ponytail: la ville créditée n'est pas notée sur le duel, on reprend la ville actuelle du joueur.
-                // Faux s'il en a changé depuis ; noter la ville sur le duel si le cas se présente.
+                // La ville créditée, notée sur le duel (revue du 12 décembre) ; la ville actuelle pour un duel plus ancien.
                 if ($points !== 0 && $duel->season_id !== null) {
                     $debited = DB::table('city_scores')
                         ->where('season_id', $duel->season_id)
-                        ->where('city', DB::table('players')->where('id', $playerId)->value('city'))
+                        ->where('city', $duel->{"city_{$side}"} ?? DB::table('players')->where('id', $playerId)->value('city'))
                         ->update(['points' => DB::raw("greatest(points - {$points}, 0)"), 'updated_at' => now()]);
 
                     // Le journal ne dit « rendu » que si une ville a bien été débitée.

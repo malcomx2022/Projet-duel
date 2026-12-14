@@ -16,6 +16,8 @@ const rows = ref<CityRank[] | null>(null)
 const error = ref('')
 // Le sponsor de la saison vient avec le classement (meta.sponsor) : aucun appel de plus.
 const sponsor = ref<SeasonSponsor | null>(null)
+// Hors saison, les duels ne rapportent rien aux villes : on le dit plutôt que de montrer dix villes à zéro sans raison.
+const noSeason = ref(false)
 
 async function show(next: Kind): Promise<void> {
   kind.value = next
@@ -26,6 +28,7 @@ async function show(next: Kind): Promise<void> {
     // Onglet changé pendant la requête : la réponse la plus lente n'écrase pas l'autre.
     if (kind.value !== next) return
     sponsor.value = page.meta?.sponsor ?? null
+    noSeason.value = page.meta?.season === null
     rows.value = page.data
   } catch (e) {
     if (kind.value === next) error.value = errorMessage(e)
@@ -76,6 +79,7 @@ const medal = (index: number): string =>
   </div>
 
   <div id="league-panel" role="tabpanel" :aria-labelledby="`tab-${kind}`">
+    <p v-if="rows && noSeason" class="mt-4 bg-indigo rounded-xl p-3 text-sm">{{ t('leagues.noSeason') }}</p>
     <div v-if="error" class="text-center pt-8" role="alert">
       <p>{{ error }}</p>
       <button type="button" class="btn bg-mais text-nuit px-6 py-3 mt-4" @click="show(kind)">{{ t('common.retry') }}</button>

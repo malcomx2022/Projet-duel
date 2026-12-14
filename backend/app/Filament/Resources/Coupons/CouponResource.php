@@ -139,13 +139,16 @@ class CouponResource extends Resource
                 // Sur le statut affiché (Coupon::state) : « Expiré » se déduit de la date, à l'heure de Cotonou.
                 SelectFilter::make('status')
                     ->label(__('admin.coupons.status'))
-                    ->options(collect(['active', 'suspended', 'expired'])->mapWithKeys(fn (string $state) => [$state => __("admin.coupons.statuses.{$state}")])->all())
+                    ->options(collect(['active', 'exhausted', 'suspended', 'expired'])->mapWithKeys(fn (string $state) => [$state => __("admin.coupons.statuses.{$state}")])->all())
                     ->query(function (Builder $query, array $data): Builder {
                         $today = now(config('duel.timezone'))->toDateString();
+                        $current = fn (string $status): Builder => $query->where('status', $status)->whereDate('expires_on', '>=', $today);
 
                         return match ($data['value'] ?? null) {
                             'expired' => $query->whereDate('expires_on', '<', $today),
-                            'active', 'suspended' => $query->where('status', $data['value'])->whereDate('expires_on', '>=', $today),
+                            'active' => $current('active')->whereColumn('uses_count', '<', 'max_uses'),
+                            'exhausted' => $current('active')->whereColumn('uses_count', '>=', 'max_uses'),
+                            'suspended' => $current('suspended'),
                             default => $query,
                         };
                     }),
@@ -162,7 +165,7 @@ class CouponResource extends Resource
                     // Date, code de contrôle et pseudo : jamais le numéro du joueur.
                     ->modalContent(fn (Coupon $record): HtmlString => new HtmlString('<ul>'.$record->redemptions()->with('player')->latest('id')->limit(100)->get()
                         ->map(fn (CouponRedemption $use): string => '<li>'.e(__('admin.coupons.use_line', [
-                            'date' => $use->created_at->timezone('Africa/Porto-Novo')->format('d/m/Y H:i'),
+                            'date' => $use->created_at->timezone(config('duel.timezone'))->format('d/m/Y H:i'),
                             'control' => $use->control_code,
                             'player' => $use->player?->nickname ?? __('admin.none'),
                         ])).'</li>')->implode('').'</ul>'))
@@ -173,7 +176,7 @@ class CouponResource extends Resource
                 ...array_map(fn (array $move): Action => Action::make($move[0])
                     ->label(__("admin.coupons.{$move[0]}"))
                     ->color($move[2] === 'suspended' ? 'danger' : 'success')
-                    ->visible(fn (Coupon $record): bool => $can($record) && $record->state() === $move[1])
+                    ->visible(fn (Coupon $record): bool => $can($record) && ! $record->isExpired() && $record->status === $move[1])
                     ->requiresConfirmation()
                     ->action(function (Coupon $record) use ($can, $move): void {
                         abort_unless($can($record), 403);

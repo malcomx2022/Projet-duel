@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed } from 'vue'
+import { computed, ref, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { useRoute } from 'vue-router'
 import Icone from './components/Icone.vue'
@@ -16,6 +16,10 @@ const active = (name: string): boolean =>
   route.name === name || (name === 'duel' && route.name === 'defi') || (name === 'parcours' && route.name === 'parcours-etapes')
 
 const otherLocale = computed<Locale>(() => (locale.value === 'fr' ? 'en' : 'fr'))
+
+// Chaque écran s'ouvre en haut, comme dans la démo. C'est <main> qui défile, pas la fenêtre : le scrollBehavior du routeur n'y peut rien.
+const main = ref<HTMLElement | null>(null)
+watch(() => route.path, () => main.value?.scrollTo(0, 0))
 
 /**
  * Le serveur choisit la langue des questions, des cartes et des messages d'après celle du joueur : il l'apprend
@@ -54,7 +58,7 @@ async function switchLocale(): Promise<void> {
       </header>
       <div class="bande-a"></div>
 
-      <main class="flex-1 overflow-y-auto px-4 py-4">
+      <main ref="main" class="flex-1 overflow-y-auto px-4 py-4">
         <RouterView />
       </main>
 

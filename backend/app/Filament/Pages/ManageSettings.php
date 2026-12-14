@@ -107,6 +107,7 @@ class ManageSettings extends Page
                         $box('features.trails'),
                         $box('features.purchases'),
                         $box('features.tournaments'),
+                        $box('features.endowed_tournaments'),
                         $box('features.whatsapp_bot'),
                     ]),
                 Section::make(__('admin.settings.sections.operations'))->schema([
@@ -190,7 +191,9 @@ class ManageSettings extends Page
             $settings->set($key, match (true) {
                 $key === 'locales' => array_values($value),
                 $key === 'duel.mix' => array_map('intval', array_values($value)),
-                $key === 'features' => array_map('boolval', $value),
+                // Même raison que les textes : un jsonb range ses clés de la plus courte à la plus longue, puis par ordre alphabétique.
+                $key === 'features' => collect($value)->map(fn ($on): bool => (bool) $on)
+                    ->sortKeysUsing(fn (string $a, string $b): int => [strlen($a), $a] <=> [strlen($b), $b])->all(),
                 // Dans l'ordre où PostgreSQL range un jsonb (en, fr) : sinon un texte inchangé paraît modifié au journal.
                 str_starts_with($key, 'legal.') => ['en' => trim((string) ($value['en'] ?? '')), 'fr' => trim((string) ($value['fr'] ?? ''))],
                 in_array($key, ['maintenance', 'analytics.enabled'], true) => (bool) $value,
