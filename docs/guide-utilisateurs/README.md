@@ -51,3 +51,13 @@ Limites connues des captures :
 - tournois et achats dépendent des interrupteurs du module Réglages.
 
 Les captures sont rangées dans [captures/](captures/), un dossier par profil.
+
+## Version Word
+
+Le dossier [word/](word/) contient les mêmes guides au format .docx, un par profil, captures incluses. Après une modification d'un guide, d'une capture ou de ce fichier, on les refait depuis la racine du dépôt (il faut `python-docx`) :
+
+```
+python docs/guide-utilisateurs/word/generer.py
+```
+
+Ouvrir ensuite chaque document dans Word pour remplir le sommaire (clic droit sur le sommaire, Mettre à jour les champs), puis enregistrer.
