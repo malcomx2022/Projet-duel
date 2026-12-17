@@ -170,7 +170,7 @@ Mode « live » de FedaPay ; cadeau de parcours sans révéler si un numéro a u
 
 ## 5. Seconde revue, 12 décembre 2026
 
-Faite sur la branche `lot-4/correctifs-revue`, après le commit `d696ff3` (revue des écrans). Trois relectures du code en parallèle (le joueur ; le contenu et la communauté ; les revenus et la technique), puis chaque constat relu dans le code avant d'être corrigé. Les corrections sont sur la même branche, **non committées**. Ce qui engage le projet n'a pas été tranché : c'est au § 5.3.
+Faite sur la branche `lot-4/correctifs-revue`, après le commit `d696ff3` (revue des écrans). Trois relectures du code en parallèle (le joueur ; le contenu et la communauté ; les revenus et la technique), puis chaque constat relu dans le code avant d'être corrigé. Les corrections sont sur la même branche, dans `main` depuis le 14 décembre (PR #18). Ce qui engage le projet n'a pas été tranché : c'est au § 5.3.
 
 ### 5.1 Constats, module par module
 
