@@ -32,7 +32,7 @@ docs/        Documentation du projet
 .claude/     Agents, skills et réglages Claude Code du projet (livrés dans claude-a-installer/, à renommer)
 ```
 
-`backend/` et `frontend/` sont vides tant que le lot 1 n'est pas lancé.
+`backend/` et `frontend/` contiennent l'application ; l'avancement des lots est suivi dans le journal des décisions de `docs/contexte-projet.md`.
 
 ## Pile technique
 
