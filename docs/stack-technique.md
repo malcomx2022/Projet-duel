@@ -140,7 +140,7 @@ Image `nginx:1.27-alpine` : fichiers statiques compressés en gzip, `/assets/` e
 | Fichier | Contenu |
 | --- | --- |
 | `docker-compose.dev.yml` | Poste de développement : PostgreSQL (port 5436) et Redis (port 6381) |
-| `docker-compose.traefik.yml` | Traefik 3.2, commun à la recette et à la production |
+| `docker-compose.traefik.yml` | Traefik 3.6, commun à la recette et à la production |
 | `docker-compose.jeu.yml` | Une pile du jeu, instanciée deux fois (`STACK=recette` ou `STACK=production`) |
 
 Services d'une pile :
