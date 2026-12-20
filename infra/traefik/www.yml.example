@@ -1,0 +1,18 @@
+# Redirection permanente de www.<domaine> vers <domaine>, en HTTPS, avec son propre certificat.
+# À copier sur le serveur dans /srv/duel-benin/traefik/dynamic/www.yml, en remplaçant exemple.bj
+# par le domaine de la production. Traefik relit ce dossier à chaud : aucun redémarrage.
+http:
+  routers:
+    www:
+      rule: Host(`www.exemple.bj`)
+      entryPoints: [websecure]
+      middlewares: [www-vers-racine]
+      service: noop@internal
+      tls:
+        certResolver: le
+  middlewares:
+    www-vers-racine:
+      redirectRegex:
+        regex: "^https://www\\.exemple\\.bj(.*)"
+        replacement: "https://exemple.bj${1}"
+        permanent: true

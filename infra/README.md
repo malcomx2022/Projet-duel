@@ -88,6 +88,9 @@ Horizon n'est pas exposé sur Internet. Le pilote SMS « log » écrit les codes
 - Un nom de domaine pour la recette, dont l'enregistrement A pointe vers le VPS. Sans lui, Let's Encrypt ne délivre pas de certificat.
 - Docker et son greffon Compose sur le VPS ; les ports 80 et 443 ouverts.
 - Les deux images publiées par le flux `images` (voir « Intégration continue »), donc le dépôt GitHub.
+- Le dossier des règles propres au serveur, que Traefik lit à chaud : `/srv/duel-benin/traefik/dynamic`. Pour renvoyer `www.<domaine>` vers `<domaine>`, y copier `infra/traefik/www.yml.example` sous le nom `www.yml`, en y mettant le domaine de la production. Traefik demande alors le certificat de `www` et répond 301 vers la racine, chemin compris.
+- Traefik 3.6 au moins avec Docker 29 : la 3.2 parle à Docker avec une version d'API qu'il refuse (« client version 1.24 is too old ») et ne voit alors aucun conteneur.
+- Le même `ACME_EMAIL` dans `recette.env` et `production.env` : chaque déploiement relance Traefik avec le fichier de sa pile, et une valeur différente le redémarre.
 
 ### Mise en service
 
