@@ -60,13 +60,16 @@ class QuestionImportResource extends Resource
                     ->placeholder(__('admin.none')),
                 TextColumn::make('theme')
                     ->label(__('admin.questions.theme'))
-                    ->formatStateUsing(fn (string $state): string => __("admin.themes.{$state}")),
+                    ->formatStateUsing(fn (string $state): string => __("admin.themes.{$state}"))
+                    // Sans thème : un fichier Excel, dont chaque ligne porte les siens.
+                    ->placeholder(__('admin.imports.per_row')),
                 TextColumn::make('event')
                     ->label(__('admin.questions.event'))
                     ->formatStateUsing(fn (string $state): string => __("admin.events.{$state}"))
-                    ->placeholder(__('admin.events.permanent')),
+                    ->placeholder(fn (QuestionImport $record): string => $record->theme === null ? __('admin.imports.per_row') : __('admin.events.permanent')),
                 TextColumn::make('difficulty')
-                    ->label(__('admin.questions.difficulty_short')),
+                    ->label(__('admin.questions.difficulty_short'))
+                    ->placeholder(__('admin.imports.per_row')),
                 TextColumn::make('lines_total')
                     ->label(__('admin.imports.lines'))
                     ->alignEnd(),
