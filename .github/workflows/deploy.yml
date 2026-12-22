@@ -89,6 +89,8 @@ jobs:
         run: |
           ssh "$REMOTE" "mkdir -p $DIR/infra"
           scp infra/deploy.sh infra/docker-compose.jeu.yml infra/docker-compose.traefik.yml "$REMOTE:$DIR/infra/"
+          # Outil du fichier d'environnement, lancé à la main sur le serveur : absent des commits d'avant son ajout.
+          [ ! -f infra/env-serveur.sh ] || scp infra/env-serveur.sh "$REMOTE:$DIR/infra/"
 
       # Si la nouvelle version ne passe pas son contrôle de santé, le script la retire et sort en erreur :
       # l'ancienne n'a jamais cessé de servir.

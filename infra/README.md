@@ -129,6 +129,19 @@ Les commandes se lancent sur le VPS. Après chacune, ce qu'elle doit afficher.
 
    Attendu : `{"data":{"database":"ok","cache":"ok","queue":"ok"}}`. Puis `https://<domaine>/` affiche le jeu et `https://<domaine>/admin` la page de connexion.
 
+### Contrôler et compléter le fichier d'environnement
+
+`infra/env-serveur.sh`, déposé par le flux `deploy` dans le dossier de la pile, n'affiche jamais une valeur secrète :
+
+```
+D=/srv/duel-benin/recette
+bash $D/infra/env-serveur.sh $D/recette.env                  # liste les lignes vides ou fausses, ne modifie rien
+bash $D/infra/env-serveur.sh $D/recette.env --generer        # crée les secrets encore vides
+bash $D/infra/env-serveur.sh $D/recette.env --saisir NOM     # demande une valeur sans l'afficher et l'écrit
+```
+
+Avant toute modification, le fichier est copié à côté (`recette.env.avant-<date>`) : cette copie contient les secrets, la supprimer ensuite. Un changement ne s'applique qu'au redéploiement.
+
 ### Données de recette
 
 Dans cet ordre. `dc` abrège `docker compose --env-file /srv/duel-benin/recette/recette.env --env-file /srv/duel-benin/recette/images.env -f /srv/duel-benin/recette/infra/docker-compose.jeu.yml` (pour la production, remplacer `recette` par `production` aux trois endroits). Le second fichier, écrit par le script de déploiement, porte la version en service : sans lui, `dc` reviendrait à l'étiquette du premier.
