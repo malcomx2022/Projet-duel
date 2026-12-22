@@ -61,10 +61,16 @@ Le valideur peut aussi rédiger : **Nouvelle question**, puis **Soumettre**. Un 
 
 ![Import en lot](captures/valideur/06-import-en-lot.png)
 
-Pour ajouter beaucoup de questions d'un coup : coller **une question par ligne**, puis **Contrôler et importer en brouillon**.
+Pour ajouter beaucoup de questions d'un coup, deux façons :
+
+- **Importer un fichier Excel** : choisir le canevas rempli (`contenu/questions/canevas-questions.xlsx`, 500 lignes au plus). Le thème, la difficulté et l'événement se lisent sur chaque ligne ; la source est obligatoire ;
+- **Contrôler et importer en brouillon** : coller **une question par ligne** et choisir le thème, l'événement et la difficulté pour tout le lot.
+
+Ensuite :
 
 - Les lignes valides entrent **en brouillon** : elles ne sont pas publiées.
-- Les lignes refusées sont listées avec leur numéro et la raison du rejet : les corriger et recoller.
+- Les lignes refusées sont listées avec leur numéro et la raison du rejet : les corriger et les réimporter. Dans un fichier Excel, le numéro est celui de la ligne d'Excel, et les questions déjà entrées sont refusées sans être touchées.
+- Pour les soumettre d'un coup : **Voir les brouillons**, tout cocher, puis **Soumettre la sélection**.
 - Le format attendu est décrit dans `contenu/questions/`.
 - **L'auteur d'un import ne valide pas ses propres questions** : un autre membre les relit.
 

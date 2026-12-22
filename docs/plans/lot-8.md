@@ -237,6 +237,7 @@ WhatsApp (robot de défi et campagnes), une application ou un compte pour le com
 - **Le texte d'une ligne rejetée** est gardé au rapport, coupé à 200 caractères.
 - **Journal** : une ligne `question.imported` par import, sans sujet, avec le numéro de l'import et ses deux comptes ; aucune ligne par question.
 - **Le filtre « Import en lot » du module Questions** liste les cinquante derniers imports.
+- **Import d'un fichier Excel** (ajouté le 22 décembre à la demande de Gislain ; le hors périmètre ci-dessus l'excluait) : bouton « Importer un fichier Excel », pour le valideur et l'administrateur. Le canevas de `contenu/questions/`, 500 lignes au plus, passe par le lecteur et les règles de `questions:import`, mais ligne par ligne et en brouillon. L'import n'a alors ni thème ni difficulté propres (colonnes devenues facultatives) ; le fichier n'est pas gardé. La règle de l'auteur ne change pas.
 
 ### Groupe C (commerçants et QR)
 

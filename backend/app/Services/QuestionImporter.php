@@ -9,6 +9,7 @@ use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Validator;
 use Illuminate\Validation\Rule;
 use Illuminate\Validation\ValidationException;
+use OpenSpout\Reader\XLSX\Options;
 use OpenSpout\Reader\XLSX\Reader as XlsxReader;
 
 /**
@@ -30,7 +31,7 @@ class QuestionImporter
     public function import(string $path, AdminUser $author, bool $requireSource = true): array
     {
         $entries = str_ends_with(strtolower($path), '.xlsx')
-            ? $this->readSheet($path)
+            ? array_values($this->readSheet($path))
             : json_decode((string) file_get_contents($path), true);
 
         if (! is_array($entries) || ! array_is_list($entries)) {
@@ -89,11 +90,14 @@ class QuestionImporter
      * en-têtes en première ligne. Chaque ligne devient l'entrée du format JSON ; les contrôles restent ceux de check().
      * Les colonnes inconnues (rédacteur, remarques…) et les lignes vides sont ignorées.
      *
-     * @return list<array<string, mixed>>
+     * @return array<int, array<string, mixed>> Numéro de ligne dans Excel => entrée
      */
-    private function readSheet(string $path): array
+    public function readSheet(string $path): array
     {
-        $reader = new XlsxReader;
+        // Les lignes vides se lisent aussi : sans elles, les numéros de ligne ne seraient plus ceux d'Excel.
+        $options = new Options;
+        $options->SHOULD_PRESERVE_EMPTY_ROWS = true;
+        $reader = new XlsxReader($options);
         $reader->open($path);
         $rows = null;
 
@@ -103,15 +107,21 @@ class QuestionImporter
             }
 
             $rows = [];
+            $number = 0;
             foreach ($sheet->getRowIterator() as $row) {
                 // Nombres d'Excel (2.0) ramenés à l'entier, textes sans espaces autour, cases vides à null.
                 // Une date (« août 1960 » convertie par Excel) redevient du texte, au format français.
-                $rows[] = array_map(fn ($cell) => match (true) {
+                $cells = array_map(fn ($cell) => match (true) {
                     $cell instanceof DateTimeInterface => $cell->format('d/m/Y'),
                     is_float($cell) && floor($cell) === $cell => (int) $cell,
                     is_string($cell) => trim($cell) === '' ? null : trim($cell),
                     default => $cell,
                 }, $row->toArray());
+                $number++;
+
+                if (array_filter($cells, fn ($value) => $value !== null) !== []) {
+                    $rows[$number] = $cells;
+                }
             }
         }
         $reader->close();
@@ -121,10 +131,11 @@ class QuestionImporter
             throw ValidationException::withMessages(['file' => ['Feuille « Questions » introuvable dans le canevas.']]);
         }
 
-        $headers = array_map(fn ($header) => strtolower((string) $header), array_shift($rows) ?? []);
+        $headers = array_map(fn ($header) => strtolower((string) $header), reset($rows) ?: []);
+        unset($rows[array_key_first($rows)]);
         $entries = [];
 
-        foreach ($rows as $cells) {
+        foreach ($rows as $number => $cells) {
             $line = array_combine($headers, array_pad(array_slice($cells, 0, count($headers)), count($headers), null));
 
             if (array_filter($line, fn ($value) => $value !== null) === []) {
@@ -153,7 +164,7 @@ class QuestionImporter
                 }
             }
 
-            $entries[] = $entry;
+            $entries[$number] = $entry;
         }
 
         return $entries;

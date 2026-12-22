@@ -9,8 +9,12 @@ use App\Models\QuestionImport;
 use App\Services\QuestionBatchImporter;
 use App\Services\QuestionWorkflow;
 use Filament\Actions\Testing\TestAction;
+use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Validation\ValidationException;
 use Livewire\Livewire;
+use OpenSpout\Common\Entity\Row;
+use OpenSpout\Writer\XLSX\Writer;
 
 // Lot 8, groupe B : module « Import en lot » de l'administration (docs/plans/lot-8.md).
 // La commande questions:import, inchangée, reste testée dans QuestionImportTest.
@@ -134,6 +138,113 @@ it('exige le texte, le thème et la difficulté', function () {
     Livewire::test(ManageQuestionImports::class)
         ->callAction('import', ['lines' => '', 'theme' => null, 'difficulty' => null])
         ->assertHasActionErrors(['lines', 'theme', 'difficulty']);
+});
+
+// --- Fichier Excel (canevas de contenu/questions/) ---
+
+/** Un canevas rempli : une ligne d'Excel par entrée, dans l'ordre ; une entrée vide laisse la ligne vide. */
+function biSheet(array $rows, string $sheet = 'Questions'): string
+{
+    $base = [
+        'ref' => 'lot-001', 'theme' => 'Patrimoine', 'difficulte' => 3, 'evenement' => null, 'bonne_reponse' => 2, 'source' => 'Mairie de Sô-Ava',
+        'fr_enonce' => 'Quel lac borde Ganvié ?', 'fr_reponse_1' => 'Ahémé', 'fr_reponse_2' => 'Nokoué', 'fr_reponse_3' => 'Toho', 'fr_reponse_4' => 'Azili',
+        'fr_explication' => 'Ganvié est bâti sur le lac Nokoué.', 'remarques' => 'Suivi interne',
+    ];
+    $path = tempnam(sys_get_temp_dir(), 'lot').'.xlsx';
+    $writer = new Writer;
+    $writer->openToFile($path);
+    $writer->getCurrentSheet()->setName($sheet);
+    $writer->addRow(Row::fromValues(array_keys($base)));
+    foreach ($rows as $row) {
+        $writer->addRow(Row::fromValues($row === [] ? array_fill(0, count($base), null) : array_values(array_replace($base, $row))));
+    }
+    $writer->close();
+
+    return $path;
+}
+
+it('importe le canevas Excel depuis le compte du valideur : en brouillon, chaque ligne avec sa ref, son thème et son événement', function () {
+    $this->actingAs($member = biMember(), 'admin');
+    $path = biSheet([[], ['ref' => 'lot-002', 'theme' => 'Histoire', 'difficulte' => 1, 'evenement' => 'vodun_days', 'fr_enonce' => 'Autre énoncé ?']]);
+
+    Livewire::test(ManageQuestionImports::class)
+        ->callAction('import_file', ['file' => UploadedFile::fake()->createWithContent('mon-lot.xlsx', file_get_contents($path))])
+        ->assertHasNoActionErrors()
+        ->assertNotified('1 question(s) importée(s) en brouillon, 0 rejetée(s).');
+
+    $import = QuestionImport::sole();
+    expect(Question::sole())->status->toBe('draft')->ref->toBe('lot-002')->theme->toBe('history')->event->toBe('vodun_days')->difficulty->toBe(1)
+        ->correct_index->toBe(1)->source->toBe('Mairie de Sô-Ava')->author_id->toBe($member->id)->import_id->toBe($import->id)
+        ->and($import)->theme->toBeNull()->event->toBeNull()->difficulty->toBeNull()->lines_total->toBe(1)
+        ->and(AuditLog::where('action', 'question.imported')->sole()->after)->toMatchArray(['file' => 'mon-lot.xlsx', 'created' => 1, 'rejected' => 0]);
+
+    $this->get('/admin/question-imports')->assertOk()->assertSee(['Importer un fichier Excel', 'Selon la ligne']);
+});
+
+it('rejette les lignes fautives du fichier avec leur numéro dans Excel, et garde les autres', function () {
+    biImport(BI_VALID);
+    $path = biSheet([
+        [], // ligne 2, vide
+        [],
+        ['ref' => 'lot-004', 'source' => 'À compléter'],
+        ['ref' => 'lot-005'],
+        ['ref' => 'lot-005', 'fr_enonce' => 'Autre énoncé ?'],
+        ['ref' => 'lot-007', 'fr_enonce' => "Quel lac  borde Ganvié\u{00A0}?"],
+        ['ref' => 'lot-008', 'fr_enonce' => 'Quelle ville abrite le Temple des Pythons ?'],
+        ['ref' => 'lot-009', 'fr_enonce' => null],
+        ['ref' => 'lot-010', 'theme' => 'Sport', 'fr_enonce' => 'Encore un ?'],
+        ['ref' => null, 'fr_enonce' => 'Sans ref ?'],
+    ]);
+
+    $import = app(QuestionBatchImporter::class)->importFile($path, 'lot.xlsx', biMember());
+    $reasons = array_column($import->errors, 'reason', 'line');
+
+    expect($import)->lines_total->toBe(8)->created_count->toBe(1)->rejected_count->toBe(7)
+        ->and(array_keys($reasons))->toBe([4, 6, 7, 8, 9, 10, 11])
+        ->and($reasons[6])->toBe('référence déjà présente à la ligne 5')
+        ->and($reasons[7])->toBe('énoncé déjà présent à la ligne 5')
+        ->and($reasons[8])->toBe('énoncé déjà présent dans la banque')
+        ->and($import->questions()->sole()->ref)->toBe('lot-005');
+});
+
+it('ne recrée ni ne modifie une question déjà importée, même supprimée', function () {
+    $path = biSheet([['ref' => 'lot-001']]);
+    $importer = app(QuestionBatchImporter::class);
+    $importer->importFile($path, 'lot.xlsx', biMember());
+    Question::sole()->delete();
+
+    $again = $importer->importFile($path, 'lot.xlsx', biMember());
+
+    expect($again)->created_count->toBe(0)
+        ->and(array_column($again->errors, 'reason'))->toBe(['référence déjà présente dans la banque'])
+        ->and(Question::withTrashed()->count())->toBe(1);
+});
+
+it('refuse un fichier illisible, sans feuille « Questions », vide ou trop long, sans rien créer', function (Closure $path, string $message) {
+    expect(fn () => app(QuestionBatchImporter::class)->importFile($path(), 'lot.xlsx', biMember()))->toThrow(ValidationException::class, $message)
+        ->and(QuestionImport::count())->toBe(0)->and(Question::count())->toBe(0);
+})->with([
+    'illisible' => [function () {
+        file_put_contents($path = tempnam(sys_get_temp_dir(), 'lot').'.xlsx', 'pas un classeur');
+
+        return $path;
+    }, 'Ce fichier ne se lit pas'],
+    'autre feuille' => [fn () => biSheet([['ref' => 'lot-001']], 'Feuil1'), 'introuvable'],
+    'vide' => [fn () => biSheet([]), 'Aucune question'],
+    'trop long' => [fn () => biSheet(array_map(fn (int $n) => ['ref' => "lot-{$n}"], range(1, 501))), 'Pas plus de 500 lignes'],
+]);
+
+it('dit au membre qu\'un fichier ne se lit pas, et n\'accepte qu\'un .xlsx', function () {
+    $this->actingAs(biMember(), 'admin');
+
+    Livewire::test(ManageQuestionImports::class)
+        ->callAction('import_file', ['file' => UploadedFile::fake()->createWithContent('lot.xlsx', file_get_contents(biSheet([], 'Feuil1')))])
+        ->assertNotified('Feuille « Questions » introuvable dans le canevas.');
+    Livewire::test(ManageQuestionImports::class)
+        ->callAction('import_file', ['file' => UploadedFile::fake()->create('lot.pdf', 10, 'application/pdf')])
+        ->assertHasActionErrors(['file']);
+
+    expect(QuestionImport::count())->toBe(0);
 });
 
 // --- Rapport gardé ---

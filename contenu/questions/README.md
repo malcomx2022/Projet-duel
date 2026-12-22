@@ -17,7 +17,9 @@ Copier le canevas (par exemple `ouidah-lot-1.xlsx`), le remplir, puis :
 php artisan questions:import ../contenu/questions/ouidah-lot-1.xlsx --author=adresse@exemple.bj
 ```
 
-Mêmes règles que le format JSON ci-dessous : tout ou rien, statut « À valider », source obligatoire, ref déjà importée ignorée.
+Le même fichier s'importe aussi depuis l'administration (Import en lot, « Importer un fichier Excel »), sans accès au serveur : les lignes valides entrent alors en brouillon, les autres sont listées avec leur numéro.
+
+Par la commande, mêmes règles que le format JSON ci-dessous : tout ou rien, statut « À valider », source obligatoire, ref déjà importée ignorée.
 
 ## Format JSON
 

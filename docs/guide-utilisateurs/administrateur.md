@@ -115,7 +115,7 @@ Règles :
 
 ![Import en lot](captures/administrateur/07-import-en-lot.png)
 
-Coller **une question par ligne**, puis **Contrôler et importer en brouillon**. Les lignes valides entrent en brouillon. Les autres sont listées avec leur numéro et la raison du rejet. Le format attendu est décrit dans `contenu/questions/`. L'auteur d'un import ne valide pas ses propres questions.
+**Importer un fichier Excel** (le canevas de `contenu/questions/`), ou coller **une question par ligne** puis **Contrôler et importer en brouillon**. Les lignes valides entrent en brouillon. Les autres sont listées avec leur numéro et la raison du rejet. Le format attendu est décrit dans `contenu/questions/`. L'auteur d'un import ne valide pas ses propres questions.
 
 ### Traductions
 
