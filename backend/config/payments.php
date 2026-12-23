@@ -7,7 +7,7 @@ return [
     // le jeu à la main. « fedapay » passe par la bibliothèque officielle.
     'driver' => env('PAYMENT_DRIVER', 'fake'),
 
-    // Clés de FedaPay : dans l'environnement du serveur, jamais dans le dépôt. Bac à sable seulement pour l'instant.
+    // Clés de FedaPay : dans l'environnement du serveur, jamais dans le dépôt. « sandbox » pour les essais, « live » pour encaisser.
     'fedapay' => [
         'secret_key' => env('FEDAPAY_SECRET_KEY', ''),
         'webhook_secret' => env('FEDAPAY_WEBHOOK_SECRET', ''),

@@ -13,8 +13,8 @@ class Catalog
     public static function find(string $code): ?array
     {
         // En production, rien ne se vend tant que l'agrégateur n'encaisse pas pour de vrai : un parcours payé en
-        // bac à sable (numéro de test) serait livré sans argent. Le mode « live » de FedaPay n'est pas encore codé.
-        if (app()->isProduction() && (config('payments.driver') !== 'fedapay' || config('payments.fedapay.environment') === 'sandbox')) {
+        // bac à sable (numéro de test) serait livré sans argent. Seul le mode « live » de FedaPay ouvre la vente.
+        if (app()->isProduction() && (config('payments.driver') !== 'fedapay' || config('payments.fedapay.environment') !== 'live')) {
             return null;
         }
 
