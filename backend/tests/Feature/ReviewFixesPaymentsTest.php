@@ -74,7 +74,10 @@ it('ferme tout article en production quand la passerelle n\'encaisse pas pour de
     rfpBuy(rfpPlayer(), $trail)->assertNotFound();
     expect(Payment::count())->toBe(0);
 
-    // Hors bac à sable, le catalogue répond ; c'est la passerelle qui refuse tant que « live » n'est pas codé.
+    config(['payments.fedapay.environment' => 'Live']); // mal écrit : fermé aussi
+    expect(Catalog::find("trail:{$trail->id}"))->toBeNull();
+
+    // Seul « live » ouvre la vente.
     config(['payments.fedapay.environment' => 'live']);
     expect(Catalog::find("trail:{$trail->id}"))->toMatchArray(['amount' => $trail->price_xof, 'currency' => 'XOF']);
 });
@@ -92,10 +95,10 @@ it('lit un duel fini en production même avec le pilote de paiement « fake »',
         ->assertOk()->assertJsonPath('data.duel.state', 'finished');
 });
 
-// --- 3. FEDAPAY_ENVIRONMENT=live : une panne propre, et payments:expire continue ---
+// --- 3. Clé d'un autre mode : une panne propre, et payments:expire continue ---
 
-it('répond 502, pas 500, quand FedaPay est réglé en « live »', function () {
-    config(['payments.driver' => 'fedapay', 'payments.fedapay.secret_key' => 'sk_live_x', 'payments.fedapay.environment' => 'live']);
+it('répond 502, pas 500, quand la clé de FedaPay n\'est pas celle du mode', function () {
+    config(['payments.driver' => 'fedapay', 'payments.fedapay.secret_key' => 'sk_sandbox_x', 'payments.fedapay.environment' => 'live']);
 
     $this->actingAs(rfpPlayer(), 'sanctum')->postJson('/api/v1/payments', ['product' => 'test_item'], ['Idempotency-Key' => 'cle-1'])
         ->assertStatus(502)->assertJsonPath('error.code', 'payment_provider_unavailable');
@@ -112,7 +115,7 @@ it('relit tous les paiements en attente même quand l\'agrégateur est mal régl
         expect($payment->refresh()->status)->toBe(Payment::PENDING);
     }
 })->with([
-    'environnement live' => [['payments.fedapay.secret_key' => 'sk_live_x', 'payments.fedapay.environment' => 'live']],
+    'clé d\'un autre mode' => [['payments.fedapay.secret_key' => 'sk_sandbox_x', 'payments.fedapay.environment' => 'live']],
     'clé absente' => [['payments.fedapay.secret_key' => '', 'payments.fedapay.environment' => 'sandbox']],
 ]);
 

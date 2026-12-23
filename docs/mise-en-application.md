@@ -119,7 +119,7 @@ Suivre `infra/README.md`, section « Recette », étapes 1 à 5 (dossier `/srv/d
 Si le test de charge déçoit, je lis le journal des requêtes lentes de PostgreSQL, comme le 5 décembre. Ce peut aussi être le moment de passer à la taille au-dessus.
 
 **Production**, sur le même VPS : `infra/README.md`, section « Production ». En bref :
-- dossier `/srv/duel-benin/production/`, fichier `production.env` copié du même modèle, avec `STACK=production`, le domaine du jeu, `APP_ENV=production`, un vrai pilote SMS et des secrets **différents** de ceux de la recette (`FEDAPAY_ENVIRONMENT=sandbox` : le mode `live` n'est pas encore pris en charge par le code, voir 2.4) ;
+- dossier `/srv/duel-benin/production/`, fichier `production.env` copié du même modèle, avec `STACK=production`, le domaine du jeu, `APP_ENV=production`, un vrai pilote SMS et des secrets **différents** de ceux de la recette (`FEDAPAY_ENVIRONMENT` : voir 2.4) ;
 - enregistrement DNS du domaine du jeu vers le même VPS ;
 - déploiement **à la main seulement** : flux `deploy`, « Run workflow », environnement `production`, avec l'identifiant du commit déjà essayé en recette. Une poussée sur `main` ne touche jamais la production.
 
@@ -208,7 +208,7 @@ Vérifier :
 - puis un achat de l'article d'essai (100 XOF), payé avec un numéro de test de FedaPay ;
 - le paiement passe à « Réussi » dans l'administration, par le webhook.
 
-Le mode `live` n'est **pas encore pris en charge par le code** : avec `FEDAPAY_ENVIRONMENT=live`, tout appel à FedaPay est refusé (le joueur reçoit « service de paiement indisponible »). En production, tant que la passerelle reste en bac à sable, rien ne se vend : l'article d'essai et les parcours sont fermés, même si les achats sont cochés dans les réglages. Le mode `live` est à coder et à tester avant d'ouvrir les achats, avec les clés de production et le contrat signé avec FedaPay.
+**Passer en `live`** (argent réel), une fois le compte marchand validé par FedaPay et un paiement en bac à sable réussi de bout en bout : dans `production.env` seulement, `FEDAPAY_ENVIRONMENT=live`, la clé `sk_live_…` et le secret d'un webhook créé dans le tableau de bord **live** (il diffère de celui du bac à sable), puis redéployer. Une clé qui n'est pas celle du mode est refusée avant tout appel. Tant que les cases « parcours » et « achats » des réglages sont décochées, rien ne se vend, même en `live`.
 
 ### 2.5 SMTP (non nécessaire au lancement)
 

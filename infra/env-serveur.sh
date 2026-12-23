@@ -132,9 +132,23 @@ else
 fi
 
 [ "$(get PAYMENT_DRIVER)" = fedapay ] || bad "PAYMENT_DRIVER doit valoir fedapay"
-[ "$(get FEDAPAY_ENVIRONMENT)" = sandbox ] || bad "FEDAPAY_ENVIRONMENT doit valoir sandbox (le mode live n'est pas codé)"
-{ [ -n "$(get FEDAPAY_SECRET_KEY)" ] && [ -n "$(get FEDAPAY_WEBHOOK_SECRET)" ]; } ||
-    warn "FEDAPAY_* : paiements indisponibles (sans effet au lancement, les achats sont fermés)"
+MODE=$(get FEDAPAY_ENVIRONMENT)
+case $MODE in
+    sandbox)
+        { [ -n "$(get FEDAPAY_SECRET_KEY)" ] && [ -n "$(get FEDAPAY_WEBHOOK_SECRET)" ]; } ||
+            warn "FEDAPAY_* : paiements indisponibles (sans effet au lancement, les achats sont fermés)" ;;
+    live)
+        [ "$STACK" = production ] || bad "FEDAPAY_ENVIRONMENT=live encaisse de l'argent réel : réservé à la production"
+        need FEDAPAY_SECRET_KEY FEDAPAY_WEBHOOK_SECRET ;;
+    *) bad "FEDAPAY_ENVIRONMENT doit valoir sandbox ou live" ;;
+esac
+case $MODE:$(get FEDAPAY_SECRET_KEY) in
+    sandbox: | sandbox:sk_sandbox_* | live: | live:sk_live_*) ;;
+    sandbox:* | live:*) bad "FEDAPAY_SECRET_KEY n'est pas une clé du mode $MODE (elle doit commencer par sk_${MODE}_)" ;;
+esac
+case $MODE:$(get FEDAPAY_WEBHOOK_SECRET) in
+    live:wh_sandbox*) bad "FEDAPAY_WEBHOOK_SECRET est celui du bac à sable" ;;
+esac
 
 { [ -n "$(get VAPID_SUBJECT)" ] && [ -n "$(get VAPID_PUBLIC_KEY)" ] && [ -n "$(get VAPID_PRIVATE_KEY)" ]; } ||
     warn "VAPID_* : pas de notification du navigateur"

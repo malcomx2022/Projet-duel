@@ -12,8 +12,8 @@ use LogicException;
 use Throwable;
 
 /**
- * FedaPay, par sa bibliothèque officielle (fedapay/fedapay-php). Bac à sable seulement dans le lot 5 :
- * le passage en production se décide avec la validation du compte marchand, pas par une variable d'environnement.
+ * FedaPay, par sa bibliothèque officielle (fedapay/fedapay-php). Deux modes, par FEDAPAY_ENVIRONMENT :
+ * « sandbox » (essais) et « live » (argent réel, une fois le compte marchand validé). La clé doit être celle du mode.
  *
  * Notre référence est l'identifiant numérique de la transaction FedaPay : c'est lui qui sert à la relire.
  */
@@ -47,11 +47,15 @@ class FedaPayGateway implements PaymentGateway
     private function configure(): void
     {
         // GatewayUnavailable et non LogicException : 502 propre pour le joueur, et payments:expire passe au suivant.
-        if ($this->environment !== 'sandbox') {
-            throw new GatewayUnavailable('FedaPay : seul le bac à sable est permis pour l\'instant (FEDAPAY_ENVIRONMENT=sandbox).');
+        if (! in_array($this->environment, ['sandbox', 'live'], true)) {
+            throw new GatewayUnavailable('FedaPay : FEDAPAY_ENVIRONMENT doit valoir sandbox ou live.');
         }
         if ($this->secretKey === '') {
             throw new LogicException('FedaPay : FEDAPAY_SECRET_KEY manque dans l\'environnement du serveur.');
+        }
+        // Une clé d'essai en « live », ou l'inverse : refusée ici, avant tout appel. Le message ne contient jamais la clé.
+        if (! str_starts_with($this->secretKey, "sk_{$this->environment}_")) {
+            throw new GatewayUnavailable("FedaPay : la clé secrète n'est pas celle du mode « {$this->environment} » (sk_{$this->environment}_…).");
         }
 
         FedaPay::setApiKey($this->secretKey);

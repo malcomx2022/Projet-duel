@@ -132,14 +132,39 @@ it('refuse tout webhook quand le secret n\'est pas configuré', function () {
     expect(fn () => fedapay('')->webhookReference($payload, fedapaySignature($payload, '')))->toThrow(InvalidWebhookSignature::class);
 });
 
-it('n\'accepte que le bac à sable, et exige la clé, au moment d\'appeler FedaPay', function () {
-    $live = new FedaPayGateway('sk_live_x', 'wh', 'live');
+it('appelle l\'adresse de production en mode « live »', function () {
+    $http = fedapayHttp(
+        [200, ['v1/transaction' => ['id' => 4821, 'status' => 'pending', 'klass' => 'v1/transaction']]],
+        [200, ['token' => 'tok_1', 'url' => 'https://process.fedapay.com/tok_1']],
+        [200, ['v1/transaction' => ['id' => 4821, 'status' => 'approved', 'mode' => 'mtn_open', 'klass' => 'v1/transaction']]],
+    );
+    $live = new FedaPayGateway('sk_live_x', 'wh_live_x', 'live');
+
+    expect($live->create(Payment::factory()->create())->checkoutUrl)->toBe('https://process.fedapay.com/tok_1')
+        ->and($live->fetch('4821')->status)->toBe(Payment::SUCCEEDED)
+        ->and($http->calls)->toHaveCount(3)
+        ->each(fn ($call) => $call->url->toStartWith('https://api.fedapay.com/'));
+});
+
+it('refuse, sans aucun appel, une clé d\'un autre mode ou un mode inconnu', function (string $key, string $environment) {
+    $http = fedapayHttp();
+    $gateway = new FedaPayGateway($key, 'wh', $environment);
+
+    // Une panne propre (502, payments:expire continue), pas une erreur 500.
+    expect(fn () => $gateway->create(new Payment))->toThrow(GatewayUnavailable::class)
+        ->and(fn () => $gateway->fetch('4821'))->toThrow(GatewayUnavailable::class)
+        ->and($http->calls)->toBeEmpty();
+})->with([
+    'clé d\'essai en live' => ['sk_sandbox_x', 'live'],
+    'clé live en bac à sable' => ['sk_live_x', 'sandbox'],
+    'mode mal écrit' => ['sk_live_x', 'Live'],
+    'mode vide' => ['sk_live_x', ''],
+]);
+
+it('exige la clé, au moment d\'appeler FedaPay', function () {
     $keyless = new FedaPayGateway('', 'wh', 'sandbox');
 
-    // Mode « live » pas encore codé : une panne propre (502, payments:expire continue), pas une erreur 500.
-    expect(fn () => $live->create(new Payment))->toThrow(GatewayUnavailable::class)
-        ->and(fn () => $live->fetch('4821'))->toThrow(GatewayUnavailable::class)
-        ->and(fn () => $keyless->create(new Payment))->toThrow(LogicException::class)
+    expect(fn () => $keyless->create(new Payment))->toThrow(LogicException::class)
         ->and(fn () => $keyless->fetch('4821'))->toThrow(LogicException::class);
 });
 
