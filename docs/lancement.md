@@ -30,7 +30,9 @@ Seul ce tableau est à suivre au jour le jour ; le reste du document donne le d�
 | 6 | Alerte d'équipe Telegram ou Discord | `TEAM_ALERT_*`, puis redéployer | Un message est vu sur le canal |
 | 7 | Textes légaux | Compléter les `[à préciser]` (exploitant, contact) dans Réglages. Les faire relire par le juriste ; aucun lot annoncé avant sa réponse | Plus aucun crochet dans `#/reglement` et `#/donnees` |
 | 8 | Désigner le valideur culturel et importer les 249 questions | Administration › Import en lot › canevas Excel. Le rédacteur importe, le valideur publie : deux comptes | La première question est publiée en production |
-| 9 | Correctifs de code à décider | Paquets PHP, interblocage, Réglages écrasés, lien de défi, défi du jour (« Revue du 24 décembre ») | Essayés en recette, puis déployés en production |
+| 9 | Fusionner et déployer les cinq correctifs de la PR #28 | Fusion dans `main` (la recette se met à jour seule), essai en recette, puis production. Autorisé pendant le gel : ce sont des correctifs | Les trois essais ci-dessous passent en recette, puis la production porte la même version |
+
+Essais en recette pour le n° 9 : jouer un duel complet ; ouvrir deux liens de défi l'un après l'autre dans le même onglet ; ouvrir Réglages dans deux onglets, changer un réglage différent dans chacun, et vérifier que les deux restent.
 
 ### Le 25 et le 26 décembre
 
@@ -55,15 +57,15 @@ Seul ce tableau est à suivre au jour le jour ; le reste du document donne le d�
 
 ## Revue du 24 décembre
 
-Lecture du code par deux relectures séparées et une troisième sur l'infrastructure ; les constats « Important » ont été relus dans le code. Aucun de ces points n'est corrigé dans `main`.
+Lecture du code par deux relectures séparées et une troisième sur l'infrastructure ; les constats « Important » ont été relus dans le code. Les cinq points « Avant le 28 » sont corrigés dans la PR #28, chacun avec son test quand il touche au code ; les autres restent ouverts.
 
 | Gravité | Constat | Où | Correctif | Pour quand |
 | --- | --- | --- | --- | --- |
-| Important | 82 avis de sécurité sur 22 paquets PHP. Ceux qui touchent un jeu ouvert à tous : corps JSON qui sature Laravel, adresse du joueur falsifiable par un en-tête, envoi de fichier piégé (Symfony) | `backend/composer.lock` | Mise à jour de 23 paquets, sans changer de version majeure. **Essayée le 24 décembre dans une copie : 1 639 tests réussis, 1 avis restant** (lecture d'un fichier Excel piégé, réservée à l'équipe ; pas de version 4 corrigée) | Avant le 28 |
-| Important | Deux duels qui finissent au même instant entre les deux mêmes villes, en ordre inverse, peuvent se bloquer : erreur 500 sur la dernière réponse. Seulement saison active. Blocage reproduit en SQL, pas dans l'application | `DuelEngine.php`, `finalize()` | Créditer les deux villes toujours dans le même ordre | Avant le 28 |
-| Important | Réglages : enregistrer depuis un onglet ouvert plus tôt réécrit toutes les clés, donc défait le changement d'un autre (maintenance, achats) | `ManageSettings.php`, `save()` | N'écrire que les clés modifiées. D'ici là : recharger la page avant de modifier | Avant le 28 |
-| Important | Un second lien de défi ouvert dans le même onglet ne lance rien | `Duel.vue`, `onMounted` | Suivre le paramètre de l'adresse | Avant le 28 |
-| Important | Le défi du jour reste « terminé » le lendemain si l'accueil est resté ouvert ; la série peut se perdre | `Accueil.vue` | Relire au retour au premier plan | Avant le 28 |
+| Important | 82 avis de sécurité sur 22 paquets PHP. Ceux qui touchent un jeu ouvert à tous : corps JSON qui sature Laravel, adresse du joueur falsifiable par un en-tête, envoi de fichier piégé (Symfony) | `backend/composer.lock` | Mise à jour de 23 paquets, sans changer de version majeure. **Essayée le 24 décembre dans une copie : 1 639 tests réussis, 1 avis restant** (lecture d'un fichier Excel piégé, réservée à l'équipe ; pas de version 4 corrigée) | **Corrigé** (PR #28) |
+| Important | Deux duels qui finissent au même instant entre les deux mêmes villes, en ordre inverse, peuvent se bloquer : erreur 500 sur la dernière réponse. Seulement saison active. Blocage reproduit en SQL, pas dans l'application | `DuelEngine.php`, `finalize()` | Créditer les deux villes toujours dans le même ordre | **Corrigé** (PR #28) |
+| Important | Réglages : enregistrer depuis un onglet ouvert plus tôt réécrit toutes les clés, donc défait le changement d'un autre (maintenance, achats) | `ManageSettings.php`, `save()` | N'écrire que les clés modifiées. | **Corrigé** (PR #28) |
+| Important | Un second lien de défi ouvert dans le même onglet ne lance rien | `Duel.vue`, `onMounted` | Suivre le paramètre de l'adresse | **Corrigé** (PR #28) |
+| Important | Le défi du jour reste « terminé » le lendemain si l'accueil est resté ouvert ; la série peut se perdre | `Accueil.vue` | Relire au retour au premier plan | **Corrigé** (PR #28) |
 | Important | Second paiement encaissé et non livré : simple avertissement, ni alerte ni ligne « À traiter » | `Trails.php`, `Dashboard.php` | Alerte d'équipe et compteur | Avant février |
 | Mineur | Adversaire parti : deux minutes d'attente après la dernière question | `DuelEngine.php`, `settle()` | Sans code : `duel.resume_seconds` à 60 | À décider |
 | Mineur | Une mise à jour de la PWA n'apparaît qu'à l'ouverture suivante | `vite.config.ts` | Recharger hors d'un duel ; d'ici là, garder l'API compatible | Après le lancement |
@@ -159,7 +161,7 @@ Les points 3 à 8 bloquaient la mise en service ; elle a eu lieu, ils bloquent m
 | Revue de sécurité | Faite | Non | Lot 4, groupe C ; relectures indépendantes des lots 5 à 8 ; revue complète par module le 6 décembre (45 corrections) ; revues fonctionnelles du 9 et du 12 décembre, avec relecture indépendante (PR #16 à #18, `docs/revue-fonctionnelle.md`) |
 | Revue des écrans contre les démos | Faite | Non | 8 et 9 décembre, administration et PWA : défauts sérieux et mineurs corrigés (PR #11 et #14) ; écarts gardés justifiés dans les plans des lots 2 et 3. Seconde revue le 12 décembre : sept correctifs (PR #18, `docs/revue-ecrans.md`) ; quatre ajouts absents de la démo d'administration, justifiés dans la PR #18 |
 | Paiements en production | À garder fermés | Oui à vérifier | Depuis le 23 décembre, le mode « live » existe : avec `FEDAPAY_ENVIRONMENT=live`, le code ne bloque plus les ventes, seuls les réglages `trails` et `purchases` les ferment. Garder `sandbox` jusqu'en février |
-| Avis de sécurité des paquets | À corriger | Oui avant le 28 | 82 avis sur 22 paquets PHP le 24 décembre ; mise à jour essayée avec succès (« Revue du 24 décembre »). Côté PWA : 1 avis modéré sur les paquets livrés, dans un outil de construction |
+| Avis de sécurité des paquets | Corrigé dans la PR #28, à déployer | Oui avant le 28 | 82 avis sur 22 paquets PHP ramenés à 1 (lecture d'un fichier Excel piégé, réservée à l'équipe). Côté PWA : 1 avis modéré sur les paquets livrés, dans un outil de construction |
 | Adresse du joueur derrière Traefik | À contrôler | Non | Les limites de débit en dépendent ; jamais contrôlé dans la pile réelle |
 | Vérification du téléphone par SMS | Pilote choisi, volume insuffisant | Oui avant le 17 janvier | textbee : 50 SMS par jour avec le compte actuel. Prendre une formule plus haute, ou passer à Twilio ou Infobip (jamais essayés avec un vrai compte) |
 | Mesure de l'audience | Code fait, clé à créer | Non | Sans clé PostHog, aucun événement ne part |
