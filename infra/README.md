@@ -170,7 +170,7 @@ dc down                    # arrêter, en gardant la base et les certificats
 
 ### État de cette procédure
 
-Écrite le 27 novembre 2026, sans VPS ni dépôt GitHub : elle n'a pas encore été suivie. Ce qui a pu être essayé sur le poste de développement, et ce qui ne l'a pas été, est noté dans `docs/plans/lot-4.md` (groupes E et F).
+Écrite le 27 novembre 2026, sans VPS ni dépôt GitHub. La recette est déployée par GitHub depuis le 20 décembre, la production depuis le 24 ; la mise en service du serveur, faite à la main, n'a pas été relue pas à pas. Ce qui a pu être essayé sur le poste de développement, et ce qui ne l'a pas été, est noté dans `docs/plans/lot-4.md` (groupes E et F).
 
 ## Déploiement et retour arrière
 
