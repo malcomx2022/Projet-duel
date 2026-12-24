@@ -13,6 +13,7 @@ use Filament\Forms\Components\Textarea;
 use Filament\Notifications\Notification;
 use Filament\Resources\Resource;
 use Filament\Tables\Columns\TextColumn;
+use Filament\Tables\Filters\Filter;
 use Filament\Tables\Filters\SelectFilter;
 use Filament\Tables\Table;
 use Illuminate\Database\Eloquent\Builder;
@@ -151,6 +152,9 @@ class PaymentResource extends Resource
                     ->label(__('admin.payments.status'))
                     ->options(collect([Payment::PENDING, Payment::SUCCEEDED, Payment::FAILED, Payment::REFUNDED])
                         ->mapWithKeys(fn (string $status) => [$status => __("admin.payments.statuses.{$status}")])->all()),
+                Filter::make('undelivered')
+                    ->label(__('admin.payments.to_refund'))
+                    ->query(fn (Builder $query): Builder => $query->undelivered()),
             ])
             ->recordActions([
                 $act('verify', fn (Payments $payments, Payment $payment): string => __('admin.payments.verify_done', [

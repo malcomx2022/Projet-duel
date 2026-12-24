@@ -172,6 +172,10 @@ it('ne montre à chaque rôle que les compteurs de ses modules', function (Admin
     // Deux paiements en attente ; aucune intégration n'est configurée en test, donc aucune en erreur.
     Question::factory()->translated('fr', 'en')->published()->create();
     Payment::factory()->count(2)->create(['status' => Payment::PENDING]);
+    // Un paiement encaissé sans livraison est à rembourser ; ni le livré, ni le déjà remboursé.
+    foreach ([[Payment::SUCCEEDED, null], [Payment::SUCCEEDED, now()], [Payment::REFUNDED, null]] as [$status, $delivered]) {
+        Payment::factory()->create()->forceFill(['status' => $status, 'delivered_at' => $delivered])->save();
+    }
 
     expect(app(Dashboard::class)->todo($role))->toBe($expected);
 
@@ -180,7 +184,7 @@ it('ne montre à chaque rôle que les compteurs de ses modules', function (Admin
         'rewards' => 'lot(s) à attribuer', 'sponsors' => 'sponsor(s) signé(s) non payé(s)',
         'api_keys' => "clé(s) d'API inutilisée(s) depuis 90 jours", 'webhooks' => 'webhook(s) désactivé(s)',
         'translations' => 'question(s) à traduire en anglais', 'integrations' => 'intégration(s) en erreur',
-        'payments' => 'paiement(s) en attente', 'seasons' => 'saison(s) finie(s) à clore', 'tournaments' => 'tournoi(s) bloqué(s)',
+        'payments' => 'paiement(s) en attente', 'refunds' => 'paiement(s) à rembourser', 'seasons' => 'saison(s) finie(s) à clore', 'tournaments' => 'tournoi(s) bloqué(s)',
     ];
     $this->actingAs(dbMember($role), 'admin');
 
@@ -190,11 +194,11 @@ it('ne montre à chaque rôle que les compteurs de ses modules', function (Admin
 })->with([
     'administrateur' => [AdminRole::Admin, [
         'questions' => 1, 'reports' => 2, 'duels' => 1, 'rewards' => 2, 'sponsors' => 1, 'api_keys' => 1, 'webhooks' => 2,
-        'translations' => 6, 'integrations' => 0, 'payments' => 2, 'seasons' => 0, 'tournaments' => 0,
+        'translations' => 6, 'integrations' => 0, 'payments' => 2, 'refunds' => 1, 'seasons' => 0, 'tournaments' => 0,
     ]],
     'valideur' => [AdminRole::Validator, ['questions' => 1, 'reports' => 2, 'translations' => 6]],
-    'commercial' => [AdminRole::Sales, ['rewards' => 2, 'sponsors' => 1, 'payments' => 2, 'seasons' => 0, 'tournaments' => 0]],
-    'support' => [AdminRole::Support, ['reports' => 2, 'duels' => 1, 'payments' => 2]],
+    'commercial' => [AdminRole::Sales, ['rewards' => 2, 'sponsors' => 1, 'payments' => 2, 'refunds' => 1, 'seasons' => 0, 'tournaments' => 0]],
+    'support' => [AdminRole::Support, ['reports' => 2, 'duels' => 1, 'payments' => 2, 'refunds' => 1]],
 ]);
 
 it('fait baisser un compteur dès que la ligne est traitée, sans attendre le cache', function () {

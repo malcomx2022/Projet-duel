@@ -36,6 +36,7 @@ class TodoStats extends StatsOverviewWidget
         'translations' => ManageTranslations::class,
         'integrations' => ManageIntegrations::class,
         'payments' => PaymentResource::class,
+        'refunds' => PaymentResource::class,
         'seasons' => SeasonResource::class,
         'tournaments' => TournamentResource::class,
     ];
@@ -52,7 +53,10 @@ class TodoStats extends StatsOverviewWidget
         foreach (app(Dashboard::class)->todo(auth('admin')->user()->role) as $module => $count) {
             $stats[] = Stat::make(__("admin.dashboard.todo_items.{$module}"), $count)
                 ->color($count > 0 ? 'warning' : 'gray')
-                ->url(self::RESOURCES[$module]::getUrl());
+                // « À rembourser » ouvre la liste déjà filtrée : ces lignes se perdraient parmi les paiements réussis.
+                ->url($module === 'refunds'
+                    ? PaymentResource::getUrl('index', ['filters' => ['undelivered' => ['isActive' => true]]])
+                    : self::RESOURCES[$module]::getUrl());
         }
 
         return $stats;

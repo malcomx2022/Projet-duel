@@ -1,6 +1,9 @@
 <?php
 
+use App\Enums\AdminRole;
+use App\Filament\Resources\Payments\Pages\ManagePayments;
 use App\Jobs\SendVerificationCode;
+use App\Models\AdminUser;
 use App\Models\Duel;
 use App\Models\Payment;
 use App\Models\Player;
@@ -14,6 +17,7 @@ use App\Services\Webhooks;
 use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Facades\Queue;
 use Illuminate\Testing\TestResponse;
+use Livewire\Livewire;
 use Symfony\Component\HttpKernel\Exception\NotFoundHttpException;
 
 // Revue du lot 4 (6 décembre) : paiements, parcours, vérification du téléphone et limites de route.
@@ -188,6 +192,71 @@ it('n\'annonce pas aux partenaires un paiement réussi mais non livré', functio
 
     expect($late->status)->toBe(Payment::SUCCEEDED)->and($late->delivered_at)->toBeNull();
     $webhooks->shouldHaveReceived('dispatch')->with('payment.succeeded', Mockery::any())->once();
+});
+
+// --- 7 bis. Double paiement d'un parcours (24 décembre) ---
+
+/** Deux achats du même parcours, le premier abandonné avant d'être réglé : le second paiement ne livre rien. */
+function rfpPaidTwice(): Payment
+{
+    $trail = rfpTrail();
+    $player = rfpPlayer();
+    $first = rfpBuy($player, $trail)->json('data.payment.id');
+    app(Payments::class)->expire(Payment::findOrFail($first));
+    $second = rfpBuy($player, $trail, 'cle-2')->assertCreated()->json('data.payment.id');
+    rfpSettle($first);
+
+    return rfpSettle($second);
+}
+
+it('alerte l\'équipe d\'un paiement encaissé sans livraison, une seule fois', function () {
+    Log::spy();
+    $late = rfpPaidTwice();
+    app(Payments::class)->sync($late); // relu : pas de seconde alerte
+
+    Log::shouldHaveReceived('error')->once()
+        ->with("Paiement {$late->id} encaissé sans rien livrer : à rembourser", ['product' => $late->product, 'amount' => $late->amount, 'currency' => 'XOF']);
+});
+
+it('retrouve les paiements à rembourser par le filtre, jusqu\'au remboursement', function () {
+    $late = rfpPaidTwice();
+    $delivered = Payment::whereNotNull('delivered_at')->sole();
+    $this->actingAs(AdminUser::factory()->role(AdminRole::Admin)->withTwoFactor()->create(), 'admin');
+
+    Livewire::withQueryParams(['filters' => ['undelivered' => ['isActive' => true]]])->test(ManagePayments::class)
+        ->assertCanSeeTableRecords([$late])->assertCanNotSeeTableRecords([$delivered]);
+
+    rfpSettle($late->id, Payment::REFUNDED);
+    expect(Payment::undelivered()->count())->toBe(0)
+        ->and($delivered->refresh()->delivered_at)->not->toBeNull(); // le parcours payé reste au joueur
+});
+
+it('livre le premier achat réglé en retard au lieu d\'en faire payer un second', function (bool $expired) {
+    $trail = rfpTrail();
+    $player = rfpPlayer();
+    $first = Payment::findOrFail(rfpBuy($player, $trail)->json('data.payment.id'));
+    if ($expired) {
+        app(Payments::class)->expire($first);
+    }
+    // Réglé chez l'agrégateur, mais le webhook s'est perdu.
+    FakeGateway::settle($first->provider_reference, Payment::SUCCEEDED);
+    $this->travel(Payments::RECHECK_SECONDS + 1)->seconds();
+
+    rfpBuy($player, $trail, 'cle-2')->assertStatus(409);
+
+    // Le refus ne défait pas la livraison.
+    expect(Payment::sole())->status->toBe(Payment::SUCCEEDED)->delivered_at->not->toBeNull()
+        ->and(TrailPurchase::sole()->status)->toBe(TrailPurchase::ACTIVE);
+})->with(['encore en attente' => false, 'déjà abandonné' => true]);
+
+it('laisse racheter un parcours dont le premier paiement a été abandonné', function () {
+    $trail = rfpTrail();
+    $player = rfpPlayer();
+    app(Payments::class)->expire(Payment::findOrFail(rfpBuy($player, $trail)->json('data.payment.id')));
+    $this->travel(Payments::RECHECK_SECONDS + 1)->seconds();
+
+    rfpBuy($player, $trail, 'cle-2')->assertCreated();
+    expect(Payment::count())->toBe(2);
 });
 
 // --- 8. Retrouver un compte ne supprime jamais un compte vérifié ---

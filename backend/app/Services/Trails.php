@@ -13,7 +13,6 @@ use Illuminate\Database\Eloquent\Collection;
 use Illuminate\Database\UniqueConstraintViolationException;
 use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\DB;
-use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Str;
 use Illuminate\Validation\ValidationException;
 use Symfony\Component\HttpKernel\Exception\ConflictHttpException;
@@ -69,8 +68,13 @@ class Trails
                 ->where('player_id', $buyer->id)->where('idempotency_key', $idempotencyKey))->first()?->beneficiary ?? throw $e;
         }
 
+        $this->recheckUnpaid($buyer, $trail, $to, $idempotencyKey);
+
         // Une seule transaction : pas de paiement sans achat. Le verrou de Payments::start() tient jusqu'à la fin.
         return DB::transaction(function () use ($buyer, $trail, $idempotencyKey, $to) {
+            // Deux onglets, deux clés : le second attend, puis reçoit l'achat ouvert par le premier au lieu d'en payer un autre.
+            DB::select('select pg_advisory_xact_lock(hashtext(?))', ["trail:{$trail->id}:{$buyer->id}:{$to->id}"]);
+
             $replayed = Payment::where('player_id', $buyer->id)->where('idempotency_key', $idempotencyKey)->exists();
             if (! $replayed) {
                 // Le même achat attend encore son paiement (MoMo lent) : il est rendu, avec son adresse de paiement,
@@ -100,6 +104,24 @@ class Trails
 
             return [$purchase->refresh()->setRelation('payment', $payment), $created];
         });
+    }
+
+    /**
+     * Avant d'ouvrir un nouvel achat, relit chez l'agrégateur ceux que ce joueur a laissés sans paiement, abandonnés
+     * compris : réglé entre-temps, le premier est livré, et le joueur n'en paie pas un second. Hors de la transaction
+     * de l'achat : le refus qui suit (409, déjà possédé) la défait, et déferait aussi la livraison.
+     */
+    private function recheckUnpaid(Player $buyer, Trail $trail, Player $to, string $idempotencyKey): void
+    {
+        if (Payment::where('player_id', $buyer->id)->where('idempotency_key', $idempotencyKey)->exists()) {
+            return; // rejeu : l'achat déjà ouvert est rendu tel quel
+        }
+
+        TrailPurchase::where('trail_id', $trail->id)->where('buyer_id', $buyer->id)->where('beneficiary_id', $to->id)
+            ->where('status', TrailPurchase::PENDING)
+            ->whereHas('payment', fn (Builder $payment) => $payment->whereIn('status', [Payment::PENDING, Payment::FAILED]))
+            ->with('payment')->latest('id')->limit(3)->get()
+            ->each(fn (TrailPurchase $purchase) => $this->payments->refresh($purchase->payment));
     }
 
     /**
@@ -263,8 +285,7 @@ class Trails
             ])->save());
         } catch (UniqueConstraintViolationException) {
             // Deux paiements réglés pour le même parcours et le même joueur : le second ne livre rien.
-            Log::warning('Parcours : paiement réglé pour un parcours déjà possédé, à rembourser', ['payment' => $payment->id]);
-
+            // Payments::sync() prévient l'équipe.
             return false;
         }
 

@@ -81,7 +81,7 @@ class Dashboard
      * un compteur doit baisser dès que le membre a traité la ligne.
      *
      * @return array<string, int> Nombre par module (questions, reports, duels, rewards, sponsors, api_keys, webhooks,
-     *                            translations, integrations, payments, seasons, tournaments)
+     *                            translations, integrations, payments, refunds, seasons, tournaments)
      */
     public function todo(AdminRole $role): array
     {
@@ -107,6 +107,8 @@ class Dashboard
                 ? Question::whereIn('status', ['pending', 'published'])->whereDoesntHave('en')->count() : 0,
             'integrations' => fn (): int => collect(app(Integrations::class)->rows())->where('state', 'error')->count(),
             'payments' => fn (): int => DB::table('payments')->where('status', Payment::PENDING)->count(),
+            // Encaissé sans rien livrer (second paiement d'un même parcours) : le joueur attend son argent.
+            'refunds' => fn (): int => Payment::undelivered()->count(),
             // Revue fonctionnelle du 12 décembre. La clôture d'une saison reste manuelle : finie, elle crédite encore ses villes.
             'seasons' => fn (): int => DB::table('seasons')->where('status', 'active')
                 ->whereDate('ends_on', '<', now(config('duel.timezone'))->toDateString())->count(),
@@ -117,14 +119,14 @@ class Dashboard
         ];
 
         return collect($counts)
-            ->filter(fn (callable $count, string $module): bool => $role->allows($module))
+            ->filter(fn (callable $count, string $module): bool => $role->allows($module === 'refunds' ? 'payments' : $module))
             ->map(fn (callable $count): int => $count())
             ->all();
     }
 
     /**
      * Revenus de la saison en cours, en FCFA : les sponsors au statut Payé, et les paiements des joueurs réussis
-     * (donc non remboursés) pendant la saison, comptée en jours de Cotonou, séparés comme la démo en parcours vendus
+     * et livrés (donc ni remboursés, ni à rembourser) pendant la saison, comptée en jours de Cotonou, séparés comme la démo en parcours vendus
      * et achats dans le jeu ; plus les commerçants actifs, et le total des quatre.
      *
      * @return array{season: ?string, sponsors: int, trails: int, game: int, merchants: int, total: int}
@@ -138,7 +140,7 @@ class Dashboard
         }
 
         $zone = config('duel.timezone');
-        $paid = DB::table('payments')->where('status', 'succeeded')->where('currency', 'XOF')
+        $paid = DB::table('payments')->where('status', 'succeeded')->whereNotNull('delivered_at')->where('currency', 'XOF')
             ->where('paid_at', '>=', Carbon::parse($season->starts_on->toDateString(), $zone)->utc())
             ->where('paid_at', '<', Carbon::parse($season->ends_on->toDateString(), $zone)->addDay()->utc())
             ->selectRaw("COALESCE(SUM(amount) FILTER (WHERE product LIKE 'trail:%'), 0) AS trails, COALESCE(SUM(amount) FILTER (WHERE product NOT LIKE 'trail:%'), 0) AS game")
