@@ -19,6 +19,7 @@ use Filament\Schemas\Components\Section;
 use Filament\Schemas\Components\Utilities\Get;
 use Filament\Schemas\Schema;
 use Illuminate\Support\Arr;
+use Livewire\Attributes\Locked;
 
 /** Module « Réglages » de demo/admin/index.html. Réservé au rôle admin ; chaque changement va au journal. */
 class ManageSettings extends Page
@@ -29,6 +30,10 @@ class ManageSettings extends Page
 
     /** @var array<string, mixed> */
     public ?array $data = [];
+
+    /** @var array<string, string> Empreinte de chaque réglage à l'ouverture : dit, à l'enregistrement, ce que cette page a changé. */
+    #[Locked]
+    public array $opened = [];
 
     public static function canAccess(): bool
     {
@@ -59,6 +64,50 @@ class ManageSettings extends Page
     {
         // 'duel.questions' => 7 devient ['duel' => ['questions' => 7]], la forme attendue par le formulaire
         $this->form->fill(Arr::undot(app(Settings::class)->all()));
+        $this->opened = $this->fingerprints($this->data);
+    }
+
+    /**
+     * Les réglages comparés un à un ; les fonctionnalités et les textes, case par case et langue par langue.
+     *
+     * @param  array<string, mixed>  $values
+     * @return array<string, string>
+     */
+    private function fingerprints(array $values): array
+    {
+        $prints = [];
+
+        foreach ([...Settings::KEYS, ...Settings::ENGINE_KEYS] as $key) {
+            $paths = match (true) {
+                $key === 'features' => array_map(fn (string $name): string => "features.{$name}", array_keys((array) data_get($values, $key))),
+                str_starts_with($key, 'legal.') => ["{$key}.fr", "{$key}.en"],
+                default => [$key],
+            };
+
+            // Le navigateur rend « 8 » pour 8 : tout est comparé en texte.
+            foreach ($paths as $path) {
+                $prints[$path] = md5(json_encode(array_map(strval(...), array_values(Arr::wrap(data_get($values, $path))))));
+            }
+        }
+
+        return $prints;
+    }
+
+    /**
+     * Une page ouverte depuis longtemps ne défait pas le travail d'un collègue : ce qui n'a pas été touché ici
+     * reprend sa valeur en base. À faire avant la validation, qui contrôle ainsi ce qui sera vraiment enregistré.
+     */
+    private function refreshUntouched(): void
+    {
+        $current = Arr::undot(app(Settings::class)->all());
+        $latest = $this->fingerprints($current);
+
+        foreach ($this->fingerprints($this->data) as $path => $print) {
+            if ($print === ($this->opened[$path] ?? null) && isset($latest[$path])) {
+                data_set($this->data, $path, data_get($current, $path));
+                $this->opened[$path] = $latest[$path];
+            }
+        }
     }
 
     public function form(Schema $schema): Schema
@@ -182,6 +231,7 @@ class ManageSettings extends Page
     {
         abort_unless(static::canAccess(), 403);
 
+        $this->refreshUntouched();
         $data = $this->form->getState();
         $settings = app(Settings::class);
 
@@ -200,6 +250,8 @@ class ManageSettings extends Page
                 default => (int) $value,
             });
         }
+
+        $this->opened = $this->fingerprints($this->data);
 
         Notification::make()->title(__('admin.settings.saved'))->success()->send();
     }

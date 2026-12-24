@@ -125,6 +125,30 @@ it('enregistre les réglages modifiés, et seulement ceux-là au journal', funct
         ->and(AuditLog::where('action', 'setting.updated')->where('actor_id', (string) $admin->id)->count())->toBe(4);
 });
 
+it('n\'écrase pas, depuis un onglet ancien, ce qu\'un collègue a changé entre-temps', function () {
+    $this->actingAs(settingsAdmin(), 'admin');
+    $rules = app(Settings::class)->get('legal.rules');
+
+    $stale = Livewire::test(ManageSettings::class);
+
+    // Le collègue : maintenance, une fonctionnalité, la durée des questions, le règlement en anglais.
+    Livewire::test(ManageSettings::class)
+        ->fillForm(['maintenance' => true, 'features.trails' => true, 'duel.seconds' => 12, 'legal.rules.en' => 'Rules'])
+        ->call('save')->assertHasNoFormErrors();
+
+    $stale->fillForm(['features.tournaments' => true, 'duel.points' => 110])->call('save')->assertHasNoFormErrors()
+        // La page montre maintenant les valeurs du collègue, et un second enregistrement les garde.
+        ->assertSchemaStateSet(['maintenance' => true, 'duel.seconds' => 12])
+        ->fillForm(['duel.seconds' => 9])->call('save')->assertHasNoFormErrors();
+
+    $settings = app(Settings::class);
+    expect($settings->get('maintenance'))->toBeTrue()
+        ->and($settings->get('features'))->toMatchArray(['trails' => true, 'tournaments' => true])
+        ->and($settings->get('duel.points'))->toBe(110)
+        ->and($settings->get('duel.seconds'))->toBe(9) // modifié ici en dernier
+        ->and($settings->get('legal.rules'))->toEqual(['fr' => trim($rules['fr']), 'en' => 'Rules']);
+});
+
 it('refuse des réglages incohérents', function (array $data, string $field) {
     $this->actingAs(settingsAdmin(), 'admin');
 

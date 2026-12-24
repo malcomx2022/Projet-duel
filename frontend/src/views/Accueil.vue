@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, onMounted, ref } from 'vue'
+import { computed, onBeforeUnmount, onMounted, ref } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { errorMessage } from '../api'
 import { cities } from '../cities'
@@ -40,7 +40,22 @@ async function load(): Promise<void> {
   ])
 }
 
-onMounted(load)
+/**
+ * Au retour sur l'application : l'accueil laissé ouvert la veille montrerait encore le défi d'hier, « terminé ».
+ * En silence : sans réseau, l'écran garde ce qu'il affichait.
+ */
+function onVisible(): void {
+  if (document.visibilityState !== 'visible') return
+  void loadDaily()
+  session.loadMe().catch(() => {})
+}
+
+onMounted(() => {
+  void load()
+  document.addEventListener('visibilitychange', onVisible)
+})
+
+onBeforeUnmount(() => document.removeEventListener('visibilitychange', onVisible))
 
 async function changeCity(event: Event): Promise<void> {
   error.value = ''

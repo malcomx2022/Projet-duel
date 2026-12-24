@@ -7,6 +7,7 @@ use App\Models\Question;
 use App\Models\QuestionTranslation;
 use App\Services\Settings;
 use Database\Factories\QuestionFactory;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Testing\TestResponse;
 
 // Lot 2, groupe D : lancer un duel, trouver un adversaire, lire le résultat.
@@ -405,6 +406,29 @@ it('donne au vainqueur et au vaincu de quoi afficher l\'écran de résultat', fu
             'opponent' => ['nickname' => $a->nickname, 'city' => 'Ouidah', 'score' => 1001],
         ]);
 });
+
+it('crédite les deux villes toujours dans le même ordre, pour que deux duels croisés ne se bloquent pas', function (string $cityA, string $cityB) {
+    $season = activeSeason();
+    $duel = playingDuel([
+        'season_id' => $season,
+        'player_a_id' => Player::factory()->create(['city' => $cityA])->id,
+        'player_b_id' => Player::factory()->create(['city' => $cityB])->id,
+    ]);
+    playAll($duel, $duel->playerA, correct: true);
+
+    $credited = [];
+    DB::listen(function ($query) use (&$credited) {
+        if (str_starts_with($query->sql, 'insert into "city_scores"')) {
+            $credited[] = array_values(array_intersect($query->bindings, ['Ouidah', 'Paris']))[0];
+        }
+    });
+    playAll($duel, $duel->playerB, correct: true, ms: 4000); // plus lent : à score égal, une question décisive s'ajouterait
+
+    expect($credited)->toBe(['Ouidah', 'Paris'])
+        ->and($duel->refresh()->only(['state', 'city_a', 'city_b', 'city_points_a']))
+        ->toBe(['state' => 'finished', 'city_a' => $cityA, 'city_b' => $cityB, 'city_points_a' => 100]) // chaque côté garde sa ville
+        ->and($duel->city_points_b)->toBeGreaterThan(0)->toBeLessThan(100);
+})->with([['Ouidah', 'Paris'], ['Paris', 'Ouidah']]);
 
 it('annonce une égalité aux deux joueurs', function () {
     $duel = playingDuel();

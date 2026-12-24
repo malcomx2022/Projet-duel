@@ -21,6 +21,10 @@ const otherLocale = computed<Locale>(() => (locale.value === 'fr' ? 'en' : 'fr')
 const main = ref<HTMLElement | null>(null)
 watch(() => route.path, () => main.value?.scrollTo(0, 0))
 
+// Un second lien de défi ouvert dans le même onglet repart d'un écran neuf ; sinon Vue garderait l'ancien, et rien ne
+// se lancerait. Les autres adresses gardent la dernière valeur : l'onglet Duel n'interrompt pas un défi en cours.
+const challenge = computed<string>((last) => (typeof route.params.challenge === 'string' ? route.params.challenge : (last ?? '')))
+
 /**
  * Le serveur choisit la langue des questions, des cartes et des messages d'après celle du joueur : il l'apprend
  * avant que l'écran ne change. S'il refuse ou ne répond pas, rien ne change, et l'écran reste dans la langue du jeu.
@@ -59,7 +63,7 @@ async function switchLocale(): Promise<void> {
       <div class="bande-a"></div>
 
       <main ref="main" class="flex-1 overflow-y-auto px-4 py-4">
-        <RouterView />
+        <RouterView :key="challenge" />
       </main>
 
       <template v-if="route.name !== 'arrivee' && !publicRoutes.includes(String(route.name))">
