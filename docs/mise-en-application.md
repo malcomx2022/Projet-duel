@@ -170,13 +170,16 @@ AWS_DEFAULT_REGION=...        # celle du fournisseur, par exemple eu-central-003
 AWS_BUCKET=duel-benin-sauvegardes
 AWS_ENDPOINT=https://...      # adresse S3 du fournisseur
 AWS_USE_PATH_STYLE_ENDPOINT=true   # si le fournisseur le demande (MinIO, certains autres)
+AWS_REQUEST_CHECKSUM_CALCULATION=when_required   # sans elle, Backblaze B2 refuse l'envoi (d'après sa documentation)
 ```
 
 Vérifier :
 - « Lancer une sauvegarde », puis le fichier apparaît dans le compartiment ;
 - « État du système » n'affiche plus la sauvegarde comme dégradée.
 
-Cette copie n'a été essayée que sur un disque simulé : c'est le premier vrai essai.
+« À essayer d'abord » et « en cas d'échec » : `infra/README.md`, « Copie hors du serveur ».
+
+Le 24 décembre, `backup:run` a été essayé contre un serveur S3 simulé qui refuse les sommes de contrôle : envoi refusé sans la dernière ligne, accepté avec elle (14 et 40 Mo, fichier relu identique). Aucun vrai fournisseur n'a encore été essayé.
 
 ### 2.3 PostHog (mesure de l'audience)
 

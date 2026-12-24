@@ -27,7 +27,7 @@ Seul ce tableau est à suivre au jour le jour ; le reste du document donne le d�
 | ~~1~~ | ~~Contrôler le fichier d'environnement de production~~ | `env-serveur.sh` | **Fait** : « Rien de bloquant. » À prévoir seulement : `TEAM_ALERT_*` (n° 6) et `POSTHOG_KEY` |
 | ~~2~~ | ~~Savoir quelle version tourne~~ | Déploiement par GitHub | **Fait** : `076f2ed` |
 | 3 | Garder les ventes fermées | Relevé : FedaPay est en `live`, donc seules les cases « parcours » et « achats » des Réglages ferment les ventes ; elles sont décochées. Ne pas les cocher avant février. Plus sûr : `FEDAPAY_ENVIRONMENT=sandbox` jusque-là, avec les clés de bac à sable | Les deux cases sont décochées (**vrai le 24 décembre**) |
-| 4 | Copie des sauvegardes hors du serveur | Stockage S3, puis « Lancer une sauvegarde » dans « État du système ». Le bouton « Tester » d'Intégrations n'essaie pas ce stockage | La ligne Sauvegarde est « OK » et le fichier est dans le compartiment |
+| 4 | Copie des sauvegardes hors du serveur | Stockage S3 (`infra/README.md`, « Copie hors du serveur », dont la ligne `AWS_REQUEST_CHECKSUM_CALCULATION`), puis « Lancer une sauvegarde » dans « État du système ». Le bouton « Tester » d'Intégrations n'essaie pas ce stockage | La ligne Sauvegarde est « OK » et le fichier est dans le compartiment |
 | 5 | Surveillance extérieure | Un service qui interroge `https://duelbenin.com/api/v1/health` chaque minute | Une alerte d'essai est reçue |
 | 6 | Alerte d'équipe Telegram ou Discord | `TEAM_ALERT_*`, puis redéployer | Un message est vu sur le canal |
 | 7 | Textes légaux | Compléter les `[à préciser]` (exploitant, contact) dans Réglages. Les faire relire par le juriste ; aucun lot annoncé avant sa réponse | Plus aucun crochet dans `#/reglement` et `#/donnees` |
