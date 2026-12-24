@@ -398,11 +398,15 @@ class DuelEngine
         }
 
         // La ville créditée est retenue : une annulation la débite, même si le joueur a changé de ville depuis.
-        $duel->city_points_a = $ranked ? $this->creditCity($duel, $playerA, $duel->score_a) : 0;
-        $duel->city_a = $duel->city_points_a > 0 ? $playerA->city : null;
-        if ($duel->mode === 'live') {
-            $duel->city_points_b = $this->creditCity($duel, $playerB, $duel->score_b);
-            $duel->city_b = $duel->city_points_b > 0 ? $playerB->city : null;
+        // Les villes sont créditées par ordre de nom, quel que soit le côté : deux duels Ouidah-Paris et Paris-Ouidah
+        // clos au même instant s'attendraient sinon l'un l'autre, et PostgreSQL en ferait échouer un.
+        $sides = $duel->mode === 'live' ? ['a' => $playerA, 'b' => $playerB] : ['a' => $playerA];
+        uasort($sides, fn (Player $one, Player $other): int => $one->city <=> $other->city);
+
+        foreach ($sides as $side => $player) {
+            $points = $ranked ? $this->creditCity($duel, $player, $duel->{"score_{$side}"}) : 0;
+            $duel->{"city_points_{$side}"} = $points;
+            $duel->{"city_{$side}"} = $points > 0 ? $player->city : null;
         }
 
         // Une victoire donne une carte au vainqueur, s'il était là pour jouer.
