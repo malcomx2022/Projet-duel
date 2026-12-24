@@ -213,6 +213,26 @@ test('le lien de défi lance le duel contre la partie désignée', async ({ page
   expect(game.to('/duels')[0].body).toEqual({ challenge: '01jd0000000000000000000009-b' })
 })
 
+test('un second lien de défi ouvert dans le même onglet lance l\'autre partie', async ({ page }) => {
+  await signedIn(page)
+  const game = await mockGame(page)
+  await page.goto('/#/defi/01jd0000000000000000000009-b')
+  await expect(page.getByText('Question 1/7')).toBeVisible()
+
+  // L'onglet Duel n'interrompt pas la partie en cours.
+  await page.getByRole('link', { name: 'Duel', exact: true }).click()
+  await expect(page).toHaveURL(/#\/duel$/)
+  await expect(page.getByText('Question 1/7')).toBeVisible()
+  expect(game.to('/duels')).toHaveLength(1)
+
+  // Même document : seule la partie après « # » change, comme pour un lien touché dans WhatsApp.
+  await page.evaluate(() => { location.hash = '#/defi/01jd0000000000000000000008-a' })
+  await expect.poll(() => game.to('/duels').map((call) => call.body)).toEqual([
+    { challenge: '01jd0000000000000000000009-b' }, { challenge: '01jd0000000000000000000008-a' },
+  ])
+  await expect(page.getByText('Question 1/7')).toBeVisible()
+})
+
 test('un ami sans compte relève le défi après s\'être inscrit', async ({ page }) => {
   const game = await mockGame(page)
   await page.goto('/#/defi/01jd0000000000000000000009-b')
@@ -274,6 +294,25 @@ test('accueil : le défi du jour ne se charge pas, l\'erreur reste à sa place a
 
   await daily.getByRole('button', { name: 'Réessayer' }).click()
   await expect(page.getByText('5 questions, les mêmes pour tous')).toBeVisible()
+})
+
+test('accueil laissé ouvert la veille : le défi du jour se met à jour au retour', async ({ page }) => {
+  await signedIn(page)
+  await mockGame(page)
+  let yesterday = true
+  await page.route('**/api/v1/daily-challenge', (route) =>
+    yesterday
+      ? route.fulfill({ json: { data: { date: '2026-12-28', questions_count: 5, played: true, duel_id: null, streak_days: 4, joker_available: true, me: { rank: 1, score: 500 }, leaderboard: [] } } })
+      : route.fallback(),
+  )
+  await page.goto('/')
+  await expect(page.getByTestId('daily')).toHaveClass(/opacity-60/)
+
+  yesterday = false
+  await page.evaluate(() => document.dispatchEvent(new Event('visibilitychange')))
+
+  await expect(page.getByText('5 questions, les mêmes pour tous')).toBeVisible()
+  await expect(page.getByTestId('daily')).not.toHaveClass(/opacity-60/)
 })
 
 // --- H4 : ligues et carnet ---
