@@ -130,6 +130,12 @@ class Payments
                 $trails = app(Trails::class);
                 if ($payment->status === Payment::SUCCEEDED && ! $trails->deliver($payment)) {
                     $payment->delivered_at = null; // encaissé sans rien livrer : à rembourser
+                    // Une erreur, pas un avertissement : elle part à l'équipe (canal « team »). L'identifiant est au début du
+                    // message : deux paiements à rembourser dans les mêmes dix minutes donnent deux alertes. Après validation :
+                    // une transaction défaite n'alerte pas.
+                    DB::afterCommit(fn () => Log::error("Paiement {$payment->id} encaissé sans rien livrer : à rembourser", [
+                        'product' => $payment->product, 'amount' => $payment->amount, 'currency' => $payment->currency,
+                    ]));
                 }
                 if ($payment->status === Payment::REFUNDED) {
                     $trails->revoke($payment);
@@ -220,10 +226,14 @@ class Payments
         return $payment;
     }
 
-    /** Pour la lecture par le joueur : relit un paiement en attente, sans marteler l'agrégateur ni échouer s'il est en panne. */
+    /**
+     * Relit un paiement en attente, sans marteler l'agrégateur ni échouer s'il est en panne. De même un paiement
+     * abandonné pour délai dépassé : le joueur a pu le régler depuis, et le webhook se perdre.
+     */
     public function refresh(Payment $payment): Payment
     {
-        if ($payment->status !== Payment::PENDING || $payment->last_checked_at?->gt(now()->subSeconds(self::RECHECK_SECONDS))) {
+        $open = $payment->status === Payment::PENDING || ($payment->status === Payment::FAILED && $payment->failure_reason === 'expired');
+        if (! $open || $payment->last_checked_at?->gt(now()->subSeconds(self::RECHECK_SECONDS))) {
             return $payment;
         }
 

@@ -4,6 +4,8 @@ namespace App\Models;
 
 use App\Models\Concerns\Auditable;
 use Database\Factories\PaymentFactory;
+use Illuminate\Database\Eloquent\Attributes\Scope;
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Concerns\HasUlids;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
@@ -32,6 +34,17 @@ class Payment extends Model
     public function player(): BelongsTo
     {
         return $this->belongsTo(Player::class)->withTrashed();
+    }
+
+    /**
+     * Encaissés sans rien livrer : à rembourser.
+     *
+     * @param  Builder<Payment>  $query
+     */
+    #[Scope]
+    protected function undelivered(Builder $query): void
+    {
+        $query->where('status', self::SUCCEEDED)->whereNull('delivered_at');
     }
 
     public function auditIdentity(): array

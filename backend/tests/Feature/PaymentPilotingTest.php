@@ -34,7 +34,7 @@ function ppFedapay(string $secretKey = 'sk_sandbox_test', string $webhookSecret 
 function ppPaid(int $amount, string $paidAt, string $status = Payment::SUCCEEDED): Payment
 {
     $payment = Payment::factory()->create(['amount' => $amount]);
-    $payment->forceFill(['status' => $status, 'paid_at' => Carbon::parse($paidAt, config('duel.timezone'))->utc()])->save();
+    $payment->forceFill(['status' => $status, 'paid_at' => Carbon::parse($paidAt, config('duel.timezone'))->utc(), 'delivered_at' => $status === Payment::SUCCEEDED ? now() : null])->save();
 
     return $payment;
 }
@@ -102,6 +102,7 @@ it('additionne les paiements réussis de la saison en cours, et eux seuls', func
     ppPaid(900, '2027-01-02 12:00', Payment::FAILED);
 
     ppPaid(1500, '2027-01-05 12:00')->forceFill(['product' => 'trail:1'])->save(); // un parcours : compté à part
+    ppPaid(700, '2027-01-05 12:00')->forceFill(['product' => 'trail:1', 'delivered_at' => null])->save(); // à rembourser : pas un revenu
 
     expect(app(Dashboard::class)->revenue())->toBe(['season' => 'Vodun', 'sponsors' => 0, 'trails' => 1500, 'game' => 2500, 'merchants' => 0, 'total' => 4000]);
 

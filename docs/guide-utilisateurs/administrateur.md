@@ -288,7 +288,7 @@ Transactions mobile money et carte. Colonnes : date, payeur, objet, montant, moy
 - **Proposer un remboursement** : avec un motif. Le support peut aussi le faire.
 - **Rembourser** : **administrateur seulement**. Ce bouton **n'envoie pas d'argent**. Rembourser d'abord le joueur dans le tableau de bord de l'agrégateur (FedaPay ne rembourse que les paiements MTN Mobile Money), puis confirmer ici : le paiement passe à « Remboursé » et ce qui avait été livré est retiré. Si l'agrégateur ne confirme pas le remboursement, l'administration refuse.
 
-Un paiement « Encaissé, rien de livré » est à rembourser.
+Un paiement « Encaissé, rien de livré » est à rembourser. Il est compté dans **À traiter** (« paiement(s) à rembourser », qui ouvre la liste déjà filtrée) et déclenche une alerte à l'équipe.
 
 ---
 

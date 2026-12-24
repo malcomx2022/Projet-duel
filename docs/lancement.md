@@ -66,7 +66,7 @@ Lecture du code par deux relectures séparées et une troisième sur l'infrastru
 | Important | Réglages : enregistrer depuis un onglet ouvert plus tôt réécrit toutes les clés, donc défait le changement d'un autre (maintenance, achats) | `ManageSettings.php`, `save()` | N'écrire que les clés modifiées. | **Corrigé** (PR #28) |
 | Important | Un second lien de défi ouvert dans le même onglet ne lance rien | `Duel.vue`, `onMounted` | Suivre le paramètre de l'adresse | **Corrigé** (PR #28) |
 | Important | Le défi du jour reste « terminé » le lendemain si l'accueil est resté ouvert ; la série peut se perdre | `Accueil.vue` | Relire au retour au premier plan | **Corrigé** (PR #28) |
-| Important | Second paiement encaissé et non livré : simple avertissement, ni alerte ni ligne « À traiter » | `Trails.php`, `Dashboard.php` | Alerte d'équipe et compteur | Avant février |
+| Important | Second paiement encaissé et non livré : simple avertissement, ni alerte ni ligne « À traiter » | `Trails.php`, `Payments.php`, `Dashboard.php` | Alerte d'équipe et ligne « à rembourser » ; avant un nouvel achat, les paiements restés ouverts ou abandonnés sont relus chez FedaPay | **Corrigé** le 24 décembre, à déployer |
 | Mineur | Adversaire parti : deux minutes d'attente après la dernière question | `DuelEngine.php`, `settle()` | Sans code : `duel.resume_seconds` à 60 | À décider |
 | Mineur | Une mise à jour de la PWA n'apparaît qu'à l'ouverture suivante | `vite.config.ts` | Recharger hors d'un duel ; d'ici là, garder l'API compatible | Après le lancement |
 | Mineur | Le tirage ne tient pas compte des questions déjà vues | `QuestionDraw.php` | Préférer les questions non vues | Après le lancement |
@@ -239,7 +239,7 @@ Le mode « live » de FedaPay est codé depuis le 23 décembre (jamais essayé a
 | --- | --- | --- |
 | Cadeau de parcours : ne plus révéler si un numéro a un compte | Avant l'ouverture des parcours en février | Non |
 | Montants des parcours formatés par la langue (« FCFA » et « € » écrits en dur) | Février | Non |
-| Double achat après expiration d'un paiement (second paiement à rembourser à la main) | Février, avec le mode live | Non |
+| Double achat après expiration : le cas est signalé, le remboursement reste manuel (FedaPay ne rembourse que MTN Mobile Money) | Procédure pour Moov et carte à écrire avant l'ouverture des ventes | Non |
 
 ## Calendrier
 
