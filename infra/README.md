@@ -279,6 +279,22 @@ Le module « État du système » de l'administration affiche la dernière sauve
 
 Une sauvegarde qui reste sur le VPS disparaît avec lui. La copie part vers n'importe quel stockage compatible S3 : dans le fichier d'environnement de la pile, `BACKUP_OFFSITE_DISK=s3` et les cinq valeurs `AWS_*` données par le fournisseur. Tant que ce n'est pas fait, « État du système » le rappelle. **Un compartiment par environnement** : les deux piles nomment leurs sauvegardes de la même façon et purgent celles de plus de 30 jours ; dans un même compartiment, on ne saurait plus laquelle est laquelle.
 
+Avec `AWS_REQUEST_CHECKSUM_CALCULATION=when_required` : sans cette ligne, certains stockages (Backblaze B2, d'après sa documentation) refusent l'envoi. Les valeurs s'écrivent par `env-serveur.sh --saisir` et s'appliquent au redéploiement.
+
+Essayer l'accès, ou connaître la raison d'un échec (le journal dit seulement que la copie a échoué) :
+
+```
+dc exec app php artisan tinker --execute='$c = config("filesystems.disks.s3"); $c["throw"] = true; $d = Storage::build($c); $d->put("essai.txt", "ok"); echo $d->get("essai.txt"); $d->delete("essai.txt");'
+```
+
+Attendu : `ok`. Sinon, le message du fournisseur.
+
+Reprendre une sauvegarde depuis la copie, si le serveur a perdu les siennes (puis « Restaurer ») :
+
+```
+dc exec app php artisan tinker --execute='Storage::disk("backups")->writeStream("<fichier>", Storage::disk("s3")->readStream("<fichier>"));'
+```
+
 ### Restaurer
 
 La restauration se fait sur une base vide, à côté de la base en service : on contrôle avant de basculer. `<fichier>` est le nom d'une sauvegarde, lu par `dc exec app ls -lh /sauvegardes`.
