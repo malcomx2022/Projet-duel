@@ -9,9 +9,9 @@ Les procédures sont dans `infra/README.md` (recette, production, déploiement, 
 ## Ce qui a changé du 15 au 24 décembre
 
 - **La recette est en ligne** (`recette.duelbenin.com`) depuis le 20 décembre : quatre déploiements réussis par le flux `deploy`, le dernier le 23 décembre sur `11c94ef`, contrôle de santé vu d'Internet compris.
-- **La production est en service, mais revenue à l'ancienne version.** Déployée par GitHub sur `076f2ed` le 24 décembre à 9 h 26 UTC, elle a été ramenée à `11c94ef` à 15 h 34 UTC : le flux `deploy` a été lancé vers `production` avec la cible `--rollback`. Santé « ok », mais **les correctifs des PR #28 et #29 n'y sont plus**, dont les 81 avis de sécurité corrigés. À redéployer : n° 9.
+- **La production porte la version corrigée**, `b5f555f`, déployée par GitHub **le 25 décembre à 3 h 08 UTC** (PR #28 et #29 comprises), santé « ok », rien à migrer. Avant cela : `076f2ed` le 24 décembre à 9 h 26 UTC, puis retour à `11c94ef` à 15 h 34 UTC par la cible `--rollback`. **Un nouveau `--rollback` ramènerait à `11c94ef`**, sans les correctifs.
 - Relevé en production le 24 décembre : « Rien de bloquant » au contrôle d'environnement ; 200 questions publiées et 49 à valider ; parcours, achats, tournois, tournois dotés et robot WhatsApp fermés ; aucun parcours, aucun paiement. FedaPay est en mode `live`.
-- La recette est sur `b5f555f` depuis le 24 décembre à 15 h 42 UTC, santé « ok » : c'est la version à remettre en production.
+- La recette est sur `b5f555f` depuis le 24 décembre à 15 h 42 UTC, santé « ok » : la même version qu'en production.
 - Copie des sauvegardes hors du serveur : Cloudflare R2, configuré en recette et en production selon Gislain. L'arrivée d'une copie reste à constater (n° 4).
 - Huit demandes de fusion : Traefik 3.6 (PR #24), import du canevas Excel depuis l'administration (PR #25), outil de contrôle du fichier d'environnement (PR #26), mode live de FedaPay (PR #27), cinq correctifs de la revue (PR #28), double paiement (PR #29), cette liste (PR #30), réglage et essai de la copie des sauvegardes (PR #31).
 - Vérifié le 24 décembre : 1 647 tests du backend sur le code de la PR #29 et 109 tests Playwright sur celui de la PR #28 ; contrôles GitHub verts sur les deux.
@@ -21,19 +21,19 @@ Les procédures sont dans `infra/README.md` (recette, production, déploiement, 
 
 Seul ce tableau est à suivre au jour le jour ; le reste du document donne le détail et les preuves. « Sans code » : se règle sur le serveur ou dans Réglages.
 
-### Prévu le 24 décembre : à finir en premier, en commençant par le n° 9
+### Prévu le 24 décembre : à finir en premier
 
 | N° | À faire | Comment | Fait quand |
 | --- | --- | --- | --- |
 | ~~1~~ | ~~Contrôler le fichier d'environnement de production~~ | `env-serveur.sh` | **Fait** : « Rien de bloquant. » À prévoir seulement : `TEAM_ALERT_*` (n° 6) et `POSTHOG_KEY` |
-| ~~2~~ | ~~Savoir quelle version tourne~~ | Déploiement par GitHub | **Fait** : `11c94ef` au dernier passage du flux, donc l'ancienne (n° 9) |
+| ~~2~~ | ~~Savoir quelle version tourne~~ | Déploiement par GitHub | **Fait** : `b5f555f` |
 | 3 | Garder les ventes fermées | Relevé : FedaPay est en `live`, donc seules les cases « parcours » et « achats » des Réglages ferment les ventes ; elles sont décochées. Ne pas les cocher avant février. Plus sûr : `FEDAPAY_ENVIRONMENT=sandbox` jusque-là, avec les clés de bac à sable | Les deux cases sont décochées (**vrai le 24 décembre**) |
 | 4 | Vérifier que les sauvegardes arrivent dans R2 | R2 est configuré, l'arrivée n'est pas constatée. En production puis en recette : `dc exec app php artisan backup:run`. Si la copie échoue : essai et raison dans `infra/README.md`, « Copie hors du serveur » ; ajouter la ligne `AWS_REQUEST_CHECKSUM_CALCULATION=when_required`, R2 ayant refusé en 2025 l'en-tête ajouté par défaut. Le bouton « Tester » d'Intégrations n'essaie pas ce stockage | « …copiée hors du serveur », et le fichier est dans le compartiment, sans accès public |
 | 5 | Surveillance extérieure | Un service qui interroge `https://duelbenin.com/api/v1/health` chaque minute | Une alerte d'essai est reçue |
 | 6 | Alerte d'équipe Telegram ou Discord | `TEAM_ALERT_*`, puis redéployer | Un message est vu sur le canal |
 | 7 | Textes légaux | Compléter les `[à préciser]` (exploitant, contact) dans Réglages. Les faire relire par le juriste ; aucun lot annoncé avant sa réponse | Plus aucun crochet dans `#/reglement` et `#/donnees` |
 | 8 | Faire valider les 49 questions restantes | Le valideur culturel publie, pas le rédacteur. 200 sont déjà publiées : confirmer que c'est bien lui qui les a validées (règle 4) | Aucune question « À valider » |
-| **9** | **Remettre en production la version corrigée** | Flux `deploy`, « Run workflow », environnement `production`, cible `b5f555f6bd6e4a103ec4ca629a150eb8ea34fddc` (celle de la recette). Pas `--rollback`. Rien à migrer | La dernière ligne du flux dit `Déployé : …b5f555f…` |
+| ~~9~~ | ~~Déployer la version corrigée en production~~ | Flux `deploy` | **Fait** le 25 décembre à 3 h 08 UTC : `b5f555f`. Les trois essais ci-dessous restent à faire |
 
 Essais du n° 9, en recette : jouer un duel complet ; ouvrir deux liens de défi l'un après l'autre dans le même onglet ; ouvrir Réglages dans deux onglets, changer un réglage différent dans chacun, et vérifier que les deux restent.
 
@@ -60,7 +60,7 @@ Essais du n° 9, en recette : jouer un duel complet ; ouvrir deux liens de défi
 
 ## Revue du 24 décembre
 
-Lecture du code par deux relectures séparées et une troisième sur l'infrastructure ; les constats « Important » ont été relus dans le code. Tous sont corrigés dans `main` et en recette (PR #28 et #29), **mais plus en production depuis le retour arrière du 24 décembre** (n° 9) ; les autres restent ouverts.
+Lecture du code par deux relectures séparées et une troisième sur l'infrastructure ; les constats « Important » ont été relus dans le code. Tous sont corrigés et **en production** (PR #28 et #29) ; les autres restent ouverts.
 
 | Gravité | Constat | Où | Correctif | Pour quand |
 | --- | --- | --- | --- | --- |
@@ -145,11 +145,11 @@ Les points 3 à 8 bloquaient la mise en service ; elle a eu lieu, ils bloquent m
 | Tests de la PWA | Fait | — | Vérifié le 24 décembre : 109 tests Playwright verts sur le code de la PR #28 ; la PWA n'a pas changé depuis |
 | Copie du code hors du poste | Fait | — | Vérifié : dépôt `malcomx2022/Projet-duel` sur GitHub |
 | Lot 4 dans `main` | Fait | — | Vérifié le 15 décembre : toutes les branches `lot-4/*` sont contenues dans `main` |
-| Images Docker | Publiées par le flux | — | Au 24 décembre : `b5f555f` en recette, `11c94ef` en production |
-| Flux `deploy` | Fait en recette et en production | Non | Production déployée par le flux le 24 décembre, puis ramenée en arrière par `--rollback`. La variable `SITE_URL` de la recette portait un point final en trop (`recette.duelbenin.com.`) : sans effet constaté, à nettoyer |
+| Images Docker | Publiées par le flux | — | Au 25 décembre : `b5f555f` en recette et en production |
+| Flux `deploy` | Fait en recette et en production | Non | Production déployée par le flux le 24 décembre, ramenée en arrière par `--rollback`, puis redéployée le 25. La variable `SITE_URL` de la recette portait un point final en trop (`recette.duelbenin.com.`) : sans effet constaté, à nettoyer |
 | VPS, nom de domaine, DNS, certificat | Fait en recette | — | `https://recette.duelbenin.com` répond, certificat accepté par le flux. `duelbenin.com` et `www` : à vérifier dans un navigateur |
 | Environnement de recette | En service | — | Santé « ok » (base, cache, file) au déploiement de `b5f555f`, le 24 décembre |
-| Environnement de production | En service, **ancienne version** | Oui | Santé « ok » le 24 décembre à 15 h 34 UTC, sur `11c94ef`. Remettre `b5f555f` avant le 28 (n° 9) |
+| Environnement de production | En service | — | Santé « ok » au déploiement de `b5f555f`, le 25 décembre ; contrôle d'environnement sans point bloquant (relevé) |
 | Lots 5 à 8 fermés au lancement | Fait | — | Relevé en production le 24 décembre : `features` ferme parcours, achats, tournois, tournois dotés (depuis le 12 décembre) et robot WhatsApp. Coupons, commerçants, API partenaires, webhooks et import en lot n'ont pas d'interrupteur : ils restent inertes sans commerçant, sans clé ni webhook déclarés. À contrôler à l'œil : aucun écran de la PWA ne les montre |
 | Déploiement sans coupure | Fait sur le poste | Non | Six bascules et 1 421 requêtes sans erreur. À refaire par le flux, sur le VPS |
 | Retour arrière, automatique et manuel | Fait | Non | Manuel : fait depuis GitHub, en production, le 24 décembre (87 s). Automatique : essayé sur le poste seulement |
@@ -163,8 +163,8 @@ Les points 3 à 8 bloquaient la mise en service ; elle a eu lieu, ils bloquent m
 | Secrets hors du dépôt | Fait | — | Git ne suit que `backend/.env.example` et `infra/recette.env.example` |
 | Revue de sécurité | Faite | Non | Lot 4, groupe C ; relectures indépendantes des lots 5 à 8 ; revue complète par module le 6 décembre (45 corrections) ; revues fonctionnelles du 9 et du 12 décembre, avec relecture indépendante (PR #16 à #18, `docs/revue-fonctionnelle.md`) |
 | Revue des écrans contre les démos | Faite | Non | 8 et 9 décembre, administration et PWA : défauts sérieux et mineurs corrigés (PR #11 et #14) ; écarts gardés justifiés dans les plans des lots 2 et 3. Seconde revue le 12 décembre : sept correctifs (PR #18, `docs/revue-ecrans.md`) ; quatre ajouts absents de la démo d'administration, justifiés dans la PR #18 |
-| Paiements en production | Fermés | Non | Relevé le 24 décembre : FedaPay en `live`, mais « parcours » et « achats » décochés, aucun parcours, aucun paiement. Seules ces deux cases ferment les ventes (n° 3). Avant de les cocher : remettre la version corrigée (n° 9), poser `TEAM_ALERT_*`, écrire la procédure de remboursement, essayer un petit achat réel |
-| Avis de sécurité des paquets | Corrigé, **plus en production** | Oui avant le 28 | 82 avis sur 22 paquets PHP ramenés à 1 (lecture d'un fichier Excel piégé, réservée à l'équipe) ; la production est revenue à la version qui en a 82 (n° 9). Côté PWA : 1 avis modéré sur les paquets livrés, dans un outil de construction |
+| Paiements en production | Fermés | Non | Relevé le 24 décembre : FedaPay en `live`, mais « parcours » et « achats » décochés, aucun parcours, aucun paiement. Seules ces deux cases ferment les ventes (n° 3). Correctif du double paiement en place. Avant de les cocher : poser `TEAM_ALERT_*`, écrire la procédure de remboursement, essayer un petit achat réel |
+| Avis de sécurité des paquets | Corrigé, en production | — | 82 avis sur 22 paquets PHP ramenés à 1 (lecture d'un fichier Excel piégé, réservée à l'équipe). Côté PWA : 1 avis modéré sur les paquets livrés, dans un outil de construction |
 | Adresse du joueur derrière Traefik | À contrôler | Non | Les limites de débit en dépendent ; jamais contrôlé dans la pile réelle |
 | Vérification du téléphone par SMS | Pilote choisi, volume insuffisant | Oui avant le 17 janvier | textbee : 50 SMS par jour avec le compte actuel. Prendre une formule plus haute, ou passer à Twilio ou Infobip (jamais essayés avec un vrai compte) |
 | Mesure de l'audience | Code fait, clé à créer | Non | `POSTHOG_KEY` absente de la production (relevé) : aucun événement ne part |
@@ -258,7 +258,7 @@ L'ancien calendrier (6 au 28 décembre) est dépassé : la recette, prévue le 8
 
 ## Ce que je n'ai pas pu vérifier
 
-- La production, à l'écran : le réseau de ma session bloque `duelbenin.com` et `recette.duelbenin.com`. Une version déployée à la main sur le serveur après le 24 décembre à 15 h 34 UTC ne se verrait pas d'ici. Je m'appuie sur le contrôle de santé du flux et sur les relevés de Gislain. Comptes, sauvegardes et réglages autres que les fonctionnalités : à lire sur place.
+- La production, à l'écran : le réseau de ma session bloque `duelbenin.com` et `recette.duelbenin.com`. Une version déployée à la main sur le serveur après le 25 décembre à 3 h 08 UTC ne se verrait pas d'ici. Je m'appuie sur le contrôle de santé du flux et sur les relevés de Gislain. Comptes, sauvegardes et réglages autres que les fonctionnalités : à lire sur place.
 - Un vrai paiement FedaPay, et son remboursement : jamais essayés.
 - Tout ce qui se passe hors du dépôt et de GitHub : l'existence d'un VPS ou d'un domaine, la recette où textbee a été essayé, l'état des démarches (sponsors, lots, juriste, valideur, comptes sociaux, FedaPay).
 - Le contenu du registre `ghcr.io` : seule la réussite des tâches de publication est vue.
