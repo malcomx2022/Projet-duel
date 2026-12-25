@@ -12,7 +12,8 @@ Les procédures sont dans `infra/README.md` (recette, production, déploiement, 
 - **La production porte la version corrigée**, `b5f555f`, déployée par GitHub **le 25 décembre à 3 h 08 UTC** (PR #28 et #29 comprises), santé « ok », rien à migrer. Avant cela : `076f2ed` le 24 décembre à 9 h 26 UTC, puis retour à `11c94ef` à 15 h 34 UTC par la cible `--rollback`. **Un nouveau `--rollback` ramènerait à `11c94ef`**, sans les correctifs.
 - Relevé en production le 24 décembre : « Rien de bloquant » au contrôle d'environnement ; 200 questions publiées et 49 à valider ; parcours, achats, tournois, tournois dotés et robot WhatsApp fermés ; aucun parcours, aucun paiement. FedaPay est en mode `live`.
 - La recette est sur `b5f555f` depuis le 24 décembre à 15 h 42 UTC, santé « ok » : la même version qu'en production.
-- Copie des sauvegardes hors du serveur : Cloudflare R2. **Première copie constatée en production le 25 décembre à 3 h 11 UTC** (`duel-benin-20261225-031102.dump`, 226 Ko ; relevé). À refaire en recette ; jamais encore relue ni restaurée depuis R2 (n° 15).
+- Copie des sauvegardes hors du serveur : Cloudflare R2. **Première copie constatée en production le 25 décembre à 3 h 11 UTC** (`duel-benin-20261225-031102.dump`, 226 Ko ; relevé). **Reprise depuis R2 et restaurée le même jour** dans une base à part : taille identique, aucune erreur, 200 questions publiées. À refaire en recette.
+- Relevé dans cette sauvegarde : **un seul joueur en production**. Aucun duel entre deux personnes n'a donc pu s'y jouer (n° 10).
 - Huit demandes de fusion : Traefik 3.6 (PR #24), import du canevas Excel depuis l'administration (PR #25), outil de contrôle du fichier d'environnement (PR #26), mode live de FedaPay (PR #27), cinq correctifs de la revue (PR #28), double paiement (PR #29), cette liste (PR #30), réglage et essai de la copie des sauvegardes (PR #31).
 - Vérifié le 24 décembre : 1 647 tests du backend sur le code de la PR #29 et 109 tests Playwright sur celui de la PR #28 ; contrôles GitHub verts sur les deux.
 - Revue complète du 24 décembre (jeu et PWA, administration et paiements, infrastructure, paquets) : aucun défaut n'oblige à fermer la production ; les constats sont dans « Revue du 24 décembre ».
@@ -46,7 +47,7 @@ Essais du n° 9, en recette : jouer un duel complet ; ouvrir deux liens de défi
 | 12 | Budget des campagnes SMS à 0 | Réglages, sans code : 500 par jour aujourd'hui, sur le même quota que les codes de vérification | Le réglage vaut 0 |
 | 13 | Adresse réelle des joueurs, et plafond d'inscriptions | S'inscrire depuis deux réseaux et vérifier que l'application voit deux adresses. Puis `DUEL_PLAYER_CREATION_PER_HOUR=3000` dans `production.env` et redéployer | Deux adresses différentes, plafond relevé |
 | 14 | Test de charge, **en recette, la nuit** | `infra/README.md`, 200 puis 500 duels. La recette partage la machine de la production | Moins de 1 % d'erreurs, 95 % des réponses sous 500 ms ; sinon plafonner les duels par heure |
-| 15 | Restauration et retour arrière | `infra/README.md` : restaurer sur une base à côté, à partir du fichier repris dans R2 ; `--rollback` depuis GitHub, en recette. Le retour arrière a déjà marché en production le 24 décembre (87 s, santé « ok ») : ne pas l'y refaire | Temps noté ; un duel en cours n'est pas coupé |
+| 15 | ~~Restauration~~ et retour arrière | Restauration : **faite** le 25 décembre en production, depuis le fichier repris dans R2, sur une base à côté. Retour arrière : a marché en production le 24 décembre (87 s, santé « ok »), ne pas l'y refaire. Reste, en recette : `--rollback` depuis GitHub pendant un duel | Un duel en cours n'est pas coupé |
 
 ### Le 27 décembre au soir
 
@@ -54,7 +55,7 @@ Essais du n° 9, en recette : jouer un duel complet ; ouvrir deux liens de défi
 | --- | --- | --- | --- |
 | 16 | Marquer les comptes d'essai « équipe » | Module Joueurs, ou `php artisan players:staff <identifiant>` | Ils ne sont plus dans les classements |
 | 17 | Remettre les niveaux à 1200 | Sauvegarde d'abord, puis `update players set elo = 1200 where elo <> 1200;` et `php artisan leaderboards:rebuild`. Sans cela, les niveaux d'essai comptent dans la saison Vodun | Aucun joueur à un autre niveau |
-| 18 | Vérifier la saison | Vodun est « Programmée » en production, et `scheduler` tourne | Elle s'active seule à 0 h, heure de Cotonou |
+| 18 | Vérifier la saison | Vodun est « Programmée » en production, et `scheduler` tourne (la base porte une action du 25 décembre à 2 h 00 UTC, l'heure de la sauvegarde de nuit : il tournait) | Elle s'active seule à 0 h, heure de Cotonou |
 | 19 | Part des questions d'événement | Compter les questions Vodun publiées. Réglages, `duel.event_share` à 0 tant qu'il n'y en a pas une quarantaine : aucune des 249 du dépôt n'est liée à Vodun | Le réglage vaut 0 |
 | 20 | Décider d'ouvrir ou non | 200 questions publiées le 24 décembre, 249 au mieux après le n° 8. Il en faut 7 pour qu'un duel se tire ; l'objectif était de 300 | Décision écrite |
 
@@ -155,9 +156,9 @@ Les points 3 à 8 bloquaient la mise en service ; elle a eu lieu, ils bloquent m
 | Retour arrière, automatique et manuel | Fait | Non | Manuel : fait depuis GitHub, en production, le 24 décembre (87 s). Automatique : essayé sur le poste seulement |
 | Règle des migrations | Fait | — | Écrite dans `infra/README.md` |
 | Charge : 500 duels simultanés | Non démontré | À décider | Sur le poste, après la correction du 5 décembre : à 200 joueurs, médiane de 93 ms, maximum de 2 s. À mesurer sur le VPS, hors des heures de jeu puisque la production partage la machine. À défaut, plafond de duels par heure dans l'administration |
-| Sauvegarde quotidienne | Fait | — | Planifiée à 3 h, heure de Cotonou ; 30 jours de conservation |
-| Copie des sauvegardes hors du serveur | Fait en production | Non | Cloudflare R2, un compartiment par environnement. Copie constatée le 25 décembre (relevé). Recette à vérifier ; reprise depuis R2 jamais essayée |
-| Restauration | Faite sur le poste | Non | 71 Mo en 4,8 s. À refaire sur le VPS |
+| Sauvegarde quotidienne | Fait | — | Planifiée à 3 h, heure de Cotonou ; 30 jours de conservation. Une action est au journal de production le 25 décembre à cette heure (relevé) |
+| Copie des sauvegardes hors du serveur | Fait en production | Non | Cloudflare R2, un compartiment par environnement. Copie constatée le 25 décembre (relevé). Reprise depuis R2 et restaurée le même jour. Recette à vérifier |
+| Restauration | Faite en production | — | 25 décembre, depuis R2, sur une base à côté, sans erreur (relevé). Sur le poste : 71 Mo en 4,8 s. La bascule du jeu sur une base restaurée n'a été faite que sur le poste |
 | Surveillance et alerte | En partie | Oui | Fait : toute erreur (`Log::error` et au-dessus, exceptions non rattrapées, sauvegarde ratée, saison non activée) part sur Telegram ou Discord (`TEAM_ALERT_*`), depuis le 9 décembre ; avant, seul `Log::alert` partait. Les refus HTTP (4xx, 503 de maintenance) ne sont pas signalés. Depuis le 12 décembre, une panne de Redis n'empêche plus l'alerte, et ni la requête SQL ni l'identifiant du joueur ne partent chez ces services. Alertent aussi depuis le 12 décembre : une saison finie restée active, un tournoi que la tâche n'a pas pu ouvrir, une campagne refusée. Aucune alerte n'a encore été vue arriver sur un vrai canal. Manque : un service extérieur qui interroge `/api/v1/health`, seul moyen de savoir que le serveur entier est tombé |
 | Journaux consultables après coup | À faire | Non | Les journaux restent dans Docker, sans durée de conservation réglée |
 | Secrets hors du dépôt | Fait | — | Git ne suit que `backend/.env.example` et `infra/recette.env.example` |
@@ -264,7 +265,7 @@ L'ancien calendrier (6 au 28 décembre) est dépassé : la recette, prévue le 8
 - Le contenu du registre `ghcr.io` : seule la réussite des tâches de publication est vue.
 - La migration `2026_12_12_000001` et les alertes à l'équipe (Telegram, Discord) : vues seulement dans les tests, jamais sur un serveur.
 - Les corrections du 6 décembre qui touchent l'exploitation (verrou `flock` autour de Traefik, ref extraite par le flux de production, délai d'arrêt du `scheduler`) ne s'éprouvent que sur le VPS.
-- Le jeu sur un vrai téléphone et un réseau mobile béninois ; un vrai SMS en volume ; un événement reçu par PostHog ; une reprise de sauvegarde depuis Cloudflare R2.
+- Le jeu sur un vrai téléphone et un réseau mobile béninois ; un vrai SMS en volume ; un événement reçu par PostHog.
 - Les illustrations des cartes et l'exactitude des 12 questions de démonstration.
 
 ## Répétition du lancement
