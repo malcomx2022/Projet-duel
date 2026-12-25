@@ -277,9 +277,9 @@ Le module « État du système » de l'administration affiche la dernière sauve
 
 ### Copie hors du serveur
 
-Une sauvegarde qui reste sur le VPS disparaît avec lui. La copie part vers n'importe quel stockage compatible S3 : dans le fichier d'environnement de la pile, `BACKUP_OFFSITE_DISK=s3` et les cinq valeurs `AWS_*` données par le fournisseur. Tant que ce n'est pas fait, « État du système » le rappelle. **Un compartiment par environnement** : les deux piles nomment leurs sauvegardes de la même façon et purgent celles de plus de 30 jours ; dans un même compartiment, on ne saurait plus laquelle est laquelle.
+Une sauvegarde qui reste sur le VPS disparaît avec lui. La copie part vers n'importe quel stockage compatible S3 : dans le fichier d'environnement de la pile, `BACKUP_OFFSITE_DISK=s3` et les cinq valeurs `AWS_*` données par le fournisseur (Cloudflare R2 : région `auto`, adresse `https://<compte>.r2.cloudflarestorage.com` sans le nom du compartiment). Tant que ce n'est pas fait, « État du système » le rappelle. **Un compartiment par environnement** : les deux piles nomment leurs sauvegardes de la même façon et purgent celles de plus de 30 jours ; dans un même compartiment, on ne saurait plus laquelle est laquelle.
 
-Avec `AWS_REQUEST_CHECKSUM_CALCULATION=when_required` : sans cette ligne, certains stockages (Backblaze B2, d'après sa documentation) refusent l'envoi. Les valeurs s'écrivent par `env-serveur.sh --saisir` et s'appliquent au redéploiement.
+Avec `AWS_REQUEST_CHECKSUM_CALCULATION=when_required` : sans cette ligne, certains stockages peuvent refuser l'envoi (Backblaze B2, d'après sa documentation ; Cloudflare R2, constaté par ses utilisateurs en 2025). Les valeurs s'écrivent par `env-serveur.sh --saisir` et s'appliquent au redéploiement.
 
 Essayer l'accès, ou connaître la raison d'un échec (le journal dit seulement que la copie a échoué) :
 
